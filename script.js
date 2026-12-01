@@ -1,0 +1,3869 @@
+
+/* =========================================
+   WAYNE ARCHIVE
+   BATCAVE CENTRAL DATABASE
+   FIXED JAVASCRIPT
+========================================= */
+
+"use strict";
+const pb = new PocketBase("https://batarchive-wggjny.db.enzonic.com");
+
+/* =========================================
+   01. HELPERS AND STORAGE
+========================================= */
+
+const $ = (id) => document.getElementById(id);
+
+const STORAGE = {
+    archives: "wayne_archives_v2",
+    operations: "wayne_operations_v2",
+    notes: "wayne_notes_v2",
+    evidence: "wayne_evidence_v2",
+    secrets: "wayne_secrets_v2",
+    medical: "wayne_medical_v2",
+    alerts: "wayne_alerts_v2",
+    locations: "wayne_locations_v2",
+    activity: "wayne_activity_v2",
+    investigations: "wayne_investigations_v1",
+    policeWave: "wayne_police_wave_v1",
+    patrols: "wayne_patrols_v1",
+    lab: "wayne_lab_v1"
+};
+
+const USERS = []; // populated only from authenticated PocketBase users
+
+let currentUser = null;
+let pendingDelete = null;
+let editingRecord = null;
+let activeCollection = null;
+let pendingLocation = null;
+
+const state = {
+    archives: load("archives", [
+        {
+            id: "archive-1",
+            title: "Протокол наблюдения: Блэкгейт",
+            category: "Расследование",
+            author: "Брюс Уэйн",
+            date: "2025-02-14",
+            text: "Зафиксирована повышенная активность возле Блэкгейта. Проверить маршруты поставок.",
+            history: ["Создано Брюсом Уэйном"]
+        }
+    ]),
+
+    operations: load("operations", []),
+    notes: load("notes", []),
+
+    evidence: load("evidence", []),
+
+    secrets: load("secrets", [
+        {
+            id: "secret-1",
+            title: "Резервный протокол",
+            category: "OMEGA",
+            author: "Брюс Уэйн",
+            text: "Резервный план действий Бэт-семьи."
+        }
+    ]),
+
+    medical: load("medical", []),
+    alerts: load("alerts", []),
+    locations: load("locations", {}),
+    activity: load("activity", []),
+    investigations: load("investigations", []),
+    policeWave: load("policeWave", [
+        {id:"dispatch-1",title:"Сигнал: подозрительная активность у Блэкгейта",level:"СРЕДНИЙ",description:"Демонстрационное сообщение диспетчерской GCPD. Проверьте район и зафиксируйте результат.",area:"Блэкгейт",date:timestamp(),status:"НОВОЕ",author:"GCPD DISPATCH"},
+        {id:"dispatch-2",title:"Погоня на Ист-Энд",level:"ВЫСОКИЙ",description:"Условное сообщение о преследовании неизвестного автомобиля. Данные вымышлены.",area:"Ист-Энд",date:timestamp(),status:"НОВОЕ",author:"GCPD DISPATCH"}
+    ]),
+    patrols: load("patrols", []),
+    lab: load("lab", [])
+};
+
+
+// WAYNE ARCHIVE // INITIAL CASE FILES (insert once; existing local archive is preserved)
+const INITIAL_ARCHIVE_CASES = [
+{ id:"wa-case-001", title:"Первые ночи Бэтмена", category:"История операций", tags:"Брюс Уэйн, Джеймс Гордон, мафия, начало", status:"ЗАКРЫТО", date:"ПЕРВЫЙ ПЕРИОД ДЕЯТЕЛЬНОСТИ", author:"Брюс Уэйн", characters:["Брюс Уэйн","Джеймс Гордон"], relatedDocuments:"WA-CASE-002; WA-CASE-003", text:"ОБСТОЯТЕЛЬСТВА: После возвращения в Готэм Брюс Уэйн начал самостоятельную ночную деятельность под личностью Бэтмена. Первые операции были направлены против уличных группировок, коррумпированных чиновников и криминальных сетей.\\n\\nХРОНОЛОГИЯ: Разведка районов; первые задержания; установление контакта с лейтенантом Джеймсом Гордоном; формирование базовых методов наблюдения и сбора доказательств.\\n\\nРЕЗУЛЬТАТ: Создана первоначальная оперативная сеть Бэтмена. Сотрудничество с Гордоном стало одним из ключевых каналов взаимодействия с GCPD.\\n\\nПОСЛЕДСТВИЯ: Начало систематической деятельности по защите Готэма.", history:["Создано системой WAYNE ARCHIVE"] },
+{ id:"wa-case-002", title:"Дело «Праздничного убийцы»", category:"Серийные убийства", tags:"Holiday, Кармайн Фальконе, Харви Дент, мафия", status:"ЗАКРЫТО", date:"РАННИЙ ПЕРИОД", author:"Брюс Уэйн", characters:["Брюс Уэйн","Джеймс Гордон","Харви Дент","Кармайн Фальконе"], relatedDocuments:"WA-CASE-001; WA-CASE-003", text:"ОБСТОЯТЕЛЬСТВА: В Готэме произошла серия убийств, приуроченных к праздничным датам. Жертвами становились лица, связанные с криминальными структурами города.\\n\\nХРОНОЛОГИЯ: На каждом этапе проверялись места преступлений, баллистические и иные следы, связи жертв и возможные мотивы. Расследование велось совместно Бэтменом, Гордоном и окружным прокурором Харви Дентом.\\n\\nКЛЮЧЕВЫЕ ЛИНИИ: Семья Фальконе; конкурирующие преступные группировки; изменения в поведении ключевых участников расследования.\\n\\nРЕЗУЛЬТАТ: Основная серия преступлений расследована, однако обстоятельства отдельных эпизодов и роль всех причастных лиц остаются предметом аналитических материалов.\\n\\nПОСЛЕДСТВИЯ: Ослабление старых мафиозных структур и изменение баланса сил в Готэме." },
+{ id:"wa-case-003", title:"Дело «Палача»", category:"Серийные убийства / GCPD", tags:"Hangman, Дик Грейсон, Джеймс Гордон", status:"ЗАКРЫТО", date:"ПОСЛЕ ДЕЛА HOLIDAY", author:"Брюс Уэйн", characters:["Брюс Уэйн","Дик Грейсон","Джеймс Гордон","Харви Дент"], relatedDocuments:"WA-CASE-002; WA-CASE-015", text:"ОБСТОЯТЕЛЬСТВА: Неизвестный преступник начал убивать сотрудников полиции, связанных с делом о праздничных убийствах. На местах преступлений оставлялись сообщения, указывавшие на персональную связь с расследованием.\\n\\nХРОНОЛОГИЯ: Составлен список потенциальных жертв; проверены служебные дела и старые показания; сопоставлены улики и мотивы. Параллельно Бэтмен расследовал гибель родителей Дика Грейсона и взял его под опеку.\\n\\nРЕЗУЛЬТАТ: Личность и мотивы преступника установлены в ходе расследования. Дик Грейсон начал подготовку в качестве первого Робина.\\n\\nПОСЛЕДСТВИЯ: Сформирована первая устойчивая модель совместной работы Бэтмена и напарника." },
+{ id:"wa-case-004", title:"Нападение на Барбару Гордон", category:"Нападение / Угроза Бэт-семье", tags:"Джокер, Барбара Гордон, Джеймс Гордон, Oracle", status:"ЗАКРЫТО", date:"ДАТА НЕ УСТАНОВЛЕНА", author:"Брюс Уэйн", characters:["Брюс Уэйн","Барбара Гордон","Джеймс Гордон","Джокер"], relatedDocuments:"WA-CASE-011; WA-CASE-016", text:"ОБСТОЯТЕЛЬСТВА: Джокер совершил нападение на Барбару Гордон и комиссара Джеймса Гордона, стремясь сломить их и использовать произошедшее для психологического воздействия на Бэтмена.\\n\\nПОСЛЕДСТВИЯ ДЛЯ БАРБАРЫ: После тяжёлого ранения Барбара прекратила полевую деятельность в прежнем формате, но продолжила помогать команде благодаря исключительным навыкам анализа и информационной работы.\\n\\nОПЕРАТИВНЫЙ ИТОГ: Барбара сформировала новую роль Oracle — координация, разведка, киберподдержка и связь между участниками команды.\\n\\nСТАТУС: Инцидент закрыт. Протоколы защиты семьи пересмотрены." },
+{ id:"wa-case-005", title:"Протокол «Knightfall»", category:"Критическая угроза", tags:"Бэйн, Аркхэм, Азраил, Брюс Уэйн", status:"ЗАКРЫТО", date:"ДАТА НЕ УСТАНОВЛЕНА", author:"Брюс Уэйн", characters:["Брюс Уэйн","Бэйн","Азраил","Альфред Пенниуорт"], relatedDocuments:"WA-CASE-006; WA-CASE-009", text:"ОБСТОЯТЕЛЬСТВА: Бэйн организовал массовый побег заключённых из лечебницы Аркхэм, вынудив Бэтмена работать на пределе возможностей и последовательно возвращать беглецов под стражу.\\n\\nКУЛЬМИНАЦИЯ: После физического и эмоционального истощения Брюс столкнулся с Бэйном и получил тяжёлую травму позвоночника. На период восстановления обязанности Бэтмена были переданы Азраилу.\\n\\nРЕЗУЛЬТАТ: Брюс восстановил физическую форму и вернул себе мантию Бэтмена.\\n\\nПОСЛЕДСТВИЯ: Пересмотрены медицинские, резервные и командные протоколы на случай недееспособности руководителя." },
+{ id:"wa-case-006", title:"Операция «Ничейная земля»", category:"Городской кризис", tags:"Gotham, землетрясение, эвакуация, GCPD", status:"ЗАКРЫТО", date:"ПЕРИОД ГОРОДСКОЙ ИЗОЛЯЦИИ", author:"Брюс Уэйн", characters:["Брюс Уэйн","Дик Грейсон","Барбара Гордон","Джеймс Гордон"], relatedDocuments:"WA-CASE-005; WA-CASE-013", text:"ОБСТОЯТЕЛЬСТВА: После катастрофы Готэм оказался изолирован от остальной страны. Государственные службы были выведены или не могли полноценно действовать, а районы города перешли под контроль отдельных группировок.\\n\\nОПЕРАТИВНЫЕ ЗАДАЧИ: Защита гражданских; снабжение безопасных зон; восстановление связи; сбор сведений о вооружённых группировках; предотвращение захвата критической инфраструктуры.\\n\\nУЧАСТНИКИ: Бэт-семья, комиссар Гордон и местные союзники.\\n\\nРЕЗУЛЬТАТ: Контроль над городом постепенно восстановлен, внешняя изоляция прекращена.\\n\\nПОСЛЕДСТВИЯ: Созданы планы действий на случай масштабной катастрофы и потери городской инфраструктуры." },
+{ id:"wa-case-007", title:"Дело «Hush»", category:"Заговор / Манипуляция", tags:"Hush, Томас Эллиот, Брюс Уэйн, Загадочник", status:"ЗАКРЫТО", date:"ДАТА НЕ УСТАНОВЛЕНА", author:"Брюс Уэйн", characters:["Брюс Уэйн","Томас Эллиот","Загадочник","Джокер","Селина Кайл"], relatedDocuments:"WA-CASE-010; WA-CASE-012", text:"ОБСТОЯТЕЛЬСТВА: Против Брюса Уэйна была развернута многоэтапная кампания, в которой противники использовали ложные следы, манипуляции и конфликты между известными преступниками Готэма.\\n\\nРАССЛЕДОВАНИЕ: Проверены медицинские и финансовые сведения, связи детства Брюса, перемещения подозреваемых и координация отдельных атак.\\n\\nРЕЗУЛЬТАТ: Установлена центральная роль Томаса Эллиота, известного как Hush.\\n\\nПОСЛЕДСТВИЯ: Усилены меры защиты личных данных Брюса и проверки на компрометацию доверенных лиц." },
+{ id:"wa-case-008", title:"Дело об исчезновении Джейсона Тодда", category:"Пропажа участника команды", tags:"Джейсон Тодд, Robin, Джокер, Шейла Хейвуд", status:"ЗАКРЫТО", date:"ДАТА НЕ УСТАНОВЛЕНА", author:"Брюс Уэйн", characters:["Брюс Уэйн","Джейсон Тодд","Джокер"], relatedDocuments:"WA-CASE-009; WA-CASE-011", text:"ОБСТОЯТЕЛЬСТВА: Во время самостоятельного поиска сведений о своей биологической матери Джейсон Тодд покинул согласованный маршрут и оказался в зоне операции Джокера. После этого связь с Робином была потеряна.\\n\\nПОИСКИ: Брюс проверил последние известные координаты, возможные убежища, контакты Джейсона и сведения о передвижениях Джокера. Отдельно изучались действия Шейлы Хейвуд и обстоятельства её контакта с преступником.\\n\\nУСТАНОВЛЕННЫЕ ОБСТОЯТЕЛЬСТВА: Джейсон и Шейла оказались в руках Джокера. В результате взрыва на объекте Джейсон погиб; Брюс прибыл слишком поздно, чтобы спасти его.\\n\\nЗАКЛЮЧЕНИЕ БРЮСА: Потеря Джейсона стала тяжёлым личным и оперативным событием. В архив внесены ограничения на самостоятельные выезды несовершеннолетних участников и обязательные контрольные сеансы связи.\\n\\nСВЯЗАННОЕ ДЕЛО: WA-CASE-009 — возвращение Джейсона под позывным RED HOOD." },
+{ id:"wa-case-009", title:"Возвращение Красного Колпака", category:"Внутренняя угроза / Личное дело", tags:"Red Hood, Джейсон Тодд, Бэтмен, Чёрная Маска", status:"ЗАКРЫТО", date:"ПОСЛЕ ДЕЛА WA-CASE-008", author:"Брюс Уэйн", characters:["Брюс Уэйн","Джейсон Тодд","Чёрная Маска"], relatedDocuments:"WA-CASE-008; WA-CASE-016", text:"ОБСТОЯТЕЛЬСТВА: В Готэме появился вооружённый vigilante, использующий имя Красный Колпак и методы, допускающие смертельное применение силы. Его действия нарушили баланс между преступными группировками и привлекли внимание Бэтмена.\\n\\nРАССЛЕДОВАНИЕ: Сопоставлены тактика, знание секретных маршрутов, боевые навыки и сведения о прошлом Робина. Установлено, что под маской находится Джейсон Тодд, считавшийся погибшим.\\n\\nКОНФЛИКТ: Между Брюсом и Джейсоном возникло принципиальное противостояние из-за методов наказания преступников и последствий гибели Джейсона.\\n\\nРЕЗУЛЬТАТ: Личность Красного Колпака установлена. Отношения с Бэт-семьёй остаются сложными; взаимодействие возможно при отдельных общих угрозах." },
+{ id:"wa-case-010", title:"Расследование «Суда Сов»", category:"Тайная организация", tags:"Court of Owls, Талоны, семья Уэйнов, Готэм", status:"ЗАКРЫТО", date:"ДАТА НЕ УСТАНОВЛЕНА", author:"Брюс Уэйн", characters:["Брюс Уэйн","Дик Грейсон"], relatedDocuments:"WA-CASE-007; WA-CASE-013", text:"ОБСТОЯТЕЛЬСТВА: Обнаружены признаки существования тайной организации, оказывавшей скрытое влияние на политическую, экономическую и криминальную жизнь Готэма на протяжении многих поколений.\\n\\nРАССЛЕДОВАНИЕ: Изучены исторические документы, архитектурные объекты, тайные помещения и деятельность исполнителей, известных как Талоны. Проверены упоминания организации в материалах семьи Уэйнов.\\n\\nРЕЗУЛЬТАТ: Существование Суда Сов подтверждено; часть инфраструктуры и оперативных ячеек выявлена.\\n\\nПОСЛЕДСТВИЯ: Исторические архивы Уэйнов переведены на дополнительную проверку. Угроза полного устранения организации не считается окончательно снятой." },
+{ id:"wa-case-011", title:"Протокол «Смерть семьи»", category:"Угроза команде", tags:"Джокер, Бэт-семья, психологическая операция", status:"ЗАКРЫТО", date:"ДАТА НЕ УСТАНОВЛЕНА", author:"Брюс Уэйн", characters:["Брюс Уэйн","Дик Грейсон","Джейсон Тодд","Тим Дрейк","Дэмиан Уэйн","Барбара Гордон","Джокер"], relatedDocuments:"WA-CASE-004; WA-CASE-008; WA-CASE-012", text:"ОБСТОЯТЕЛЬСТВА: Джокер вернулся и начал кампанию, направленную не только против Бэтмена, но и против его ближайших союзников. Основной целью было разрушить доверие внутри команды и заставить Брюса усомниться в самой концепции Бэт-семьи.\\n\\nОПЕРАТИВНЫЕ МЕРЫ: Участники переведены на резервные каналы связи; проверены убежища и личности; организована независимая проверка сообщений и приказов.\\n\\nРЕЗУЛЬТАТ: План Джокера сорван, непосредственная угроза нейтрализована.\\n\\nПОСЛЕДСТВИЯ: Введены дополнительные правила подтверждения личности и защиты семейных связей." },
+{ id:"wa-case-012", title:"Операция «Endgame»", category:"Биологическая угроза / Массовая опасность", tags:"Джокер, вирус, Готэм, массовая паника", status:"ЗАКРЫТО", date:"ДАТА НЕ УСТАНОВЛЕНА", author:"Брюс Уэйн", characters:["Брюс Уэйн","Джокер","Джеймс Гордон"], relatedDocuments:"WA-CASE-007; WA-CASE-011", text:"ОБСТОЯТЕЛЬСТВА: Готэм столкнулся с масштабной угрозой, связанной с распространением опасного воздействия Джокера и дестабилизацией городской среды.\\n\\nЗАДАЧИ: Установить источник заражения и каналы распространения; координировать действия с экстренными службами; защитить гражданских; определить местонахождение Джокера.\\n\\nРЕЗУЛЬТАТ: Кризис остановлен ценой значительных потерь и разрушений. Противостояние завершилось исчезновением Бэтмена и Джокера из поля зрения на определённый период.\\n\\nПОСЛЕДСТВИЯ: Созданы отдельные протоколы реагирования на биологические и психохимические угрозы." },
+{ id:"wa-case-013", title:"Война Загадочника и Джокера", category:"Война преступных группировок", tags:"Загадочник, Джокер, Готэм, криминальные группировки", status:"ЗАКРЫТО", date:"ДАТА НЕ УСТАНОВЛЕНА", author:"Брюс Уэйн", characters:["Брюс Уэйн","Загадочник","Джокер"], relatedDocuments:"WA-CASE-006; WA-CASE-010", text:"ОБСТОЯТЕЛЬСТВА: Между Загадочником и Джокером развернулось масштабное противостояние за влияние на преступный мир Готэма. В конфликт были вовлечены наёмники, банды и отдельные суперпреступники.\\n\\nАНАЛИТИКА: Составлена карта зон влияния, отмечены смены союзов, маршруты снабжения и объекты повышенного риска. Бэтмен стремился ограничить ущерб для гражданских и не допустить перехода конфликта в полномасштабную городскую войну.\\n\\nРЕЗУЛЬТАТ: Активная фаза противостояния завершилась, однако отдельные последствия и личные мотивы участников сохранили значение для последующих расследований." },
+{ id:"wa-case-014", title:"Захват Готэма Бэйном", category:"Захват территории", tags:"Бэйн, City of Bane, Готэм, сопротивление", status:"ЗАКРЫТО", date:"ДАТА НЕ УСТАНОВЛЕНА", author:"Брюс Уэйн", characters:["Брюс Уэйн","Бэйн","Альфред Пенниуорт"], relatedDocuments:"WA-CASE-005; WA-CASE-016", text:"ОБСТОЯТЕЛЬСТВА: Бэйн установил контроль над Готэмом, подчинив город собственной системе управления и ограничив присутствие Бэтмена и его союзников.\\n\\nСОПРОТИВЛЕНИЕ: Оставшиеся участники сети действовали скрытно, поддерживали связь, собирали сведения о силах противника и искали возможность вернуть контроль над ключевыми объектами.\\n\\nРЕЗУЛЬТАТ: Контроль Бэйна был сломлен, прежняя система управления восстановлена.\\n\\nПОСЛЕДСТВИЯ: Пересмотрены планы распределённого командования и автономной работы ячеек Бэт-семьи." },
+{ id:"wa-case-015", title:"Кризис «Fear State»", category:"Психологическая угроза / Массовые беспорядки", tags:"Пугало, страх, Magistrate, Готэм", status:"ЗАКРЫТО", date:"ДАТА НЕ УСТАНОВЛЕНА", author:"Брюс Уэйн", characters:["Брюс Уэйн","Пугало","Барбара Гордон"], relatedDocuments:"WA-CASE-003; WA-CASE-016", text:"ОБСТОЯТЕЛЬСТВА: Готэм оказался в состоянии массовой паники из-за применения технологий и методов психологического воздействия. Угроза усиливалась действиями Пугала и сил, использовавших кризис для установления контроля над городом.\\n\\nОПЕРАТИВНЫЕ ЗАДАЧИ: Выявить источники воздействия; защитить гражданских; восстановить доверенные каналы информации; разоблачить манипуляции и предотвратить произвольные задержания.\\n\\nРЕЗУЛЬТАТ: Непосредственная фаза кризиса завершена, инфраструктура угрозы частично демонтирована.\\n\\nПОСЛЕДСТВИЯ: Введён мониторинг психохимических угроз и информационных кампаний." },
+{ id:"wa-case-016", title:"Перестройка сети Бэт-семьи", category:"Стратегическое планирование", tags:"Бэт-семья, Oracle, протоколы, командование", status:"В ПРОЦЕССЕ", date:"ТЕКУЩИЙ ОПЕРАТИВНЫЙ ПЕРИОД", author:"Брюс Уэйн", characters:["Брюс Уэйн","Дик Грейсон","Джейсон Тодд","Тим Дрейк","Дэмиан Уэйн","Барбара Гордон","Альфред Пенниуорт"], relatedDocuments:"WA-CASE-004; WA-CASE-008; WA-CASE-009; WA-CASE-014; WA-CASE-015", text:"ЦЕЛЬ: Обновить структуру взаимодействия Бэт-семьи с учётом изменившегося состава команды, новых угроз и опыта предыдущих кризисов.\\n\\nТЕКУЩИЕ НАПРАВЛЕНИЯ: Распределение районов наблюдения; резервные каналы связи; координация через Oracle; правила передачи командования; контрольные сеансы связи; медицинские и эвакуационные протоколы.\\n\\nОСОБОЕ ВНИМАНИЕ: Безопасность молодых участников, автономность отдельных оперативников и порядок взаимодействия с Джейсоном Тоддом.\\n\\nСТАТУС: Работа продолжается. После утверждения новых правил документ будет дополнен итоговым протоколом." }
+];
+if (!state.archives.some(item => String(item.id || "").startsWith("wa-case-"))) {
+    state.archives = [...INITIAL_ARCHIVE_CASES, ...state.archives];
+    save("archives");
+}
+
+function load(key, fallback) {
+    try {
+        const value = localStorage.getItem(STORAGE[key]);
+        return value ? JSON.parse(value) : fallback;
+    } catch (error) {
+        console.error("Storage error:", error);
+        return fallback;
+    }
+}
+
+function save(key) {
+    localStorage.setItem(
+        STORAGE[key],
+        JSON.stringify(state[key])
+    );
+}
+
+function makeId() {
+    return (
+        Date.now().toString(36) +
+        Math.random().toString(36).slice(2, 8)
+    );
+}
+
+function today() {
+    return new Date().toLocaleDateString("ru-RU");
+}
+
+function timestamp() {
+    return new Date().toLocaleString("ru-RU");
+}
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(
+        /[&<>"']/g,
+        char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[char]
+    );
+}
+
+let currentUserRole = null;
+let currentAuthRecord = null;
+
+function isAdmin() {
+    return currentUserRole === "admin";
+}
+
+function logActivity(message) {
+    const entry = {
+        id: makeId(),
+        user: currentUser || "SYSTEM",
+        message,
+        date: timestamp()
+    };
+    state.activity.unshift(entry);
+    state.activity = state.activity.slice(0, 300);
+    save("activity");
+    if (typeof renderActivity === "function") renderActivity();
+    const recent = $("recent-activity");
+    if (recent) {
+        recent.innerHTML = state.activity.slice(0, 4).map(item => `
+            <div class="activity-entry">
+                <b>${escapeHTML(item.message)}</b>
+                <small>${escapeHTML(item.date)}</small>
+            </div>
+        `).join("");
+    }
+}
+
+
+
+
+/* =========================================
+   02. AUTHORIZATION
+========================================= */
+
+async function login(event) {
+    event.preventDefault();
+    const identity = $("login-user").value.trim();
+    const password = $("login-password").value;
+    const errorBox = $("login-error");
+    if (!pb) { errorBox.textContent = "Не удалось загрузить библиотеку авторизации. Обновите страницу."; errorBox.hidden = false; return; }
+    try {
+        const auth = await pb.collection("users").authWithPassword(identity, password);
+        currentAuthRecord = auth.record;
+        currentUserRole = auth.record.role || "member";
+        currentUser = auth.record.name || auth.record.username || identity;
+        errorBox.hidden = true; errorBox.textContent = "";
+        $("login-screen").style.display = "none";
+        $("current-user").textContent = String(currentUser).toUpperCase();
+        $("access-level").textContent = isAdmin() ? "ADMINISTRATOR" : "OPERATIVE";
+        if ($("admin-users-button")) $("admin-users-button").hidden = !isAdmin();
+        logActivity("Выполнен вход в систему");
+        refreshAll();
+    } catch (error) {
+        errorBox.textContent = "ДОСТУП НЕ ПРЕДОСТАВЛЕН. ПРОВЕРЬТЕ ПОЗЫВНОЙ И ПАРОЛЬ.";
+        errorBox.hidden = false;
+        $("login-password").value = "";
+        $("login-password").focus();
+    }
+}
+
+function logout() {
+    if (pb) pb.authStore.clear();
+    currentUser = null; currentUserRole = null; currentAuthRecord = null;
+    $("login-screen").style.display = "flex";
+    $("login-user").value = ""; $("login-password").value = "";
+    if ($("login-error")) $("login-error").hidden = true;
+    $("current-user").textContent = "GUEST";
+    $("access-level").textContent = "GUEST";
+    if ($("admin-users-button")) $("admin-users-button").hidden = true;
+}
+
+$("login-form").addEventListener("submit", login);
+$("logout-button").addEventListener("click", logout);
+
+// Создание аккаунтов доступно только пользователю с серверной ролью admin.
+const adminUsersButton = $("admin-users-button");
+if (adminUsersButton) adminUsersButton.addEventListener("click", () => {
+    if (!isAdmin()) return;
+    $("admin-users-modal").hidden = false;
+});
+if ($("admin-users-close")) $("admin-users-close").addEventListener("click", () => { $("admin-users-modal").hidden = true; });
+if ($("admin-create-user-form")) $("admin-create-user-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const err = $("admin-create-user-error"), ok = $("admin-create-user-success");
+    err.hidden = true; ok.hidden = true;
+    if (!isAdmin() || !pb || !pb.authStore.isValid) { err.textContent = "Требуются действующая сессия администратора."; err.hidden = false; return; }
+    const username = $("new-user-name").value.trim();
+    const name = $("new-user-display").value.trim();
+    const password = $("new-user-password").value;
+    const passwordConfirm = $("new-user-password-confirm").value;
+    if (password !== passwordConfirm) { err.textContent = "Пароли не совпадают."; err.hidden = false; return; }
+    try {
+        await pb.collection("users").create({ username, name, password, passwordConfirm, role: "member" });
+        ok.textContent = `Учётная запись ${username} создана с ролью member.`; ok.hidden = false;
+        $("admin-create-user-form").reset();
+        logActivity(`Администратор создал учётную запись ${username}`);
+    } catch (error) {
+        err.textContent = error?.data?.data?.username?.message || error?.data?.data?.password?.message || error?.message || "Не удалось создать учётную запись.";
+        err.hidden = false;
+    }
+});
+
+// Восстанавливаем ранее подтверждённую сессию PocketBase.
+(async function restorePocketBaseSession() {
+    if (!pb || !pb.authStore.isValid) return;
+    try {
+        const record = await pb.collection("users").authRefresh();
+        currentAuthRecord = record.record;
+        currentUserRole = record.record.role || "member";
+        currentUser = record.record.name || record.record.username;
+        $("login-screen").style.display = "none";
+        $("current-user").textContent = String(currentUser).toUpperCase();
+        $("access-level").textContent = isAdmin() ? "ADMINISTRATOR" : "OPERATIVE";
+        if ($("admin-users-button")) $("admin-users-button").hidden = !isAdmin();
+        refreshAll();
+    } catch (_) { pb.authStore.clear(); }
+})();
+
+
+/* =========================================
+   03. CLOCK
+========================================= */
+
+function updateClock() {
+    $("system-clock").textContent =
+        new Date().toLocaleTimeString("ru-RU");
+}
+
+updateClock();
+
+setInterval(updateClock, 1000);
+
+
+/* =========================================
+   04. NAVIGATION
+========================================= */
+
+function openTab(tabName) {
+
+    document.querySelectorAll(".tab-content")
+        .forEach(section => {
+            section.classList.remove("active");
+        });
+
+    document.querySelectorAll(".nav-button")
+        .forEach(button => {
+            button.classList.remove("active");
+        });
+
+    const section = $(tabName);
+
+    if (!section) return;
+
+    section.classList.add("active");
+
+    const button = document.querySelector(
+        `.nav-button[data-tab="${tabName}"]`
+    );
+
+    if (button) {
+        button.classList.add("active");
+    }
+
+    if (tabName === "dashboard") renderDashboard();
+    if (tabName === "archives") renderArchives();
+    if (tabName === "operations") renderOperations();
+    if (tabName === "notes") renderNotes();
+    if (tabName === "evidence") renderEvidence();
+    if (tabName === "secret") renderSecrets();
+    if (tabName === "medical") renderMedical();
+    if (tabName === "alerts") renderAlerts();
+    if (tabName === "activity") renderActivity();
+    if (tabName === "tracking") renderTracking();
+    if (tabName === "cameras") renderGothamCameras();
+    if (tabName === "investigations") renderInvestigations();
+    if (tabName === "police") renderPoliceWave();
+    if (tabName === "patrols") renderPatrols();
+    if (tabName === "lab") renderLab();
+    if (tabName === "profiles") renderAllProfiles();
+
+}
+
+document.querySelectorAll(".nav-button")
+    .forEach(button => {
+
+        button.addEventListener("click", () => {
+            openTab(button.dataset.tab);
+        });
+
+    });
+
+
+/* =========================================
+   05. UNIVERSAL MODAL
+========================================= */
+
+function closeEditor() {
+
+    $("editor-modal").classList.remove("show");
+
+    $("editor-fields").innerHTML = "";
+
+    editingRecord = null;
+
+    activeCollection = null;
+
+}
+
+function closeDeleteModal() {
+
+    $("delete-modal").classList.remove("show");
+
+    pendingDelete = null;
+
+}
+
+$("close-modal").addEventListener("click", closeEditor);
+
+$("cancel-modal").addEventListener("click", closeEditor);
+
+$("cancel-delete").addEventListener(
+    "click",
+    closeDeleteModal
+);
+
+function fieldHTML(label, name, value = "", type = "text") {
+
+    if (type === "textarea") {
+        return `
+            <div class="editor-field">
+                <label for="field-${name}">
+                    ${escapeHTML(label)}
+                </label>
+
+                <textarea
+                    id="field-${name}"
+                    name="${name}"
+                    required
+                >${escapeHTML(value)}</textarea>
+            </div>
+        `;
+    }
+
+    if (type === "select") {
+
+        const optionList = value.options.slice();
+        if (typeof value.current === "string" && value.current && !optionList.includes(value.current)) optionList.unshift(value.current);
+        const options = optionList
+            .map(option => `
+                <option value="${escapeHTML(option)}">
+                    ${escapeHTML(option)}
+                </option>
+            `).join("");
+
+        return `
+            <div class="editor-field">
+                <label for="field-${name}">
+                    ${escapeHTML(label)}
+                </label>
+
+                <select
+                    id="field-${name}"
+                    name="${name}"
+                    required
+                >
+                    ${options}
+                </select>
+            </div>
+        `;
+    }
+
+    return `
+        <div class="editor-field">
+            <label for="field-${name}">
+                ${escapeHTML(label)}
+            </label>
+
+            <input
+                id="field-${name}"
+                name="${name}"
+                type="${type}"
+                value="${escapeHTML(value)}"
+                required
+            >
+        </div>
+    `;
+}
+
+function openEditor(collection, record = null) {
+
+    if (!currentUser) return;
+    if(currentUser!=="Брюс Уэйн"){alert("Редактирование файлов разрешено только BATMAN.");return;}
+
+    activeCollection = collection;
+
+    editingRecord = record;
+
+    const fields = $("editor-fields");
+
+    fields.innerHTML = "";
+
+    const configs = {
+
+        archives: [
+            ["Название", "title"],
+            ["Категория", "category"],
+            ["Статус дела", "status"],
+            ["Теги (через запятую)", "tags"],
+            ["Связанные документы / ID", "relatedDocuments", "textarea"],
+            ["Текст документа", "text", "textarea"]
+        ],
+
+        operations: [
+            ["Название миссии", "title"],
+            ["Ответственный командир", "lead"],
+            ["Участники миссии (имена через запятую)", "team"],
+            ["Распределение ролей (имя: роль)", "roles", "textarea"],
+            ["Район проведения", "area"],
+            ["Маршрут / контрольные точки", "route", "textarea"],
+            ["Дата начала", "operationDate", "date"],
+            ["Крайний срок / дата завершения", "deadline", "date"],
+            ["Время сбора", "startTime"],
+            ["Плановое время завершения", "endTime"],
+            ["Приоритет", "priority"],
+            ["Статус миссии", "status"],
+            ["Главная цель", "objective", "textarea"],
+            ["Задачи и сроки (задача | дата | ответственный)", "tasks", "textarea"],
+            ["План действий / этапы", "plan", "textarea"],
+            ["Снаряжение и ресурсы", "equipment", "textarea"],
+            ["Связанные дела, персонажи и улики", "relations", "textarea"],
+            ["Отчёт после выполнения", "report", "textarea"],
+            ["Результат / достигнутые цели", "outcome", "textarea"],
+            ["Выводы и рекомендации", "lessons", "textarea"],
+            ["Оперативные заметки", "description", "textarea"]
+        ],
+
+        notes: [
+            ["Название заметки", "title"],
+            ["Текст", "text", "textarea"]
+        ],
+
+        evidence: [
+            ["Название улики", "title"], ["Категория", "category"], ["Статус", "status"],
+            ["Связанная операция", "operationTitle"], ["ID операции", "operationId"], ["Связанное дело / ID", "case"],
+            ["Персонажи", "relatedCharacters", "textarea"], ["Подозреваемые", "suspects", "textarea"],
+            ["Место обнаружения", "location"], ["Дата / период", "foundDate"], ["Комиксная основа", "comicReference"],
+            ["Ссылка на изображение (URL)", "imageUrl"], ["Описание", "description", "textarea"],
+            ["Экспертизы / результаты", "examinations", "textarea"], ["Цепочка хранения", "custodyChain", "textarea"]
+        ],
+
+        secrets: [
+            ["Название файла", "title"],
+            ["Уровень доступа", "level"],
+            ["Содержание", "text", "textarea"]
+        ],
+
+        medical: [
+            ["Имя участника", "person"],
+            ["Известные заболевания", "illnesses", "textarea"],
+            ["Анамнез (для противников)", "anamnesis", "textarea"],
+            ["Тактика (для противников)", "tactics", "textarea"],
+            ["Сильные стороны", "strengths", "textarea"],
+            ["Слабые стороны", "weaknesses", "textarea"],
+            ["История травм (дата | травма | лечение)", "injuryHistory", "textarea"],
+            ["Осмотры (дата | специалист | заключение)", "examinations", "textarea"],
+            ["Восстановление / реабилитация", "recovery", "textarea"],
+            ["Ограничения и допуск к нагрузкам", "restrictions", "textarea"]
+        ],
+
+        alerts: [
+            ["Заголовок", "title"], ["Уровень угрозы", "level"], ["Описание", "description", "textarea"]
+        ],
+        investigations: [
+            ["Название расследования","title"],["Статус","status"],["Приоритет","priority"],["Район / место","area"],
+            ["Ответственный","lead"],["Срок следующего действия","dueDate","date"],
+            ["Связанные лица / улики / архивы","links","textarea"],["Персонажи (имена через запятую)","relatedCharacters","textarea"],["ID связанных дел","relatedCases","textarea"],["ID связанных улик","relatedEvidence","textarea"],["Рабочая гипотеза","hypothesis","textarea"],
+            ["Следующий шаг","nextStep","textarea"],["Хронология / заметки","caseNotes","textarea"]
+        ],
+        policeWave: [
+            ["Сообщение диспетчерской","title"],["Уровень угрозы","level"],["Район","area"],["Описание / радиопереговоры","description","textarea"]
+        ],
+        patrols: [
+            ["Название патруля","title"],["Участники","members"],["Район / маршрут","route"],
+            ["Время выхода","startTime"],["Время возвращения","endTime"],["Статус","status"],["Отчёт","report","textarea"]
+        ],
+        lab: [
+            ["Название разработки","title"],["Ответственный специалист","owner"],["Категория / статус","status"],
+            ["Версия / прототип","version"],["Описание и характеристики","description","textarea"],["Испытания / повреждения","testNotes","textarea"]
+        ]
+    };
+
+    const labels = configs[collection];
+
+    if (!labels) return;
+
+    labels.forEach(([label, name, type]) => {
+
+        const currentValue = record?.[name] || "";
+
+        let html;
+
+        if (type === "textarea") {
+
+            html = fieldHTML(
+                label,
+                name,
+                currentValue,
+                "textarea"
+            );
+
+        } else if (["lead","area","members","route","owner","person"].includes(name)) {
+            const optionsByName = {
+                lead: USERS,
+                owner: ["Люк Фокс","Люциус Фокс","Тим Дрейк","Барбара Гордон","Брюс Уэйн"],
+                person: [...new Set([...allHeroes(),...allVillains()].map(p=>p.name))],
+                area: ["Олд-Готэм","Ист-Энд","Блэкгейт","Норт-Энд","Чайна-таун","Парк-Роу","Трикорнер","Файнэшл-дистрикт","Робинсон-парк","Даунтаун","Готэм-Хайтс","Криминальная аллея","Нарроуз","Готэмская гавань"],
+                members: USERS,
+                route: ["Олд-Готэм → Ист-Энд","Блэкгейт → Готэмская гавань","Норт-Энд → Чайна-таун","Парк-Роу → Даунтаун","Трикорнер → Робинсон-парк","Патруль по периметру"]
+            };
+            const options = optionsByName[name] || [];
+            html = fieldHTML(label,name,{options:["— выберите —",...options],current:currentValue},"select");
+        } else if (collection === "evidence" && name === "category") {
+            html = fieldHTML(label,name,{options:["УЛИКА С МЕСТА ПРЕСТУПЛЕНИЯ","ОРУДИЕ / ЭКИПИРОВКА","ДОКУМЕНТ","ХИМИЧЕСКИЙ ОБРАЗЕЦ","ЦИФРОВОЕ ДОКАЗАТЕЛЬСТВО","АРТЕФАКТ"],current:currentValue || "УЛИКА С МЕСТА ПРЕСТУПЛЕНИЯ"},"select");
+        } else if (collection === "evidence" && name === "status") {
+            html = fieldHTML(label,name,{options:["НОВАЯ","НА ЭКСПЕРТИЗЕ","ПОДТВЕРЖДЕНА","АРХИВИРОВАНА","СПОРНАЯ","УТРАЧЕНА"],current:currentValue || "НА ЭКСПЕРТИЗЕ"},"select");
+        } else if (name === "status") {
+
+            html = fieldHTML(
+                label,
+                name,
+                {
+                    options: [
+                         "НОВОЕ","ПЛАНИРУЕТСЯ","ГОТОВА","ВЫПОЛНЯЕТСЯ","ПРИОСТАНОВЛЕНА","ОЖИДАЕТ","НАЗНАЧЕНО","В РАБОТЕ","НА МЕСТЕ","ОЖИДАЕТ ОТЧЁТА","ПРИОСТАНОВЛЕНО","ЗАВЕРШЕНА","ЗАВЕРШЕНО","ЗАКРЫТО","Стабильно","Наблюдение","Осмотр"
+                    ],
+                    current: currentValue || (activeCollection === "archives" ? "ОТКРЫТО" : "ПЛАНИРУЕТСЯ")
+                },
+                "select"
+            );
+
+        } else if (name === "level") {
+
+            html = fieldHTML(
+                label,
+                name,
+                {
+                    options: [
+                        "НИЗКИЙ",
+                        "СРЕДНИЙ",
+                        "ВЫСОКИЙ",
+                        "КРИТИЧЕСКИЙ",
+                        "OMEGA"
+                    ]
+                },
+                "select"
+            );
+
+        } else if (name === "priority") {
+            html = fieldHTML(label,name,{options:["СРЕДНИЙ","НИЗКИЙ","ВЫСОКИЙ","КРИТИЧЕСКИЙ"],current:currentValue || "СРЕДНИЙ"},"select");
+        } else if (name === "category") {
+
+            html = fieldHTML(
+                label,
+                name,
+                {
+                    options: [
+                        "Операция",
+                        "Расследование",
+                        "Личное наблюдение",
+                        "Технологии",
+                        "Протокол",
+                        "Прочее"
+                    ]
+                },
+                "select"
+            );
+
+        } else {
+
+            html = fieldHTML(
+                label,
+                name,
+                currentValue
+            );
+
+        }
+
+        fields.insertAdjacentHTML("beforeend", html);
+
+        if (record && (name === "status" || name === "level" || name === "category")) {
+            const select = fields.querySelector(
+                `[name="${name}"]`
+            );
+            if (select) select.value = currentValue;
+        }
+
+    });
+
+    if (collection === "archives") {
+        const people = [...allHeroes(), ...allVillains()];
+        const picker = document.createElement("div");
+        picker.className = "editor-field archive-people-picker";
+        picker.innerHTML = `<label for="archive-people-search">ДЕЙСТВУЮЩИЕ ЛИЦА</label><input id="archive-people-search" type="search" placeholder="Найти персонажа..."><div class="archive-people-options">${people.map(person => `<label><input type="checkbox" name="characters" value="${escapeHTML(person.name)}"> ${escapeHTML(person.name)}</label>`).join("")}</div>`;
+        fields.appendChild(picker);
+        picker.querySelector("#archive-people-search").addEventListener("input", e => {
+            picker.querySelectorAll(".archive-people-options label").forEach(label => label.hidden = !label.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
+        });
+    }
+
+    const attachmentPanel = document.createElement("div");
+    attachmentPanel.className = "editor-field attachment-field";
+    attachmentPanel.innerHTML = `
+        <label for="record-images">ФОТОГРАФИИ / ВИЗУАЛЬНЫЕ МАТЕРИАЛЫ</label>
+        <input id="record-images" type="file" accept="image/*" multiple>
+        <small>До 4 новых изображений на запись. Фото будут уменьшены для экономии места.</small>
+        <div class="attachment-preview" id="attachment-preview"></div>
+    `;
+    fields.appendChild(attachmentPanel);
+    renderAttachmentPreview(record?.attachments || []);
+
+    $("modal-title").textContent = record
+        ? "РЕДАКТИРОВАНИЕ ЗАПИСИ"
+        : "СОЗДАНИЕ ЗАПИСИ";
+
+    $("editor-modal").classList.add("show");
+
+}
+
+
+/* =========================================
+   06. SAVE FORM
+========================================= */
+
+function renderAttachmentPreview(images = []) {
+    const preview = $("attachment-preview");
+    if (!preview) return;
+    preview.innerHTML = images.length
+        ? images.map((src, index) => `
+            <div class="attachment-thumb">
+                <img src="${src}" alt="Прикреплённое изображение ${index + 1}">
+                <span>СОХРАНЕНО</span>
+            </div>
+        `).join("")
+        : '<span class="attachment-empty">Нет прикреплённых изображений</span>';
+}
+
+function compressImage(file) {
+    return new Promise((resolve, reject) => {
+        const image = new Image();
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+            image.onload = () => {
+                const scale = Math.min(1, 1400 / Math.max(image.width, image.height));
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.max(1, Math.round(image.width * scale));
+                canvas.height = Math.max(1, Math.round(image.height * scale));
+                canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL("image/jpeg", 0.78));
+            };
+            image.onerror = reject;
+            image.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+$("editor-form").addEventListener("submit", async function(event) {
+    event.preventDefault();
+    if (!activeCollection) return;
+    const submitButton = this.querySelector('button[type="submit"]');
+    submitButton.disabled = true;
+    submitButton.textContent = "СОХРАНЕНИЕ...";
+    try {
+        const formData = new FormData(this);
+        const data = Object.fromEntries(formData.entries());
+        const collection = activeCollection;
+        if (collection === "archives") data.characters = formData.getAll("characters");
+        const existing = editingRecord;
+        const selectedFiles = Array.from($("record-images")?.files || []).slice(0, 4);
+        const newImages = await Promise.all(selectedFiles.map(compressImage));
+        const attachments = [...(existing?.attachments || []), ...newImages].slice(0, 8);
+        let record;
+        const historyStamp = timestamp();
+        if (existing) {
+            const changedFields = Object.keys(data).filter(key => String(existing[key] ?? "") !== String(data[key] ?? ""));
+            record = {
+                ...existing, ...data, attachments,
+                author: existing.author || existing.createdBy || currentUser,
+                updatedBy: currentUser,
+                history: [...(existing.history || []), `Изменено: ${currentUser} · ${historyStamp}`],
+                historyEntries: [...(existing.historyEntries || []), {at: historyStamp, by: currentUser, action: "ИЗМЕНЕНИЕ", changes: changedFields.map(key => ({field:key, from:String(existing[key] ?? ""), to:String(data[key] ?? "")}))}]
+            };
+        } else {
+            record = {
+                id: makeId(), ...data, attachments, author: currentUser,
+                date: data.date || today(),
+                history: [`Создано: ${currentUser} · ${historyStamp}`],
+                historyEntries: [{at: historyStamp, by: currentUser, action: "СОЗДАНИЕ", changes: []}],
+                createdBy: currentUser, updatedBy: currentUser
+            };
+        }
+        if (collection === "notes") record.author = currentUser;
+        if (collection === "evidence") { record.author = currentUser; record.date = today(); }
+        if (collection === "archives") {
+            record.author = existing
+                ? (existing.author || existing.createdBy || currentUser)
+                : currentUser;
+        }
+        if (collection === "investigations") { record.status = record.status || "НОВОЕ"; record.priority = record.priority || "СРЕДНИЙ"; }
+        if (collection === "operations") { record.status = record.status || "ПЛАНИРУЕТСЯ"; record.priority = record.priority || "СРЕДНИЙ"; }
+        if (["investigations","policeWave","patrols","lab"].includes(collection)) {
+            record.author = existing?.author || currentUser;
+            record.date = existing?.date || timestamp();
+            record.updatedAt = timestamp();
+        }
+        if (existing) {
+            const index = state[collection].findIndex(item => item.id === existing.id);
+            if (index !== -1) state[collection][index] = record;
+        } else {
+            state[collection].unshift(record);
+        }
+        save(collection);
+        logActivity(existing
+            ? "Изменена запись: " + (record.title || record.person)
+            : "Создана запись: " + (record.title || record.person));
+        closeEditor();
+        refreshCollection(collection);
+    } catch (error) {
+        console.error("Attachment save error:", error);
+        alert("Не удалось сохранить запись. Возможно, превышен лимит хранилища браузера. Попробуйте уменьшить количество фотографий.");
+    } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = "СОХРАНИТЬ";
+    }
+});
+
+
+/* =========================================
+   07. DELETE SYSTEM
+========================================= */
+
+function askDelete(collection, id) {
+ if(currentUser!=="Брюс Уэйн"){alert("Удаление записей разрешено только BATMAN.");return;}
+
+    const record = state[collection].find(
+        item => item.id === id
+    );
+
+    if (!record) return;
+
+    pendingDelete = {
+        collection,
+        id,
+        record
+    };
+
+    $("delete-modal").classList.add("show");
+
+}
+
+$("confirm-delete").addEventListener(
+    "click",
+    function() {
+
+        if (!pendingDelete) return;
+        if(currentUser!=="Брюс Уэйн"){alert("Удаление разрешено только BATMAN.");closeDeleteModal();return;}
+
+        const { collection, id, record } = pendingDelete;
+
+        if (
+            collection === "notes" &&
+            record.author !== currentUser
+        ) {
+            alert("Вы можете удалять только собственные заметки.");
+            closeDeleteModal();
+            return;
+        }
+
+        if (!Array.isArray(record.historyEntries)) record.historyEntries = [];
+        record.historyEntries.push({at: timestamp(), by: currentUser, action: "УДАЛЕНИЕ", changes: []});
+        state.auditTrail = JSON.parse(localStorage.getItem("wayne_audit_trail_v1") || "[]");
+        state.auditTrail.unshift({collection, recordId:id, title:record.title || record.person || "Запись", at:timestamp(), by:currentUser, action:"УДАЛЕНИЕ"});
+        localStorage.setItem("wayne_audit_trail_v1", JSON.stringify(state.auditTrail.slice(0,1000)));
+        state[collection] = state[collection].filter(item => item.id !== id);
+
+        save(collection);
+
+        logActivity(
+            "Удалена запись: " +
+            (record.title || record.person || "Документ")
+        );
+
+        closeDeleteModal();
+
+        refreshCollection(collection);
+
+    }
+);
+
+
+/* =========================================
+   08. UNIVERSAL CARD
+========================================= */
+
+function createCard(
+    title,
+    tag,
+    description,
+    meta,
+    collection,
+    record,
+    canEdit = true,
+    canDelete = true
+) {
+
+    const actions = [];
+
+    if (canEdit) {
+        actions.push(`
+            <button
+                type="button"
+                data-action="edit"
+                data-collection="${collection}"
+                data-id="${record.id}"
+            >
+                РЕДАКТИРОВАТЬ
+            </button>
+        `);
+    }
+
+    if (canDelete) {
+        actions.push(`
+            <button
+                type="button"
+                class="danger-button"
+                data-action="delete"
+                data-collection="${collection}"
+                data-id="${record.id}"
+            >
+                УДАЛИТЬ
+            </button>
+        `);
+    }
+
+    actions.push(`<button type="button" data-action="history" data-collection="${collection}" data-id="${record.id}">ИСТОРИЯ</button>`);
+
+    return `
+        <article class="data-card">
+
+            <h3>${escapeHTML(title)}</h3>
+
+            <span class="tag">
+                ${escapeHTML(tag)}
+            </span>
+
+            <p>${escapeHTML(description)}</p>
+
+            ${(record.attachments || []).length ? `
+                <div class="record-gallery">
+                    ${(record.attachments || []).map((src, index) => `
+                        <button type="button" class="record-photo-button" data-photo="${src}" aria-label="Открыть фотографию ${index + 1}">
+                            <img src="${src}" alt="Вложение ${index + 1}" loading="lazy">
+                        </button>
+                    `).join("")}
+                </div>
+            ` : ""}
+
+            <small>
+                ${escapeHTML(meta || "")}
+            </small>
+
+            <div class="data-card-actions">
+                ${actions.join("")}
+            </div>
+
+        </article>
+    `;
+
+}
+
+
+/* =========================================
+   09. COLLECTION ACTIONS
+========================================= */
+
+document.addEventListener("click", function(event) {
+
+    const button = event.target.closest("[data-action]");
+
+    if (!button) return;
+
+    const collection = button.dataset.collection;
+
+    const id = button.dataset.id;
+
+    const record = state[collection]?.find(
+        item => item.id === id
+    );
+
+    if (!record) return;
+
+    if (collection === "archives") {
+        alert("АРХИВНЫЙ ФАЙЛ ДОСТУПЕН ТОЛЬКО ДЛЯ ЧТЕНИЯ. Используйте ДОПОЛНЕНИЕ-XX.");
+        return;
+    }
+
+    if (button.dataset.action === "edit") {
+
+        if (
+            collection === "notes" &&
+            record.author !== currentUser
+        ) return;
+
+        if (
+            collection === "medical" &&
+            !["Брюс Уэйн", "Альфред Пенниуорт"].includes(currentUser)
+        ) return;
+
+        openEditor(collection, record);
+
+    }
+
+    if (button.dataset.action === "delete") {
+
+        askDelete(collection, id);
+
+    }
+
+});
+
+
+/* =========================================
+   10. ARCHIVES
+========================================= */
+
+function linkedArchiveText(text) {
+    // Экранируем исходный текст и создаём ссылки одним проходом.
+    // Это не позволяет повторным заменам затрагивать HTML-атрибуты
+    // уже созданных кнопок (например data-person-tab="villains").
+    const source = escapeHTML(text || "");
+    const known = [
+        ...allHeroes().map(person => ({
+            name: person.name,
+            tab: "heroes",
+            alias: person.alias
+        })),
+        ...allVillains().map(person => ({
+            name: person.name,
+            tab: "villains",
+            alias: person.alias
+        }))
+    ];
+
+    const byTerm = new Map();
+    known.forEach(person => {
+        if (person.name) byTerm.set(person.name, person);
+        if (person.alias) byTerm.set(person.alias, person);
+    });
+
+    const terms = [...byTerm.keys()].sort((a, b) => b.length - a.length);
+    if (!terms.length) return source.replace(/\\n|\n/g, "<br>");
+
+    const escapeRegExp = value =>
+        value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    const pattern = terms.map(escapeRegExp).join("|");
+    const matcher = new RegExp(
+        `(^|[^\\p{L}\\p{N}])(${pattern})(?=$|[^\\p{L}\\p{N}])`,
+        "giu"
+    );
+
+    const linked = source.replace(matcher, (fullMatch, prefix, matchedTerm) => {
+        const person = byTerm.get(
+            terms.find(term => term.toLocaleLowerCase("ru") === matchedTerm.toLocaleLowerCase("ru"))
+        );
+        if (!person) return fullMatch;
+
+        return `${prefix}<button type="button" class="archive-person-link" ` +
+            `data-person-link="${escapeHTML(person.name)}" ` +
+            `data-person-tab="${person.tab}">${matchedTerm}</button>`;
+    });
+
+    return linked.replace(/\\n|\n/g, "<br>");
+}
+function renderArchives() {
+    const query = ($("archive-search").value || "").toLowerCase();
+    const filtered = state.archives.filter(record =>
+        `${record.title || ""}${record.category || ""}${record.author || ""}${record.status || ""}${record.text || ""}`.toLowerCase().includes(query)
+    );
+    $("archive-list").innerHTML = filtered.map(record => {
+        const addenda = Array.isArray(record.addenda) ? record.addenda : [];
+        const comments = Array.isArray(record.comments) ? record.comments : [];
+        const photos = (record.attachments || []).map((src, index) =>
+            `<button type="button" class="record-photo-button" data-photo="${src}" aria-label="Открыть фотографию ${index + 1}"><img src="${src}" alt="Вложение ${index + 1}" loading="lazy"></button>`
+        ).join("");
+        return `<article class="data-card archive-record" data-archive-id="${escapeHTML(record.id)}">
+            <div class="archive-record-top"><span class="tag">${escapeHTML(record.category || "ARCHIVE")}</span><span class="archive-status status-${String(record.status || "НЕ УКАЗАН").toLowerCase().replace(/[^а-яёa-z0-9]+/g,"-")}">${escapeHTML(record.status || "СТАТУС НЕ УКАЗАН")}</span><small>CASE FILE // ${escapeHTML(record.date || "")}</small></div>
+            <h3>${escapeHTML(record.title || "Без названия")}</h3>
+            ${(record.tags||"").trim()?`<p class="wa-meta-line"><b>ТЕГИ:</b> ${escapeHTML(record.tags)}</p>`:""}
+            ${(record.relatedDocuments||"").trim()?`<p class="wa-meta-line"><b>СВЯЗАННЫЕ ДОКУМЕНТЫ:</b> ${escapeHTML(record.relatedDocuments)}</p>`:""}
+            <p class="archive-document-text">${linkedArchiveText(record.text || "")}</p>
+            ${(record.characters || []).length ? `<div class="archive-cast"><small>ДЕЙСТВУЮЩИЕ ЛИЦА</small><p>${record.characters.map(name => `<button type="button" class="archive-person-link" data-person-link="${escapeHTML(name)}" data-person-tab="${[...allHeroes()].some(p=>p.name===name)?"heroes":"villains"}">${escapeHTML(name)}</button>`).join(" · ")}</p></div>` : ""}
+            ${photos ? `<div class="record-gallery">${photos}</div>` : ""}
+            <small class="archive-byline">СОЗДАНО: ${escapeHTML(record.author || record.createdBy || "UNKNOWN")} · ${escapeHTML(record.date || "")}</small>
+            <div class="archive-addenda"><h4>ДОПОЛНЕНИЯ К ДОСЬЕ</h4>
+                ${addenda.map((item, i) => `<div class="addendum-entry"><b>ДОПОЛНЕНИЕ-${String(i+1).padStart(2,"0")}</b><p>${linkedArchiveText(item.text)}</p><small>ВНЕСЕНО: ${escapeHTML(item.author)} · ${escapeHTML(item.date)}</small></div>`).join("") || `<small class="muted">Дополнений пока нет.</small>`}
+                ${currentUser && (record.author || record.createdBy) === currentUser ? `<button type="button" class="archive-addendum-button" data-archive-addendum="${escapeHTML(record.id)}">＋ ДОБАВИТЬ ДОПОЛНЕНИЕ</button>` : ""}
+            </div>
+            ${isAdmin() ? `<div class="data-card-actions"><button type="button" data-archive-edit="${escapeHTML(record.id)}">РЕДАКТИРОВАТЬ ДЕЛО / СТАТУС</button></div>` : ""}
+            <div class="archive-comments"><h4>ОБСУЖДЕНИЕ / КОММЕНТАРИИ (${comments.length})</h4>
+                ${comments.map(item => `<div class="archive-comment"><b>${escapeHTML(item.author)}</b><p>${linkedArchiveText(item.text)}</p><small>${escapeHTML(item.date)}</small></div>`).join("") || `<small class="muted">Комментариев пока нет.</small>`}
+                <form class="archive-comment-form" data-archive-comment="${escapeHTML(record.id)}"><textarea name="comment" rows="2" maxlength="700" required placeholder="Оставить комментарий от текущего пользователя..."></textarea><button type="submit">ОТПРАВИТЬ</button></form>
+            </div>
+        </article>`;
+    }).join("") || "<p>Архивных файлов не найдено.</p>";
+    $("archive-count").textContent = state.archives.length;
+}
+
+$("archive-search").addEventListener(
+    "input",
+    renderArchives
+);
+
+$("add-archive").addEventListener(
+    "click",
+    () => openEditor("archives")
+);
+
+
+/* =========================================
+   11. OPERATIONS
+========================================= */
+
+function renderOperations() {
+    const host = $("operations-list");
+    if (!host) return;
+    const query = ($("operations-planner-search")?.value || "").trim().toLocaleLowerCase("ru");
+    const statusFilter = $("operations-planner-status")?.value || "";
+    const all = state.operations || [];
+    const active = all.filter(r => !["ЗАВЕРШЕНА","ЗАВЕРШЕНО","ЗАКРЫТО"].includes(String(r.status || "").toUpperCase()));
+    const overdue = active.filter(r => r.deadline && r.deadline < new Date().toISOString().slice(0,10));
+    const completed = all.filter(r => ["ЗАВЕРШЕНА","ЗАВЕРШЕНО","ЗАКРЫТО"].includes(String(r.status || "").toUpperCase()));
+    const overview = $("operations-planner-overview");
+    if (overview) overview.innerHTML = `
+        <article><small>ВСЕГО МИССИЙ</small><strong>${all.length}</strong></article>
+        <article><small>АКТИВНЫЕ</small><strong>${active.length}</strong></article>
+        <article><small>ПРОСРОЧЕНЫ</small><strong>${overdue.length}</strong></article>
+        <article><small>ЗАВЕРШЕНЫ</small><strong>${completed.length}</strong></article>`;
+    const filtered = all.filter(r => {
+        const haystack = [r.title,r.lead,r.team,r.area,r.route,r.objective,r.equipment,r.status].join(" ").toLocaleLowerCase("ru");
+        return (!query || haystack.includes(query)) && (!statusFilter || r.status === statusFilter);
+    });
+    host.innerHTML = filtered.map(r => {
+        const isDone = ["ЗАВЕРШЕНА","ЗАВЕРШЕНО","ЗАКРЫТО"].includes(String(r.status || "").toUpperCase());
+        const isLate = !isDone && r.deadline && r.deadline < new Date().toISOString().slice(0,10);
+        const members = String(r.team || "").split(",").map(x=>x.trim()).filter(Boolean);
+        const short = (v, fallback="Не указано") => escapeHTML(v || fallback);
+        return `<article class="data-card mission-card ${isLate ? "mission-overdue" : ""}">
+            <div class="mission-card-top"><span class="tag">${short(r.priority,"СРЕДНИЙ")}</span><span class="mission-status ${isDone?"mission-done":""}">${short(r.status,"ПЛАНИРУЕТСЯ")}</span></div>
+            <h3>${short(r.title,"Без названия")}</h3>
+            <p class="mission-objective"><b>ЦЕЛЬ:</b> ${short(r.objective,r.description || "Цель не внесена")}</p>
+            <div class="mission-meta-grid">
+                <div><small>КОМАНДИР</small><b>${short(r.lead)}</b></div>
+                <div><small>РАЙОН</small><b>${short(r.area)}</b></div>
+                <div><small>ДАТА НАЧАЛА</small><b>${short(r.operationDate)}</b></div>
+                <div><small>ДЕДЛАЙН</small><b class="${isLate?"late-text":""}">${short(r.deadline || r.endTime, "Не задан")}${isLate?" · ПРОСРОЧЕНО":""}</b></div>
+            </div>
+            <p><b>УЧАСТНИКИ (${members.length}):</b> ${short(r.team)}</p>
+            <p><b>МАРШРУТ:</b> ${short(r.route || r.area)}</p>
+            <p><b>СНАРЯЖЕНИЕ:</b> ${short(r.equipment)}</p>
+            <p><b>ЗАДАЧИ:</b> ${short(r.tasks)}</p>
+            <p><b>ОТЧЁТ:</b> ${short(r.report, "Ожидает итогового отчёта")}</p>
+            <div class="data-card-actions">
+                <button type="button" data-action="edit" data-collection="operations" data-id="${escapeHTML(r.id)}">ОТКРЫТЬ / ИЗМЕНИТЬ</button>
+                <button type="button" data-action="history" data-collection="operations" data-id="${escapeHTML(r.id)}">ИСТОРИЯ</button>
+                ${!isDone ? `<button type="button" data-mission-complete="${escapeHTML(r.id)}">ЗАВЕРШИТЬ МИССИЮ</button>` : ""}
+                <button type="button" class="danger-button" data-action="delete" data-collection="operations" data-id="${escapeHTML(r.id)}">УДАЛИТЬ</button>
+            </div>
+        </article>`;
+    }).join("") || `<p class="lane-empty">Миссии по заданным условиям не найдены.</p>`;
+    const count = $("operation-count");
+    if (count) count.textContent = active.length;
+}
+
+$("add-operation").addEventListener(
+    "click",
+    () => openEditor("operations")
+);
+
+
+/* =========================================
+   12. PERSONAL NOTES
+========================================= */
+
+function renderNotes() {
+
+    const mine = state.notes.filter(
+        item => item.author === currentUser
+    );
+
+    $("notes-list").innerHTML = mine.map(record => {
+
+        return createCard(
+            record.title,
+            "PRIVATE",
+            record.text,
+            record.date,
+            "notes",
+            record
+        );
+
+    }).join("") || "<p>Личных заметок пока нет.</p>";
+
+}
+
+$("add-note").addEventListener(
+    "click",
+    () => openEditor("notes")
+);
+
+
+/* =========================================
+   13. EVIDENCE
+========================================= */
+
+function renderEvidence() {
+    const host = $("evidence-list"); if (!host) return;
+    const records = state.evidence || [];
+    const query = ($("evidence-search")?.value || "").trim().toLocaleLowerCase("ru");
+    const category = $("evidence-category-filter")?.value || "";
+    const filtered = records.filter(r => (!category || r.category === category) && (!query || [r.title,r.operationTitle,r.case,r.relatedCharacters,r.suspects,r.location,r.description,r.comicReference,r.status].join(" ").toLocaleLowerCase("ru").includes(query)));
+    const overview = `<div class="evidence-overview"><article><small>ВСЕГО МАТЕРИАЛОВ</small><b>${records.length}</b></article><article><small>НА ЭКСПЕРТИЗЕ</small><b>${records.filter(r=>r.status==="НА ЭКСПЕРТИЗЕ").length}</b></article><article><small>ПОДТВЕРЖДЕНО</small><b>${records.filter(r=>r.status==="ПОДТВЕРЖДЕНА").length}</b></article><article><small>АРХИВИРОВАНО</small><b>${records.filter(r=>r.status==="АРХИВИРОВАНА").length}</b></article></div>`;
+    host.innerHTML = overview + filtered.map(r => `<article class="data-card evidence-card"><div class="evidence-card-art">${r.imageUrl ? `<img class="evidence-art" src="${escapeHTML(r.imageUrl)}" alt="${escapeHTML(r.title)}" loading="lazy">` : `<div class="evidence-placeholder"><span>WAYNE ARCHIVE</span><b>EVIDENCE</b><small>${escapeHTML(r.id||"WA-EVD")}</small></div>`}</div><div class="evidence-card-body"><div class="evidence-topline"><span class="tag">${escapeHTML(r.category||"ДОКАЗАТЕЛЬСТВО")}</span><span class="evidence-status">${escapeHTML(r.status||"НОВАЯ")}</span></div><small>${escapeHTML(r.id||"")}</small><h3>${escapeHTML(r.title||"Без названия")}</h3><p>${escapeHTML(r.description||"")}</p><p><b>ОПЕРАЦИЯ:</b> ${escapeHTML(r.operationTitle||r.operationId||"Не привязана")}</p><p><b>ДЕЛО:</b> ${escapeHTML(r.case||"Не указано")} · <b>МЕСТО:</b> ${escapeHTML(r.location||"Не указано")}</p><p><b>ПОДОЗРЕВАЕМЫЕ:</b> ${escapeHTML(r.suspects||"Не установлены")}</p><small class="evidence-reference">КОМИКСНАЯ ОСНОВА: ${escapeHTML(r.comicReference||"Не указана")}</small><details class="evidence-details"><summary>ЭКСПЕРТИЗА И ЦЕПОЧКА ХРАНЕНИЯ</summary><p>${escapeHTML(r.examinations||"Экспертиза не внесена")}</p><p>${escapeHTML(r.custodyChain||"Цепочка хранения не внесена")}</p></details><div class="data-card-actions"><button type="button" data-action="edit" data-collection="evidence" data-id="${escapeHTML(r.id)}">ОТКРЫТЬ ДОСЬЕ</button><button type="button" data-action="history" data-collection="evidence" data-id="${escapeHTML(r.id)}">ИСТОРИЯ</button><button type="button" class="danger-button" data-action="delete" data-collection="evidence" data-id="${escapeHTML(r.id)}">УДАЛИТЬ</button></div></div></article>`).join("") || "<p>Материалы не найдены.</p>";
+}
+
+
+$("add-evidence").addEventListener(
+    "click",
+    () => openEditor("evidence")
+);
+$("evidence-search")?.addEventListener("input", renderEvidence);
+$("evidence-category-filter")?.addEventListener("change", renderEvidence);
+
+
+/* =========================================
+   14. SECRET FILES
+========================================= */
+
+function canAccessSecrets() {
+
+    return [
+        "Брюс Уэйн",
+        "Тим Дрейк"
+    ].includes(currentUser);
+
+}
+
+function renderSecrets() {
+
+    if (!canAccessSecrets()) {
+
+        $("secret-list").innerHTML = `
+            <p class="restricted-message">
+                ACCESS DENIED.
+                <br>
+                ДОСТУП К СЕКРЕТНЫМ ФАЙЛАМ ЗАПРЕЩЁН.
+            </p>
+        `;
+
+        return;
+
+    }
+
+    $("secret-list").innerHTML =
+        state.secrets.map(record => {
+
+            return createCard(
+                record.title,
+                record.level,
+                record.text,
+                record.author,
+                "secrets",
+                record
+            );
+
+        }).join("");
+
+}
+
+$("add-secret").addEventListener(
+    "click",
+    () => {
+
+        if (!canAccessSecrets()) {
+            alert("Доступ запрещён.");
+            return;
+        }
+
+        openEditor("secrets");
+
+    }
+);
+
+
+/* =========================================
+   15. MEDICAL RECORDS
+========================================= */
+
+function ensureAllRosterMedicalCards(){
+ [...allHeroes(),...allVillains()].forEach(person=>{
+   if(!state.medical.some(r=>r.person===person.name)){
+     state.medical.push({id:"medical-"+makeId(),person:person.name,kind:allHeroes().some(x=>x.name===person.name)?"hero":"villain",status:"НАБЛЮДЕНИЕ · ПЕРВИЧНАЯ ОЦЕНКА",anamnesis:"Постоянные медицинские сведения не подтверждены. Требуется очный осмотр и сверка с предыдущими отчётами.",illnesses:"Подтверждённых хронических состояний в текущем досье нет. Не считать это заключением об отсутствии заболеваний.",tactics:"Поведенческие особенности учитывать отдельно от медицинского анамнеза.",strengths:"Физическая подготовка и устойчивость к нагрузкам требуют индивидуальной оценки.",weaknesses:"Неизвестны. Не допускать к нагрузкам после травмы без повторного осмотра.",sourceNote:"Заметка Брюса Уэйна: данные неполные. Не делать медицинских выводов без осмотра.",author:"Брюс Уэйн"});
+   }
+ });
+ state.medical.forEach(record=>{
+   if(record.author==="WAYNE ARCHIVE" || /справочная запись|внешний источник/i.test([record.status,record.anamnesis,record.illnesses,record.sourceNote].join(" "))){
+     record.author="Брюс Уэйн";
+     if(/справочная запись|внешний источник/i.test(record.status||"")) record.status="НАБЛЮДЕНИЕ · ПЕРВИЧНАЯ ОЦЕНКА";
+     if(/справочная запись|внешний источник/i.test(record.anamnesis||"")) record.anamnesis="Подробный анамнез не подтверждён. Требуется очный осмотр и сверка с предыдущими отчётами.";
+     if(/справочная запись|внешний источник/i.test(record.illnesses||"")) record.illnesses="По имеющимся записям подтверждённых хронических состояний нет. Это не является заключением об отсутствии заболеваний.";
+     if(/справочная запись|внешний источник/i.test(record.sourceNote||"")) record.sourceNote="Заметка Брюса Уэйна: сведения предварительные. Не делать медицинских выводов без осмотра.";
+     if(/справочная запись|внешний источник/i.test(record.tactics||"")) record.tactics="Поведенческие особенности учитывать отдельно от медицинского анамнеза.";
+   }
+ });
+ save("medical");
+}
+function renderMedical() {
+    ensureAllRosterMedicalCards();
+    const records = state.medical;
+    $("medical-list").innerHTML = records.map(record => `
+      <details class="medical-dossier">
+        <summary><strong>${escapeHTML(record.person)}</strong><span>${escapeHTML(record.status || "МЕДКАРТА")}</span><b>＋</b></summary>
+        <div class="medical-dossier-body">
+          ${record.kind === "villain" ? `<div><small>АНАМНЕЗ</small><p>${escapeHTML(record.anamnesis || "Нет подтверждённых данных; требуется осмотр")}</p></div>` : ""}
+          <div><small>ИЗВЕСТНЫЕ ЗАБОЛЕВАНИЯ / СОСТОЯНИЯ</small><p>${escapeHTML(record.illnesses || "Не выявлено по имеющимся записям")}</p></div>
+          ${record.kind === "villain" ? `<div><small>ТАКТИКА / ОСОБЕННОСТИ ПОВЕДЕНИЯ</small><p>${escapeHTML(record.tactics || "Не установлено")}</p></div>` : ""}
+          <div><small>СИЛЬНЫЕ СТОРОНЫ</small><p>${escapeHTML(record.strengths || "Требуется дополнительное наблюдение")}</p></div>
+          <div><small>СЛАБЫЕ СТОРОНЫ</small><p>${escapeHTML(record.weaknesses || "Ограничения уточняются после осмотра")}</p></div>
+          <div><small>ИСТОРИЯ ТРАВМ</small><p>${escapeHTML(record.injuryHistory || "Записи отсутствуют")}</p></div>
+          <div><small>ОСМОТРЫ</small><p>${escapeHTML(record.examinations || "Записи отсутствуют")}</p></div>
+          <div><small>ВОССТАНОВЛЕНИЕ</small><p>${escapeHTML(record.recovery || "Не указано")}</p></div>
+          <div><small>ОГРАНИЧЕНИЯ / ДОПУСК</small><p>${escapeHTML(record.restrictions || "Не указаны; требуется индивидуальная оценка")}</p></div>
+          <button type="button" class="primary-button" data-medical-edit="${escapeHTML(record.id)}">ОБНОВИТЬ КАРТУ</button>
+          <small class="medical-disclaimer">${escapeHTML(record.sourceNote || "Заметка Брюса Уэйна · предварительная оценка, не заменяет медицинский осмотр.")}</small>
+        </div>
+      </details>`).join("") || "<p>Медицинских карт пока нет.</p>";
+}
+
+
+
+$("add-medical").addEventListener(
+    "click",
+    () => {
+
+        if (
+            !["Брюс Уэйн", "Альфред Пенниуорт"].includes(currentUser)
+        ) {
+            alert("Недостаточно прав.");
+            return;
+        }
+
+        openEditor("medical");
+
+    }
+);
+
+
+/* =========================================
+   16. ALERTS
+========================================= */
+
+function renderAlerts() {
+
+    $("alerts-list").innerHTML =
+        state.alerts.map(record => {
+
+            return createCard(
+                record.title,
+                record.level,
+                record.description,
+                `Автор: ${record.author} · ${record.date}`,
+                "alerts",
+                record
+            );
+
+        }).join("") || "<p>Предупреждений нет.</p>";
+
+}
+
+$("add-alert").addEventListener(
+    "click",
+    () => openEditor("alerts")
+);
+
+
+/* =========================================
+   17. ACTIVITY LOG
+========================================= */
+
+function renderActivity() {
+
+    $("activity-list").innerHTML =
+        state.activity.map(record => {
+
+            return `
+                <article class="data-card">
+
+                    <h3>${escapeHTML(record.user)}</h3>
+
+                    <p>${escapeHTML(record.message)}</p>
+
+                    <small>${escapeHTML(record.date)}</small>
+
+                </article>
+            `;
+
+        }).join("") || "<p>Журнал пока пуст.</p>";
+
+}
+
+
+/* =========================================
+   18. TRACKING
+========================================= */
+
+function renderTracking() {
+
+    const list = $("tracking-list");
+
+    const map = $("tracking-map-markers") || $("tracking-map");
+
+    const names = USERS;
+
+    list.innerHTML = "";
+
+    if (map) map.innerHTML = "";
+
+    names.forEach(name => {
+
+        const location = state.locations[name];
+
+        const card = document.createElement("article");
+
+        card.className = "data-card";
+
+        if (!location) {
+
+            card.innerHTML = `
+                <h3>${escapeHTML(name)}</h3>
+                <p>Местоположение не указано.</p>
+            `;
+
+        } else {
+
+            card.innerHTML = `
+                <h3>${escapeHTML(name)}</h3>
+
+                <p>
+                    ${escapeHTML(location.district)}
+                </p>
+
+                <small>
+                    ${escapeHTML(location.note)}
+                    · ${escapeHTML(location.date)}
+                </small>
+
+                ${
+                    name === currentUser
+                    ? `<div class="data-card-actions">
+                        <button
+                            type="button"
+                            id="remove-location"
+                            class="danger-button"
+                        >
+                            УДАЛИТЬ МОЮ ОТМЕТКУ
+                        </button>
+                    </div>`
+                    : ""
+                }
+            `;
+
+        }
+
+        list.appendChild(card);
+
+        if (map && location && location.x != null && location.y != null) {
+
+            const pin = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+            const districtPoints = {"Бэт-пещера":[205,155],"Норт-Энд":[310,155],"Ист-Энд":[160,300],"Даунтаун":[490,330],"Олд-Готэм":[690,160],"Парк-Роу":[340,430],"Файнэшл-дистрикт":[720,365],"Робинсон-парк":[530,480],"Остров Трикорнер":[125,455],"За пределами Готэма":[845,510]};
+            const point = districtPoints[location.district] || [450,280];
+            pin.setAttribute("cx", point[0]); pin.setAttribute("cy", point[1]);
+            pin.setAttribute("r", "7"); pin.setAttribute("class", "tracking-live-pin");
+            pin.setAttribute("tabindex", "0"); pin.setAttribute("aria-label", name + " — " + location.district);
+            const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+            title.textContent = name + " — " + location.district; pin.appendChild(title); map.appendChild(pin);
+
+        }
+
+    });
+
+    const removeButton = $("remove-location");
+
+    if (removeButton) {
+
+        removeButton.addEventListener("click", async () => {
+
+            if (!await showStyledConfirm("УДАЛЕНИЕ МЕТКИ","Удалить свою отметку местоположения?","УДАЛИТЬ")) return;
+
+            delete state.locations[currentUser];
+
+            save("locations");
+
+            logActivity("Удалена отметка местоположения");
+
+            renderTracking();
+
+        });
+
+    }
+
+}
+
+$("save-location").addEventListener(
+    "click",
+    function() {
+
+        if (!currentUser) return;
+
+        const district = $("tracking-district").value;
+
+        const note = $("tracking-note").value.trim();
+
+        const location = {
+            district,
+            note,
+            x: pendingLocation?.x ?? 50,
+            y: pendingLocation?.y ?? 50,
+            date: timestamp()
+        };
+
+        state.locations[currentUser] = location;
+
+        save("locations");
+
+        pendingLocation = null;
+
+        logActivity(
+            "Обновлено местоположение: " + district
+        );
+
+        $("tracking-note").value = "";
+
+        renderTracking();
+
+    }
+);
+
+
+/* District selection is handled on the current SVG map, not the removed legacy #tracking-map. */
+document.addEventListener("click", event => {
+    const shape = event.target.closest("#tracking-district-map [data-district]");
+    if (!shape) return;
+    const district = shape.dataset.district;
+    if ($("tracking-district")) $("tracking-district").value = district;
+    if ($("tracking-map-selection")) $("tracking-map-selection").textContent = "ВЫБРАН РАЙОН: " + district;
+    $("tracking-district-map")?.querySelectorAll("[data-district]").forEach(node => node.classList.toggle("selected", node === shape));
+});
+
+/* =========================================
+   20. DASHBOARD
+========================================= */
+
+function renderDashboard() {
+    const operations = state.operations || [];
+    const isDone = item => ["ЗАВЕРШЕНА", "ЗАВЕРШЕНО", "ЗАКРЫТО"].includes(String(item.status || "").toUpperCase());
+    const active = operations.filter(item => !isDone(item));
+    const todayISO = new Date().toISOString().slice(0, 10);
+    const overdue = active.filter(item => item.deadline && item.deadline < todayISO);
+    if ($("archive-count")) $("archive-count").textContent = state.archives.length;
+    if ($("operation-count")) $("operation-count").textContent = active.length;
+    if ($("dash-active-count")) $("dash-active-count").textContent = active.length;
+    if ($("dash-overdue-count")) $("dash-overdue-count").textContent = overdue.length;
+    const missionHost = $("dashboard-active-missions");
+    if (missionHost) {
+        missionHost.innerHTML = active.slice(0, 4).map(item => {
+            const late = item.deadline && item.deadline < todayISO;
+            return `<article class="dashboard-mission-row ${late ? "is-late" : ""}">
+                <span class="mission-indicator"></span><div class="dashboard-mission-copy"><b>${escapeHTML(item.title || "МИССИЯ БЕЗ НАЗВАНИЯ")}</b><small>${escapeHTML(item.area || "РАЙОН НЕ УКАЗАН")} · ${escapeHTML(item.lead || "КОМАНДИР НЕ НАЗНАЧЕН")}</small></div>
+                <span class="dashboard-mission-status">${escapeHTML(item.status || "ПЛАНИРУЕТСЯ")}</span>
+                <small class="dashboard-deadline">${late ? "ПРОСРОЧЕНО" : escapeHTML(item.deadline || "БЕЗ ДЕДЛАЙНА")}</small>
+            </article>`;
+        }).join("") || `<p class="empty-state">Активных миссий нет. Можно создать новую операцию в центре управления.</p>`;
+    }
+}
+
+
+
+document.addEventListener("click", event => {
+    const shortcut = event.target.closest("[data-dashboard-tab]");
+    if (shortcut) openTab(shortcut.dataset.dashboardTab);
+});
+
+/* =========================================
+   21. EQUIPMENT
+========================================= */
+
+const equipment = [
+    { title: "Бэт-костюм", category: "ARMOR", description: "Модульная броня с защитой от порезов, ударов и баллистических повреждений. Композитные пластины сохраняют подвижность." },
+    { title: "Броня Найтвинга", category: "ARMOR", description: "Лёгкий усиленный костюм для акробатики, скрытного передвижения и ближнего боя." },
+    { title: "Костюм Красного Колпака", category: "ARMOR", description: "Защитная экипировка с усиленными вставками и шлемом с HUD-интерфейсом." },
+    { title: "Бэтаранги", category: "GADGET", description: "Метательные устройства разных форм: стандартные, светошумовые, магнитные и тросовые." },
+    { title: "Крюк-кошка", category: "GADGET", description: "Компактная пусковая система для подъёма на высоту и перемещения между зданиями." },
+    { title: "Дымовые гранаты", category: "GADGET", description: "Создают плотную завесу для отхода, укрытия гражданских или смены позиции." },
+    { title: "ЭМИ-заряд", category: "GADGET", description: "Кратковременно выводит из строя электронные устройства и системы наблюдения." },
+    { title: "Гель-взрывчатка", category: "GADGET", description: "Специальный гель для контролируемого разрушения преград и создания проходов." },
+    { title: "Ультразвуковой излучатель", category: "GADGET", description: "Устройство для отпугивания или привлечения летучих мышей, а также акустической дезориентации." },
+    { title: "Детективный сканер", category: "FORENSICS", description: "Анализирует следы, волокна, отпечатки и химические остатки на месте преступления." },
+    { title: "Набор криминалиста", category: "FORENSICS", description: "Контейнеры для образцов, реагенты, пинцеты, перчатки и инструменты фиксации улик." },
+    { title: "Линзы с режимами зрения", category: "OPTICS", description: "Переключение между тепловым, ночным, электромагнитным и аналитическим режимами." },
+    { title: "Коммуникатор Бэт-семьи", category: "COMMS", description: "Защищённая связь с каналами команды, аварийными маяками и резервными частотами." },
+    { title: "Мини-дрон-разведчик", category: "SURVEILLANCE", description: "Бесшумный аппарат для наблюдения за объектами и передачи видео в реальном времени." },
+    { title: "Трекер-маяк", category: "SURVEILLANCE", description: "Компактный маяк для маркировки транспорта, предметов или зон наблюдения." },
+    { title: "Посох Робина", category: "WEAPON", description: "Складной боевой посох с модульными секциями и нескользящими рукоятями." },
+    { title: "Электрошоковые диски", category: "NON-LETHAL", description: "Нелетальные устройства временного обездвиживания, используемые в полевых операциях." },
+    { title: "Тросовый пускатель", category: "GADGET", description: "Устройство для фиксации троса, страховки и быстрого перемещения по вертикали." },
+    { title: "Бэтмобиль", category: "VEHICLE", description: "Бронированный высокомобильный транспорт с навигацией, диагностикой и защищённым каналом связи." },
+    { title: "Бэтцикл", category: "VEHICLE", description: "Манёвренный транспорт для узких улиц и скоростного преследования." },
+    { title: "Бэткрыло", category: "VEHICLE", description: "Воздушная платформа для наблюдения, транспортировки и эвакуации." },
+    { title: "Медицинский полевой комплект", category: "MEDICAL", description: "Аптечка, гемостатические материалы, перевязочные средства и диагностические датчики." },
+    { title: "Защитные наручи", category: "ARMOR", description: "Усиленные наручи для блокирования ударов и защиты предплечий." },
+    { title: "Маскировочный плащ", category: "STEALTH", description: "Ткань с малозаметным покрытием для скрытного перемещения в тёмных зонах." }
+];
+
+function renderEquipment() {
+    $("equipment-list").innerHTML = equipment.map(item => `
+        <article class="data-card equipment-card">
+            <div class="profile-topline">
+                <span class="tag">${escapeHTML(item.category)}</span>
+                <span class="profile-code">WAYNE TECH</span>
+            </div>
+            <h3>${escapeHTML(item.title)}</h3>
+            <p>${escapeHTML(item.description)}</p>
+        </article>
+    `).join("");
+}
+
+
+/* =========================================
+   22. ALLIES / PERSONNEL DATABASE
+========================================= */
+
+const heroes = [
+    { name: "Брюс Уэйн", alias: "BATMAN", role: "Основатель Бэт-семьи · Детектив · Стратег", status: "Активен", description: "Главный координатор операций Готэма. Известен аналитическим мышлением, подготовкой в боевых искусствах и многоуровневым планированием.", skills: "Детективная работа, тактика, инженерия, рукопашный бой, управление ресурсами.", base: "Бэт-пещера", notes: "Приоритетный контакт для стратегических решений." },
+    { name: "Тим Дрейк", alias: "RED ROBIN", role: "Аналитик · Технологический специалист", status: "Активен", description: "Один из лучших детективных умов команды. Специализируется на анализе данных, цифровых следах и координации расследований.", skills: "Криптоанализ, программирование, дедукция, тактическое планирование.", base: "Бэт-пещера / Готэм", notes: "Ведёт технические расследования и анализ связей." },
+    { name: "Дэмиан Уэйн", alias: "ROBIN", role: "Полевой оперативник", status: "Активен", description: "Сын Брюса Уэйна, воспитан Лигой Теней. Обладает исключительной дисциплиной и подготовкой, иногда действует импульсивно.", skills: "Боевые искусства, скрытность, холодное оружие, выслеживание.", base: "Бэт-пещера", notes: "Назначать задачи с чёткими рамками и протоколом связи." },
+    { name: "Дик Грейсон", alias: "NIGHTWING", role: "Полевой лидер · Акробат", status: "Активен", description: "Бывший первый Робин. Работает в Блэдхейвене и Готэме, поддерживает команду как опытный лидер и посредник.", skills: "Акробатика, рукопашный бой, лидерство, расследования.", base: "Блэдхейвен / Готэм", notes: "Связной между независимыми командами." },
+    { name: "Джейсон Тодд", alias: "RED HOOD", role: "Оперативник · Тактик", status: "Активен", description: "Бывший Робин, предпочитает автономный стиль работы. Имеет сложную историю отношений с Бэтменом, но остаётся важным союзником.", skills: "Тактика, рукопашный бой, наблюдение, криминальные сети.", base: "Готэм", notes: "Согласовывать правила применения силы до операции." },
+    { name: "Барбара Гордон", alias: "ORACLE / BATGIRL", role: "Разведка · Кибербезопасность", status: "Активен", description: "Ключевой информационный центр команды. Организует защищённую связь, анализирует городские камеры и координирует полевые группы.", skills: "Хакерская экспертиза, OSINT, координация, расследования.", base: "Часовая башня", notes: "Основной канал дистанционной поддержки." },
+    { name: "Альфред Пенниуорт", alias: "ALFRED", role: "Медицинская поддержка · Логистика", status: "Активен", description: "Многолетний доверенный человек семьи Уэйнов. Поддерживает инфраструктуру пещеры, оказывает первую помощь и обеспечивает команду.", skills: "Медицина, логистика, безопасность, кризисная поддержка.", base: "Бэт-пещера / Поместье Уэйнов", notes: "Контакт для медицинских и бытовых чрезвычайных ситуаций." },
+    { name: "Стефани Браун", alias: "SPOILER", role: "Разведка · Полевой оперативник", status: "Активна", description: "Героиня, известная находчивостью и настойчивостью. Работала под несколькими именами и неоднократно помогала Бэт-семье.", skills: "Скрытность, наблюдение, импровизация, расследования.", base: "Готэм", notes: "Эффективна в операциях по сбору информации." },
+    { name: "Кассандра Кейн", alias: "ORPHAN / BATGIRL", role: "Элитный боец · Скрытное проникновение", status: "Активна", description: "Воспитана как оружие и обучена читать движения тела. Со временем стала одним из самых надёжных защитников Готэма.", skills: "Рукопашный бой, чтение языка тела, скрытность, перехват.", base: "Готэм / Бэт-пещера", notes: "Предпочитает краткую и точную коммуникацию." },
+    { name: "Дюк Томас", alias: "THE SIGNAL", role: "Дневной патруль · Метачеловек", status: "Активен", description: "Оперативник, действующий преимущественно днём. Его способности связаны с восприятием света и визуальной информации.", skills: "Патрулирование, расследование, тактика, особое зрительное восприятие.", base: "Готэм", notes: "Полезен для дневных операций и наблюдения." },
+    { name: "Кейт Кейн", alias: "BATWOMAN", role: "Независимый союзник · Тактическая подготовка", status: "Активна", description: "Опытный боец с военной подготовкой. Действует самостоятельно, но может сотрудничать с Бэт-семьёй в общих делах.", skills: "Военная тактика, рукопашный бой, разведка, планирование.", base: "Готэм", notes: "Согласовывать зоны ответственности заранее." },
+    { name: "Люк Фокс", alias: "BATWING", role: "Инженер · Полевой оперативник", status: "Активен", description: "Специалист Wayne Enterprises, использующий высокотехнологичную броню и оборудование. Совмещает инженерные навыки с полевой работой.", skills: "Инженерия, пилотирование, диагностика систем, тактика.", base: "Готэм / Wayne Enterprises", notes: "Контакт по вопросам высокотехнологичного оснащения." },
+    { name: "Люциус Фокс", alias: "WAYNE ENTERPRISES", role: "Научный консультант · Управление технологиями", status: "Активен", description: "Руководитель и ключевой технологический партнёр Wayne Enterprises. Обеспечивает разработку и обслуживание оборудования.", skills: "Инженерия, управление разработками, корпоративная безопасность.", base: "Wayne Enterprises", notes: "Доступ к техническим проектам согласовывается отдельно." },
+    { name: "Селина Кайл", alias: "CATWOMAN", role: "Союзник переменного статуса · Инфильтрация", status: "Независимый союзник", description: "Опытная воровка и информатор, чьи интересы часто пересекаются с защитой Готэма. Доверие зависит от конкретной операции.", skills: "Акробатика, скрытность, проникновение, работа с криминальными контактами.", base: "Готэм", notes: "Проверять актуальность договорённостей перед совместными действиями." },
+    { name: "Лесли Томпкинс", alias: "MEDICAL SUPPORT", role: "Врач · Гуманитарная поддержка", status: "Союзник", description: "Врач, оказывающая помощь жителям Готэма и людям, оказавшимся вне официальной системы поддержки.", skills: "Медицина, травматология, кризисная помощь, социальная поддержка.", base: "Клиника в Готэме", notes: "Медицинские сведения передавать только по необходимости." },
+    { name: "Харпер Роу", alias: "BLUEBIRD", role: "Технический специалист · Электроника", status: "Союзник", description: "Изобретательница и технарь, способная быстро адаптировать оборудование и создавать нестандартные решения.", skills: "Электроника, ремонт, инженерные импровизации, работа с гаджетами.", base: "Готэм", notes: "Привлекать к нестандартным техническим задачам." }
+];
+
+/* Внутренние медицинские досье WAYNE ARCHIVE.
+   Описания являются вымышленными оперативными заметками, а не клиническими диагнозами. */
+const MEDICAL_DOSSIER_DATA = {
+  "Брюс Уэйн": [
+    "В анамнезе отмечаются повторные травмы, полученные во время полевых операций: ушибы, переломы, повреждения мягких тканей и эпизоды сотрясения. Требуется контроль последствий старых повреждений позвоночника и суставов. Хронические заболевания документально не подтверждены.",
+    "Высокая физическая подготовка, развитая выносливость, дисциплина и навыки оказания первой помощи. Доступ к оборудованному медицинскому отсеку и регулярной диагностике.",
+    "Систематическое недосыпание, переутомление и склонность продолжать работу при боли. Риск повторного повреждения ранее травмированных участков."
+  ],
+  "Тим Дрейк": [
+    "Подтверждённых хронических заболеваний в доступной карте нет. Возможны переутомление, нарушения режима сна и эпизодические травмы кистей и плечевого пояса из-за длительной работы с оборудованием и полевых нагрузок.",
+    "Хорошая общая физическая форма, внимательность к деталям, способность быстро анализировать симптомы и соблюдать медицинские инструкции.",
+    "Длительная работа без отдыха, зрительное напряжение и нерегулярное питание. При травмах может откладывать обращение за помощью ради завершения задачи."
+  ],
+  "Дэмиан Уэйн": [
+    "В анамнезе вероятны многочисленные травмы, связанные с интенсивной физической подготовкой: ушибы, растяжения, порезы и повреждения суставов. Требуется наблюдение за восстановлением после нагрузок. Подтверждённые хронические заболевания не указаны.",
+    "Высокая выносливость, хорошая координация, быстрая реакция и строгая физическая подготовка.",
+    "Склонность скрывать боль и игнорировать ограничения в период восстановления. Необходим контроль за соблюдением режима реабилитации."
+  ],
+  "Дик Грейсон": [
+    "Повышенная нагрузка на позвоночник, коленные и голеностопные суставы вследствие акробатической подготовки и регулярных падений. В карте следует фиксировать повторные растяжения, ушибы и возможные последствия сотрясений. Хронические заболевания не подтверждены.",
+    "Отличная координация, развитая мышечная стабилизация, выносливость и хорошая способность восстанавливаться после стандартных нагрузок.",
+    "Риск травм суставов и позвоночника при повторяющихся прыжках и приземлениях. Требуется полноценная разминка и контроль восстановления."
+  ],
+  "Джейсон Тодд": [
+    "Отмечается высокий риск последствий тяжёлых травм и повторных повреждений после полевых столкновений. Необходимы периодические неврологические осмотры, оценка болевого синдрома и контроль сна. Подтверждённые хронические диагнозы в карте отсутствуют.",
+    "Высокая выносливость, развитая сила, хорошая переносимость интенсивных физических нагрузок и практические навыки первой помощи.",
+    "Возможны нарушения сна, повышенная настороженность и склонность игнорировать симптомы после травм. Требуется наблюдение за эмоциональным состоянием без преждевременных выводов."
+  ],
+  "Барбара Гордон": [
+    "В медицинской карте необходимо учитывать историю повреждения позвоночника и индивидуальные особенности мобильности. Функциональное состояние может меняться в зависимости от периода восстановления и используемых средств реабилитации. Требуется актуальная оценка неврологического статуса.",
+    "Высокая самостоятельность, хорошая адаптация к техническим средствам реабилитации, организованность и способность точно отслеживать изменения самочувствия.",
+    "Необходимость учитывать доступность помещений, утомляемость и возможные ограничения при длительной физической нагрузке. План помощи должен опираться на текущий осмотр."
+  ],
+  "Альфред Пенниуорт": [
+    "С учётом возраста требуется регулярный контроль артериального давления, сердечно-сосудистых показателей, зрения и состояния суставов. В анамнезе могут присутствовать последствия прежних физических нагрузок и травм; актуальные сведения необходимо уточнять при осмотре.",
+    "Высокая медицинская грамотность, опыт оказания первой помощи, спокойствие в чрезвычайных ситуациях и внимательное отношение к симптомам окружающих.",
+    "Возрастные факторы и риск переутомления при длительной работе. Не рекомендуется продолжать физическую нагрузку при появлении боли, головокружения или одышки."
+  ],
+  "Стефани Браун": [
+    "В карте следует учитывать повторные ушибы, растяжения и поверхностные ранения, возможные при работе в полевых условиях. Данных о подтверждённых хронических заболеваниях нет. При жалобах необходимы осмотр и проверка последствий старых травм.",
+    "Хорошая адаптация к нагрузкам, подвижность, общая выносливость и способность действовать в условиях ограниченных ресурсов.",
+    "Риск переоценки физических возможностей и недостаточного отдыха после операций. Следует контролировать восстановление после травм."
+  ],
+  "Кассандра Кейн": [
+    "Подтверждённые хронические заболевания не указаны. В медицинском наблюдении важно учитывать индивидуальные особенности коммуникации и сенсорной нагрузки; они сами по себе не являются диагнозом. Возможны стандартные спортивные и боевые травмы.",
+    "Исключительная координация, скорость реакции, точность движений и высокий уровень физической подготовки.",
+    "Риск повреждений кистей, суставов и мягких тканей при интенсивных тренировках. При сборе анамнеза рекомендуется использовать понятные и удобные для пациента способы коммуникации."
+  ],
+  "Дюк Томас": [
+    "Подтверждённые хронические заболевания не указаны. При медицинском осмотре следует отдельно оценивать зрение, реакцию на яркий свет и работу в условиях резкой смены освещения. Возможны обычные травмы при полевых нагрузках.",
+    "Хорошая физическая форма, наблюдательность и высокая эффективность при работе в дневное время.",
+    "Чувствительность к отдельным условиям освещения требует индивидуальной оценки. Необходимо контролировать зрительное утомление и последствия ударов по голове."
+  ],
+  "Кейт Кейн": [
+    "В анамнезе следует учитывать физические нагрузки, связанные с военной подготовкой и полевой службой. Возможны старые травмы суставов и мягких тканей. Подтверждённые хронические заболевания требуют отдельной проверки.",
+    "Хорошая выносливость, дисциплина, развитая мускулатура и привычка соблюдать тренировочный режим.",
+    "Риск перегрузки суставов и повторных травм при интенсивной подготовке. Необходимо соблюдать интервалы восстановления."
+  ],
+  "Люк Фокс": [
+    "Повышенный риск ушибов и компрессионных травм при использовании защитного оборудования и участии в полевых операциях. Необходимо проверять состояние спины, плечевого пояса и конечностей после инцидентов. Хронические заболевания не подтверждены.",
+    "Хорошая физическая подготовка, техническая грамотность и понимание ограничений защитного оборудования.",
+    "Часть защитных функций зависит от исправности экипировки. После повреждения брони требуется медицинский осмотр, даже если внешние повреждения кажутся незначительными."
+  ],
+  "Люциус Фокс": [
+    "Подтверждённые хронические заболевания в доступной карте не указаны. Рекомендуются плановые профилактические осмотры с контролем давления, зрения, обменных показателей и уровня стресса.",
+    "Хорошая организованность, доступ к качественной медицинской помощи и способность соблюдать рекомендации специалистов.",
+    "Высокая рабочая нагрузка и стресс могут влиять на сон и общее самочувствие. Необходимо поддерживать регулярный режим отдыха."
+  ],
+  "Селина Кайл": [
+    "Повышенная нагрузка на коленные и голеностопные суставы, кисти и позвоночник вследствие акробатики, лазания и приземлений. Следует фиксировать повторные растяжения и ушибы. Подтверждённые хронические заболевания не указаны.",
+    "Гибкость, координация, хорошая реакция и развитые навыки безопасного перемещения в сложной среде.",
+    "Риск травм при падениях и перегрузки суставов. После высотных перемещений и жёстких приземлений необходима оценка состояния даже при отсутствии выраженной боли."
+  ],
+  "Лесли Томпкинс": [
+    "Данные о хронических заболеваниях пациента в карте не представлены. При необходимости медицинского наблюдения требуется стандартный профилактический осмотр с учётом возраста, текущих жалоб и индивидуального анамнеза.",
+    "Высокая медицинская компетентность, опыт травматологической помощи и навыки работы в кризисных условиях.",
+    "При работе в опасных зонах существует риск контакта с инфекционными агентами и травмирования. Необходимо соблюдать средства индивидуальной защиты и режим отдыха."
+  ],
+  "Харпер Роу": [
+    "Подтверждённые хронические заболевания не указаны. Следует учитывать риск ожогов, порезов и электротравм при работе с оборудованием. При инцидентах необходима проверка сердечного ритма и неврологического состояния.",
+    "Хорошая техническая подготовка, мелкая моторика, внимательность и способность быстро оценивать состояние оборудования.",
+    "Работа с электрическими системами и в ограниченных пространствах повышает риск производственных травм. Требуется использование защитных средств."
+  ],
+  "Джокер": [
+    "Медицинская оценка затруднена из-за отсутствия надёжного анамнеза и нестабильного сотрудничества с медицинским персоналом. Требуется обследование кожных покровов, дыхательной системы и возможных последствий контакта с неизвестными химическими веществами. Психиатрические выводы без полноценного обследования недопустимы.",
+    "Высокая активность и способность длительно сохранять работоспособность в стрессовой обстановке; медицинские показатели требуют объективной проверки.",
+    "Высокий риск химического воздействия, травм и непредсказуемого поведения. Осмотр проводить в защищённом помещении с соблюдением мер безопасности."
+  ],
+  "Харли Квинн": [
+    "В анамнезе следует уточнить возможные последствия травм, эпизоды интоксикации и качество сна. Психическое состояние требует индивидуальной клинической оценки; не следует устанавливать диагноз только по поведению или обстоятельствам жизни.",
+    "Хорошая координация, физическая активность, гибкость и способность быстро адаптироваться к меняющейся обстановке.",
+    "Риск травм при акробатических нагрузках и импульсивных действиях. Рекомендуются оценка последствий ушибов и доступ к независимой медицинской поддержке."
+  ],
+  "Пингвин": [
+    "При осмотре необходимо оценить походку, состояние суставов нижних конечностей и возможные хронические болевые ощущения. Причины особенностей передвижения без обследования не устанавливаются. Другие хронические заболевания требуют уточнения.",
+    "Способность организовывать медицинское сопровождение и получать специализированную помощь.",
+    "Возможные ограничения подвижности и повышенная нагрузка на суставы. Следует учитывать риск падений и избегать длительного перемещения без отдыха."
+  ],
+  "Загадочник": [
+    "Надёжные сведения о хронических заболеваниях отсутствуют. При медицинской оценке следует отдельно проверить сон, уровень тревоги, зрительное напряжение и последствия длительной интеллектуальной нагрузки. Особенности поведения не являются достаточным основанием для диагноза.",
+    "Высокая концентрация внимания, развитые аналитические способности и способность к длительной умственной работе.",
+    "Риск истощения из-за недостатка сна и чрезмерной фиксации на задачах. Рекомендуется плановый контроль общего состояния."
+  ],
+  "Двуликий": [
+    "В анамнезе имеются выраженные рубцовые изменения и последствия химического ожога одной стороны лица. Требуется оценка состояния кожи, чувствительности, зрения и возможных последствий перенесённой травмы. Психическое состояние должно оцениваться специалистом отдельно.",
+    "Хорошая общая подготовка, развитые навыки планирования и способность сохранять работоспособность в сложной обстановке.",
+    "Возможны хронический дискомфорт в области рубцовых тканей и психологические последствия травмы. Необходимы защита повреждённых участков кожи и регулярное наблюдение."
+  ],
+  "Бэйн": [
+    "Необходимо уточнить длительность и режим применения стимулирующих препаратов, их состав и возможные последствия отмены. Рекомендуются обследование сердечно-сосудистой системы, печени, почек и опорно-двигательного аппарата. Данные о препаратах требуют лабораторного подтверждения.",
+    "Высокая мышечная сила и выносливость; при оценке физического состояния важно учитывать влияние применяемых веществ.",
+    "Риск зависимости и осложнений со стороны сердечно-сосудистой системы. Резкое изменение режима приёма неизвестных препаратов требует медицинского наблюдения."
+  ],
+  "Пугало": [
+    "Требуется обследование на предмет контакта с токсичными веществами, хронической интоксикации и поражения дыхательной системы. Психическое состояние и возможные расстройства должны оцениваться профильным специалистом, а не выводиться из профессиональной деятельности.",
+    "Знания химии и токсикологии могут облегчить идентификацию используемых веществ и оценку рисков воздействия.",
+    "Высокий риск отравления собственными реагентами и контакта с опасными аэрозолями. Осмотр проводить с защитой персонала и лабораторным контролем."
+  ],
+  "Мистер Фриз": [
+    "Отмечается выраженная зависимость общего состояния от температурного режима и функционирования системы поддержания жизненно важных параметров. Требуется постоянный мониторинг температуры тела, дыхания, кровообращения и состояния кожи.",
+    "Высокая техническая компетентность и способность самостоятельно контролировать параметры специализированного оборудования.",
+    "Отказ системы терморегуляции или источника питания может привести к критическому ухудшению состояния. Необходим резервный контур жизнеобеспечения."
+  ],
+  "Ядовитый Плющ": [
+    "Физиологические показатели могут существенно отличаться от стандартных человеческих параметров. Требуется отдельный протокол лабораторной диагностики, оценка реакции на токсины, аллергенные вещества и изменения окружающей среды. Не применять стандартные препараты без проверки совместимости.",
+    "Высокая устойчивость к ряду растительных и химических соединений должна подтверждаться лабораторно; возможна специфическая реакция на отдельные вещества.",
+    "Риск непредсказуемых реакций на токсичные соединения, загрязнение среды и экстремальные температуры. Требуется индивидуальный план медицинской помощи."
+  ],
+  "Ра'с аль Гул": [
+    "Анамнез осложнён применением экспериментальных восстановительных составов. Необходимо оценивать функции печени, почек, сердечно-сосудистой и нервной систем, а также возможные побочные реакции после процедур.",
+    "Высокая физическая подготовка и доступ к специализированным медицинским и восстановительным ресурсам.",
+    "Неизвестные долгосрочные эффекты применяемых составов и процедур. Любое повторное воздействие требует лабораторного контроля."
+  ],
+  "Календарник": [
+    "Подтверждённые хронические заболевания не указаны. Для составления карты необходимы стандартный осмотр, сбор анамнеза, оценка сна и общего уровня стресса. Поведенческие привычки не следует трактовать как медицинский диагноз.",
+    "Способность к длительному планированию и последовательному выполнению заранее подготовленных действий.",
+    "Возможны переутомление и нарушения режима отдыха при длительной подготовке. Требуется оценка общего состояния."
+  ],
+  "Глиноликий": [
+    "Стандартные методы обследования могут быть недостаточны из-за нестандартной структуры тканей. Необходимы анализ состава биоматериала, оценка стабильности формы и реакции на температуру и химические вещества.",
+    "Способность изменять внешнюю форму и восстанавливать отдельные повреждения требует индивидуального протокола диагностики.",
+    "Реакция организма на высыхание, нагревание и химические реагенты может быть непредсказуемой. Требуется специализированное оборудование."
+  ],
+  "Чёрная Маска": [
+    "Следует учитывать возможные повреждения кожи лица и последствия длительного ношения маски: раздражение, нарушение вентиляции и локальное давление. Хронические заболевания требуют подтверждения обследованием.",
+    "Общее физическое состояние и переносимость нагрузок подлежат стандартной оценке.",
+    "Риск инфицирования повреждённых участков кожи и осложнений при недостаточной обработке ран. Необходим контроль состояния тканей лица."
+  ],
+  "Суд Сов": [
+    "Для организации в целом единая медицинская карта неприменима. Состояние каждого участника должно оцениваться отдельно; при наличии сведений о применении восстановительных препаратов необходимы лабораторная проверка состава и оценка побочных эффектов.",
+    "Организованная система медицинского обеспечения и доступ к специализированным средствам восстановления могут присутствовать у отдельных участников.",
+    "Медицинские риски и противопоказания различаются индивидуально. Нельзя переносить сведения одного участника на остальных."
+  ]
+};
+function seedMedicalDossiers(){
+ let changed=false;
+ Object.entries(MEDICAL_DOSSIER_DATA).forEach(([person,info])=>{
+   const existing=state.medical.find(r=>r.person===person);
+   const record={id:existing?.id||"medical-"+person.toLowerCase().replace(/[^a-zа-яё0-9]+/gi,"-"),person,kind:heroes.some(h=>h.name===person)||externalAllies.some(h=>h.name===person)?"hero":"villain",status:"МЕДИЦИНСКОЕ ДОСЬЕ · ВНУТРЕННЯЯ ОЦЕНКА",anamnesis:info[0],illnesses:info[0],tactics:info[0],strengths:info[1],weaknesses:info[2],sourceNote:"Внутренняя медицинская заметка WAYNE ARCHIVE. Сведения предварительные; диагнозы устанавливаются только после обследования.",author:"Брюс Уэйн"};
+   if(existing)Object.assign(existing,record);else state.medical.push(record);
+   changed=true;
+ });
+ if(changed)save("medical");
+}
+const CUSTOM_HEROES_KEY="wayne_custom_heroes_v1", CUSTOM_VILLAINS_KEY="wayne_custom_villains_v1";
+function readCustomProfiles(key){try{return JSON.parse(localStorage.getItem(key)||"[]")}catch(_){return []}}
+let customHeroes=readCustomProfiles(CUSTOM_HEROES_KEY), customVillains=readCustomProfiles(CUSTOM_VILLAINS_KEY);
+const PROFILE_OVERRIDES_KEY="wayne_profile_overrides_v1";
+function readProfileOverrides(){try{return JSON.parse(localStorage.getItem(PROFILE_OVERRIDES_KEY)||"{}")}catch(_){return {}}}
+function applyProfileOverrides(list,kind){const overrides=readProfileOverrides();return list.map(person=>({...person,...(overrides[`${kind}:${person.name}`]||{})}));}
+function allHeroes(){return applyProfileOverrides([...heroes,...externalAllies.map(a=>({...a,status:"Внешний союзник",description:"Союзный контакт. Архивная учётная запись не предоставлена.",skills:"Совместные операции и обмен информацией по согласованию.",base:"Вне Готэма",notes:"NO ARCHIVE ACCESS",portrait:a.portrait||heroPortraits[a.name]})),...customHeroes],"hero")}
+function allVillains(){return applyProfileOverrides([...villains,...customVillains],"villain")}
+
+/* Единые фирменные окна редактирования WAYNE ARCHIVE */
+function showStyledForm(title, fields, options = {}) {
+ return new Promise(resolve => {
+  const overlay=document.createElement("div"); overlay.className="modal show wa-custom-modal";
+  overlay.innerHTML=`<div class="modal-window wa-custom-window" role="dialog" aria-modal="true"><div class="wa-custom-heading"><span class="system-label">WAYNE ARCHIVE // DATA EDITOR</span><h2>${escapeHTML(title)}</h2></div><form class="wa-custom-form"><div class="wa-custom-fields"></div><div class="modal-actions"><button type="button" class="secondary-button wa-custom-cancel">ОТМЕНА</button><button type="submit" class="primary-button">ПРИМЕНИТЬ</button></div></form></div>`;
+  const host=overlay.querySelector(".wa-custom-fields");
+  fields.forEach(([label,name,value="",type="text",placeholder=""],i)=>{const wrap=document.createElement("div");wrap.className="editor-field";const id=`wa-field-${i}`;const lab=document.createElement("label");lab.htmlFor=id;lab.textContent=label;wrap.appendChild(lab);const c=type==="textarea"?document.createElement("textarea"):document.createElement("input");if(type!=="textarea")c.type=type;c.id=id;c.name=name;c.value=value??"";c.placeholder=placeholder;if(options.requiredFirst&&i===0)c.required=true;wrap.appendChild(c);host.appendChild(wrap);});
+  const done=v=>{overlay.remove();resolve(v);};overlay.querySelector(".wa-custom-cancel").onclick=()=>done(null);overlay.addEventListener("click",e=>{if(e.target===overlay)done(null);});
+  overlay.querySelector("form").onsubmit=e=>{e.preventDefault();const d={};new FormData(e.currentTarget).forEach((v,k)=>d[k]=String(v).trim());if(options.requiredFirst&&!d[fields[0][1]]){e.currentTarget.elements[fields[0][1]].focus();return;}done(d);};
+  document.body.appendChild(overlay);overlay.querySelector("input,textarea")?.focus();
+ });
+}
+function showStyledConfirm(title,message,applyLabel="ПРИМЕНИТЬ"){
+ return new Promise(resolve=>{const o=document.createElement("div");o.className="modal show wa-custom-modal";o.innerHTML=`<div class="modal-window wa-custom-window" role="dialog" aria-modal="true"><div class="wa-custom-heading"><span class="system-label">WAYNE ARCHIVE // CONFIRMATION</span><h2>${escapeHTML(title)}</h2></div><p class="wa-confirm-message">${escapeHTML(message)}</p><div class="modal-actions"><button type="button" class="secondary-button" data-no>ОТМЕНА</button><button type="button" class="primary-button" data-yes>${escapeHTML(applyLabel)}</button></div></div>`;const done=v=>{o.remove();resolve(v);};o.querySelector("[data-no]").onclick=()=>done(false);o.querySelector("[data-yes]").onclick=()=>done(true);o.addEventListener("click",e=>{if(e.target===o)done(false);});document.body.appendChild(o);});
+}
+
+async function editProfile(kind,name){
+ if(currentUser!=="Брюс Уэйн"){alert("Редактирование досье доступно только Брюсу Уэйну.");return;}
+ const hero=kind==="hero", person=(hero?allHeroes():allVillains()).find(p=>p.name===name);if(!person)return;
+ const fields=hero?[["Позывной","alias",person.alias],["Роль / специализация","role",person.role],["Статус","status",person.status],["Описание","description",person.description,"textarea"],["Компетенции","skills",person.skills,"textarea"],["База / район","base",person.base],["Примечание","notes",person.notes,"textarea"],["Родственные связи","family",person.family,"textarea"],["Статус присутствия","presence",person.presence],["URL портрета","portrait",person.portrait]]:[["Уровень угрозы","threat",person.threat],["Тип угрозы","type",person.type],["Описание","description",person.description,"textarea"],["Известные методы","methods",person.methods,"textarea"],["Статус","status",person.status],["Протокол осторожности","caution",person.caution,"textarea"],["Родственные связи","family",person.family,"textarea"],["Статус присутствия","presence",person.presence],["URL портрета","portrait",person.portrait]];
+ const changes=await showStyledForm(`РЕДАКТИРОВАНИЕ ДОСЬЕ: ${name}`,fields);if(!changes)return;
+ const overrides=readProfileOverrides();overrides[`${kind}:${name}`]={...(overrides[`${kind}:${name}`]||{}),...changes,updatedAt:timestamp(),updatedBy:currentUser};localStorage.setItem(PROFILE_OVERRIDES_KEY,JSON.stringify(overrides));
+ logActivity(`Обновлено досье ${hero?"союзника":"противника"}: ${name}`);hero?renderHeroes():renderVillains();
+}
+document.addEventListener("click",event=>{const btn=event.target.closest("[data-edit-profile]");if(!btn)return;editProfile(btn.dataset.profileKind,btn.dataset.editProfile);});
+const externalAllies=[
+ {name:"Кларк Кент",alias:"SUPERMAN",role:"Лига справедливости · Метачеловек"},
+ {name:"Хэл Джордан",alias:"GREEN LANTERN",role:"Корпус Зелёных Фонарей"},
+ {name:"Диана Принс",alias:"WONDER WOMAN",role:"Лига справедливости · Дипломат и воин"},
+ {name:"Барри Аллен",alias:"THE FLASH",role:"Лига справедливости · Central City"},
+ {name:"Джон Стюарт",alias:"GREEN LANTERN",role:"Корпус Зелёных Фонарей"},
+ {name:"Джон Константин",alias:"HELLBLAZER",role:"Оккультная экспертиза"},
+ {name:"Оливер Куин",alias:"GREEN ARROW",role:"Старсити · Стрелок и стратег"},
+ {name:"Артур Карри",alias:"AQUAMAN",role:"Атлантида · Лига справедливости"},
+ {name:"Джон Джонс",alias:"MARTIAN MANHUNTER",role:"Лига справедливости · Марсианский телепат"},
+ {name:"Затанна Затара",alias:"ZATANNA",role:"Магическая поддержка"}
+];
+seedMedicalDossiers();
+function renderExternalAllies(){ /* Внешние союзники отображаются в общем списке */ }
+async function addProfile(kind){
+ if(!currentUser){alert("Сначала войдите в систему.");return}
+ const hero=kind==="hero";
+ const fields=[["Имя","name","","text"],["Позывной / псевдоним","alias","UNKNOWN"],[hero?"Роль / специализация":"Тип угрозы","role","Не классифицировано"],["Краткое описание","description","","textarea"],[hero?"Компетенции":"Известные методы","extra1","Неизвестно","textarea"],[hero?"База / район":"Статус","extra2","Неизвестно"],[hero?"Примечание":"Протокол осторожности","extra3","","textarea"],["Родственные связи","family","","textarea"],["Статус присутствия","presence","Неизвестно"],["URL портрета","portrait",""]];
+ const v=await showStyledForm(hero?"НОВЫЙ СОЮЗНИК":"НОВЫЙ ПРОТИВНИК",fields,{requiredFirst:true});if(!v)return;
+ const {name,alias,role,description,extra1,extra2,extra3,family,presence,portrait}=v;
+ const item=hero?{id:makeId(),name:name.trim(),alias:alias||"UNKNOWN",role:role||"Не классифицировано",status:"Активен",description,skills:extra1,base:extra2,notes:extra3,family,presence,portrait}:{id:makeId(),name:name.trim(),threat:"СРЕДНИЙ",type:role||"Не классифицировано",description,methods:extra1,status:extra2,caution:extra3,family,presence,portrait};
+ const list=hero?customHeroes:customVillains;if(list.concat(hero?heroes:villains).some(x=>x.name.toLowerCase()===item.name.toLowerCase())){alert("Такой профиль уже существует.");return}
+ item.approvalStatus=currentUser==="Брюс Уэйн"?"approved":"pending";item.submittedBy=currentUser;
+ if(item.approvalStatus==="approved"){list.push(item);localStorage.setItem(hero?CUSTOM_HEROES_KEY:CUSTOM_VILLAINS_KEY,JSON.stringify(list));}
+ else{const queue=readCustomProfiles("wayne_profile_approval_queue_v1");queue.unshift({...item,kind:hero?"hero":"villain"});localStorage.setItem("wayne_profile_approval_queue_v1",JSON.stringify(queue));alert("Заявка отправлена Брюсу Уэйну на согласование. Профиль появится после одобрения.");return;}
+ if(hero){if(!state.medical.some(r=>r.person===item.name)){state.medical.push({id:"medical-"+makeId(),person:item.name,status:"Карта создана · осмотр не внесён",date:"НЕ УКАЗАНО",description:"Автоматически созданная медицинская карта. Медицинские данные не внесены; требуется осмотр.",author:"SYSTEM"});save("medical");}renderHeroes();}else renderVillains();
+ logActivity((hero?"Добавлен союзник: ":"Добавлен противник: ")+item.name);
+}
+$("add-hero-profile")?.addEventListener("click",()=>addProfile("hero"));
+$("add-villain-profile")?.addEventListener("click",()=>addProfile("villain"));
+
+const heroPortraits = {
+ "Брюс Уэйн":"https://static.dc.com/dc/files/default_images/Char_Thumb_Batman_20190116_5c3fc4b40fae42.85141247.jpg?w=1200",
+ "Тим Дрейк":"https://i.pinimg.com/originals/05/d7/5d/05d75de1d53ea258db8ebb4682127d41.jpg",
+ "Дэмиан Уэйн":"https://images.ponychar.com/avatars/damian_wayne-dc_comics.webp",
+ "Дик Грейсон":"https://flash.comiccruncher.com/images/characters/nightwing2.jpg",
+ "Джейсон Тодд":"https://i.pinimg.com/474x/47/8f/99/478f99027784dd95d0e75a88caf58af9.jpg",
+ "Барбара Гордон":"https://static.dc.com/dc/files/default_images/Char_Profile_Batgirl_5c410fd9aa1552.82349860.jpg",
+ "Кассандра Кейн":"https://i.pinimg.com/originals/15/90/18/159018c816d070bbbc8c15ad37ebf477.jpg",
+ "Альфред Пенниуорт":"https://static.dc.com/dc/files/default_images/Char_Thumb_AlfredPennyworth_5c40ddc7b0e397.70092314.jpg?w=640",
+ "Стефани Браун":"https://i.pinimg.com/originals/6f/aa/87/6faa87895431b300cea86bd50c156458.jpg",
+ "Дюк Томас":"https://s3.amazonaws.com/comicgeeks/characters/avatars/1325.jpg",
+ "Кейт Кейн":"https://static.dc.com/dc/files/default_images/BWMv1_blog_5a148d17be43f3.99148699.jpg",
+ "Люк Фокс":"https://s3.amazonaws.com/comicgeeks/characters/avatars/7621.jpg",
+ "Люциус Фокс":"https://images.squarespace-cdn.com/content/5133bc80e4b0c6fb04dcd6c4/1448381796568-B94CXZCAMRENBQ5HGJVM/?content-type=image%2Fjpeg",
+ "Селина Кайл":"https://image.jannyai.com/bot-avatars/nnYm1_dtqUKeM9MjQBq6N.webp",
+ "Лесли Томпкинс":"https://static.dc.com/dc/files/default_images/BM80-KeyMoments_marq_LeslieThompkins_5d2675b77e6d59.75523625.jpg",
+ "Харпер Роу":"https://vignette.wikia.nocookie.net/casscain/images/1/1b/Bluebird3.jpg/revision/latest?cb=20151020104327"
+};
+Object.assign(heroPortraits, {
+ "Кларк Кент":"https://fiverr-res.cloudinary.com/images/t_main1%2Cq_auto%2Cf_auto%2Cq_auto%2Cf_auto/gigs/442135776/original/41fd3a8207d7f91a4ceea62292de4b9de8cb4959/comic-book-illustration-with-comic-book-illustrator.png",
+ "Хэл Джордан":"https://www.looper.com/img/gallery/the-history-of-the-green-lantern-corps-explained/l-intro-1604675887.jpg",
+ "Джон Стюарт":"https://pbs.twimg.com/media/E4bcwZuWYAMNGXm.jpg",
+ "Кларк Кент":"https://fiverr-res.cloudinary.com/images/t_main1%2Cq_auto%2Cf_auto%2Cq_auto%2Cf_auto/gigs/442135776/original/41fd3a8207d7f91a4ceea62292de4b9de8cb4959/comic-book-illustration-with-comic-book-illustrator.png",
+ "Хэл Джордан":"https://www.zonanegativa.com/2007b/0405.jpg",
+ "Диана Принс":"https://s3.amazonaws.com/comicgeeks/characters/avatars/40.jpg?t=1648022473",
+ "Барри Аллен":"https://media.thecrimson.com/photos/2011/11/03/021117_1262309.jpeg",
+ "Джон Константин":"https://cdn.sweezy-wallpapers.com/wallpapers/9c989524-7622-4c20-82cd-a6f1d6bca9db/john-constantine-dc-comics-illustration-desktop-wallpaper-preview_image.webp",
+ "Оливер Куин":"https://wallpaper.forfun.com/fetch/14/14644ff2b115600d7e9bb7bf39d33af5.jpeg",
+ "Артур Карри":"https://flash.comiccruncher.com/images/characters/689e2166.jpg",
+ "Затанна Затара":"https://i.pinimg.com/originals/db/a4/cb/dba4cb55ee6e15fb2edce5ed5a1b178b.jpg",
+ "Джон Джонс":"https://s3.amazonaws.com/comicgeeks/characters/avatars/541.jpg"
+});
+const villainPortraits = {
+ "Джокер":"https://s3.amazonaws.com/comicgeeks/characters/avatars/137558.jpg",
+ "Харли Квинн":"https://www.looper.com/img/gallery/the-batman-villain-you-are-based-on-your-zodiac-sign/l-intro-1635368274.jpg",
+ "Пингвин":"https://nygmagaming.com/wp-content/uploads/2023/06/Penguin-Profile-Character-156202333-MM1.jpg",
+ "Загадочник":"https://images.squarespace-cdn.com/content/v1/61ef2be885bb3a5b13d1e949/01f79037-4736-4bc0-9105-8caee2f382e4/riddler-questions.png",
+ "Двуликий":"https://cafans.b-cdn.net/images/Category_128816/subcat_190891/lbPQx7FB_2902202110391gpadd.jpg",
+ "Бэйн":"https://www.cultture.com/pics/2023/02/los-10-villanos-mas-populares-de-dc-clasificados-por-inteligencia-6.webp",
+ "Пугало":"https://static.dc.com/dc/files/default_images/Char_Profile_Scarecrow_5e4330b6937bc4.75455941.jpg",
+ "Мистер Фриз":"https://s3.amazonaws.com/comicgeeks/characters/avatars/10463.jpg?t=1607820591",
+ "Ядовитый Плющ":"https://i.pinimg.com/originals/85/91/61/859161aa4207c1bb72b24cfcc4d63113.jpg",
+ "Ра'с аль Гул":"https://vignette.wikia.nocookie.net/batman/images/6/66/R_s_al_ghul_by_mikemahle-d5fojis.jpg/revision/latest?cb=20150207031425&path-prefix=es",
+ "Календарник":"https://static.dc.com/dc/files/default_images/Char_Thumb_CalendarMan_60d39942591b97.30732712.jpg",
+ "Глиноликий":"https://s3.amazonaws.com/comicgeeks/characters/avatars/1160.jpg?t=1771872763",
+ "Чёрная Маска":"https://vignette.wikia.nocookie.net/dc-and-marvel/images/2/2a/Black_mask_by_phil_cho.png/revision/latest?cb=20190204062220",
+ "Суд Сов":"https://www.syfy.com/sites/syfy/files/styles/scale_862/public/court_of_owls_cover_slice_2.png"
+};
+const portraitPlaceholder = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 420"><rect width="320" height="420" fill="#0b2034"/><circle cx="160" cy="155" r="58" fill="none" stroke="#59c9ee" stroke-width="5"/><path d="M55 390Q65 260 160 260Q255 260 265 390" fill="none" stroke="#59c9ee" stroke-width="5"/><text x="160" y="410" fill="#a4eaff" font-size="12" text-anchor="middle">IMAGE UNAVAILABLE</text></svg>');
+function portraitHTML(url,name,className){return `<img class="${className}" src="${url||portraitPlaceholder}" alt="${escapeHTML(name)}" loading="lazy" onerror="this.onerror=null;this.src='${portraitPlaceholder}'">`;}
+
+function renderHeroes() {
+    $("heroes-list").innerHTML = allHeroes().map((hero, index) => `
+        <details class="dossier-card">
+            <summary>
+                <span class="dossier-index">${String(index + 1).padStart(2, "0")}</span>
+                ${portraitHTML(hero.portrait || heroPortraits[hero.name], hero.name, "dossier-summary-portrait")}
+                <span class="dossier-heading">
+                    <strong>${escapeHTML(hero.name)}</strong>
+                    <small>${escapeHTML(hero.alias)} · ${escapeHTML(hero.role)}</small>
+                </span>
+                <span class="dossier-status">${escapeHTML(hero.status)}</span>
+                <span class="dossier-chevron">＋</span>
+            </summary>
+            <div class="dossier-body">
+                ${isAdmin() ? `<div class="data-card-actions"><button type="button" data-edit-profile="${escapeHTML(hero.name)}" data-profile-kind="hero">РЕДАКТИРОВАТЬ ДОСЬЕ</button></div>` : ""}
+                ${portraitHTML(hero.portrait || heroPortraits[hero.name], hero.name, "dossier-portrait")}
+                <p>${escapeHTML(hero.description)}</p>
+                <div class="dossier-facts">
+                    <div><small>РОДСТВЕННЫЕ СВЯЗИ</small><span>${escapeHTML(hero.family || "Не указаны")}</span></div>
+                    <div><small>СТАТУС ПРИСУТСТВИЯ</small><span>${escapeHTML(hero.presence || hero.status || "Неизвестен")}</span></div>
+                    <div><small>КОМПЕТЕНЦИИ</small><span>${escapeHTML(hero.skills)}</span></div>
+                    <div><small>БАЗА / РАЙОН</small><span>${escapeHTML(hero.base)}</span></div>
+                    <div><small>ПРИМЕЧАНИЕ</small><span>${escapeHTML(hero.notes)}</span></div>
+                </div>
+            </div>
+        </details>
+    `).join("");
+}
+
+
+/* =========================================
+   23. ENEMY DATABASE
+========================================= */
+
+const villains = [
+    { name: "Джокер", threat: "КРИТИЧЕСКИЙ", type: "Психологический терроризм", description: "Непредсказуемый преступник, использующий хаос, провокации и психологические манипуляции. Его действия часто направлены не только на физический ущерб, но и на разрушение доверия.", methods: "Манипуляции, ловушки, токсичные вещества, массовые угрозы.", status: "Высокая активность", caution: "Не вступать в переговоры без подготовленного плана; проверять все сообщения и предметы." },
+    { name: "Харли Квинн", threat: "ВЫСОКИЙ", type: "Непредсказуемый криминальный фактор", description: "Бывший психиатр, обладающая акробатической подготовкой и нестандартной тактикой. В разные периоды выступала как противник и как независимый союзник.", methods: "Акробатика, импровизированное оружие, психологические игры.", status: "Переменный", caution: "Не считать её поведение полностью предсказуемым; оценивать контекст." },
+    { name: "Пингвин", threat: "ВЫСОКИЙ", type: "Организованная преступность", description: "Освальд Кобблпот — влиятельный криминальный посредник, использующий бизнес, связи и сеть подчинённых для контроля над районами.", methods: "Контрабанда, коррупция, оружейные сделки, криминальные связи.", status: "Сеть влияния активна", caution: "Отслеживать финансовые потоки и посредников." },
+    { name: "Загадочник", threat: "ВЫСОКИЙ", type: "Интеллектуальные преступления", description: "Эдвард Нигма оставляет головоломки и шифры, превращая расследование в публичную игру. Часто заранее планирует несколько ходов.", methods: "Шифры, загадки, цифровые ловушки, сложные сценарии.", status: "Требует наблюдения", caution: "Проверять найденные подсказки на ложные следы и вторичные угрозы." },
+    { name: "Двуликий", threat: "ВЫСОКИЙ", type: "Криминальная сеть", description: "Харви Дент — бывший окружной прокурор, чья личность и решения связаны с идеей случайности и двойственности.", methods: "Вооружённые группы, ограбления, принятие решений по жребию.", status: "Переменная активность", caution: "Не полагаться на случайные договорённости." },
+    { name: "Бэйн", threat: "КРИТИЧЕСКИЙ", type: "Стратегическая и физическая угроза", description: "Сочетает исключительную физическую силу с аналитическим мышлением. Способен изучать привычки противника и использовать его слабости.", methods: "Тактическое планирование, силовое давление, организованные группы.", status: "Высокий риск", caution: "Не вступать в прямое противостояние без командной поддержки." },
+    { name: "Пугало", threat: "ВЫСОКИЙ", type: "Химическая и психологическая угроза", description: "Джонатан Крейн применяет страх как инструмент контроля, используя токсикологические разработки и психологические эксперименты.", methods: "Токсины страха, аэрозоли, психологическое воздействие.", status: "Требует контроля", caution: "Использовать средства защиты и немедленно сообщать о возможном контакте с токсинами." },
+    { name: "Мистер Фриз", threat: "ВЫСОКИЙ", type: "Криогенные технологии", description: "Виктор Фрайс использует специализированные криогенные устройства. Его мотивы часто связаны с поиском способа спасти Нору.", methods: "Криогенное оборудование, замораживание, технологические атаки.", status: "Локализованная угроза", caution: "Учитывать экстремально низкие температуры и риск повреждения инфраструктуры." },
+    { name: "Ядовитый Плющ", threat: "КРИТИЧЕСКИЙ", type: "Биологическая угроза", description: "Памела Айсли управляет растительными организмами и использует биологические соединения. Её мотивы связаны с защитой природы, но методы могут угрожать людям.", methods: "Токсичные споры, растения, биохимические вещества.", status: "Переменный", caution: "Избегать контакта с неизвестной флорой и аэрозолями." },
+    { name: "Ра'с аль Гул", threat: "КРИТИЧЕСКИЙ", type: "Транснациональная организация", description: "Лидер Лиги Теней, обладающий многовековым влиянием, ресурсами и сетью подготовленных последователей.", methods: "Скрытые сети, стратегическое планирование, элитные бойцы.", status: "Глобальная угроза", caution: "Считать любые локальные инциденты потенциально связанными с более крупным планом." },
+    { name: "Календарник", threat: "СРЕДНИЙ", type: "Серийные преступления", description: "Джулиан Дэй использует даты, праздники и календарные символы как основу преступных сценариев.", methods: "Символические послания, заранее выбранные даты, постановочные сцены.", status: "Наблюдение", caution: "Сопоставлять инциденты с календарными событиями." },
+    { name: "Глиноликий", threat: "ВЫСОКИЙ", type: "Мимикрия и инфильтрация", description: "Способен изменять внешность и форму тела, что делает визуальную идентификацию ненадёжной.", methods: "Мимикрия, проникновение, физическая трансформация.", status: "Не подтверждён", caution: "Использовать многофакторную проверку личности." },
+    { name: "Чёрная Маска", threat: "ВЫСОКИЙ", type: "Криминальный синдикат", description: "Роман Сионис использует страх, деньги и организованное насилие для укрепления криминальной власти.", methods: "Наёмники, шантаж, подпольные сделки, коррупция.", status: "Сеть активна", caution: "Проверять связи между легальными компаниями и подставными структурами." },
+    { name: "Суд Сов", threat: "КРИТИЧЕСКИЙ", type: "Тайное общество", description: "Скрытая организация, веками влияющая на элиты Готэма. Использует сеть агентов и легендарных убийц — Талонов.", methods: "Наблюдение, политическое влияние, тайные операции.", status: "Существование подтверждено", caution: "Не считать отсутствие прямых следов доказательством отсутствия угрозы." }
+];
+
+function renderVillains() {
+    $("villains-list").innerHTML = allVillains().map((villain, index) => `
+        <details class="dossier-card enemy-dossier">
+            <summary>
+                <span class="dossier-index">${String(index + 1).padStart(2, "0")}</span>
+                ${portraitHTML(villain.portrait || villainPortraits[villain.name], villain.name, "dossier-summary-portrait")}
+                <span class="dossier-heading">
+                    <strong>${escapeHTML(villain.name)}</strong>
+                    <small>${escapeHTML(villain.type)}</small>
+                </span>
+                <span class="dossier-status threat-status">${escapeHTML(villain.threat)}</span>
+                <span class="dossier-chevron">＋</span>
+            </summary>
+            <div class="dossier-body">
+                ${isAdmin() ? `<div class="data-card-actions"><button type="button" data-edit-profile="${escapeHTML(villain.name)}" data-profile-kind="villain">РЕДАКТИРОВАТЬ ДОСЬЕ</button></div>` : ""}
+                ${portraitHTML(villain.portrait || villainPortraits[villain.name], villain.name, "dossier-portrait")}
+                <p>${escapeHTML(villain.description)}</p>
+                <div class="dossier-facts">
+                    <div><small>ИЗВЕСТНЫЕ МЕТОДЫ</small><span>${escapeHTML(villain.methods)}</span></div>
+                    <div><small>СТАТУС</small><span>${escapeHTML(villain.status)}</span></div>
+                    <div><small>ПРОТОКОЛ ОСТОРОЖНОСТИ</small><span>${escapeHTML(villain.caution)}</span></div>
+                </div>
+            </div>
+        </details>
+    `).join("");
+}
+
+
+/* =========================================
+   24. PROTOCOLS
+========================================= */
+
+const protocols = [
+
+    ["ЧЁРНЫЙ СИГНАЛ", "Резервный канал связи при потере основного."],
+
+    ["ЭВАКУАЦИЯ", "Безопасный вывод команды из зоны угрозы."],
+
+    ["НЕДОВЕРИЕ", "Проверка личности при подозрении на компрометацию."],
+
+    ["СЕМЬЯ", "Безопасность членов команды имеет приоритет."]
+
+];
+
+function renderProtocols() {
+
+    $("protocols-list").innerHTML = protocols.map(protocol => `
+
+        <article class="data-card">
+
+            <h3>${escapeHTML(protocol[0])}</h3>
+
+            <p>${escapeHTML(protocol[1])}</p>
+
+        </article>
+
+    `).join("");
+
+}
+
+
+/* =========================================
+   25. REFRESH
+========================================= */
+
+function refreshCollection(collection) {
+
+    const renderers = {
+
+        archives: renderArchives,
+        operations: renderOperations,
+        notes: renderNotes,
+        evidence: renderEvidence,
+        secrets: renderSecrets,
+        medical: renderMedical,
+        alerts: renderAlerts,
+        investigations: renderInvestigations,
+        policeWave: renderPoliceWave,
+        patrols: renderPatrols,
+        lab: renderLab
+
+    };
+
+    if (renderers[collection]) {
+        renderers[collection]();
+    }
+
+    renderDashboard();
+
+}
+
+
+
+// Mission completion shortcut: open the styled mission editor and require a report before closure.
+document.addEventListener("click", event => {
+    const button = event.target.closest("[data-mission-complete]");
+    if (!button) return;
+    if (!isAdmin()) { alert("Изменять статус миссии может только BATMAN."); return; }
+    const record = state.operations.find(x => x.id === button.dataset.missionComplete);
+    if (!record) return;
+    openEditor("operations", record);
+    const status = $("field-status");
+    if (status) status.value = "ЗАВЕРШЕНА";
+    const report = $("field-report");
+    if (report) {
+        report.required = true;
+        report.placeholder = "Укажите ход выполнения, результат, потери/повреждения и оставшиеся вопросы...";
+        report.scrollIntoView({behavior:"smooth",block:"center"});
+    }
+});
+
+// Keep mission filters live when returning to the operations tab.
+function refreshAll() {
+
+    renderDashboard();
+
+    renderArchives();
+
+    renderOperations();
+
+    renderNotes();
+
+    renderEvidence();
+
+    renderSecrets();
+
+    renderMedical();
+
+    renderAlerts();
+
+    renderActivity();
+
+    renderTracking();
+
+    renderEquipment();
+
+    renderHeroes();
+
+    renderExternalAllies();
+
+    renderVillains();
+    renderProfileApprovalInbox();
+
+    renderProtocols();
+    renderContactDirectory();
+    renderInvestigations(); renderPoliceWave(); renderPatrols(); renderLab(); renderAllProfiles();
+
+}
+
+
+
+/* WAYNE ARCHIVE V14 // GLOBAL SEARCH, ENTITY LINKS, OPERATION PLANNER & AUDIT */
+const WA_SEARCH_COLLECTIONS = ["archives","operations","notes","evidence","secrets","medical","alerts","investigations","policeWave","patrols","lab"];
+const WA_COLLECTION_LABELS = {archives:"АРХИВ",operations:"ОПЕРАЦИЯ",notes:"ЗАМЕТКА",evidence:"УЛИКА",secrets:"СЕКРЕТНЫЙ ФАЙЛ",medical:"МЕДКАРТА",alerts:"ПРЕДУПРЕЖДЕНИЕ",investigations:"РАССЛЕДОВАНИЕ",policeWave:"GCPD",patrols:"ПАТРУЛЬ",lab:"ЛАБОРАТОРИЯ"};
+function waRecordText(record){return Object.entries(record||{}).filter(([k,v])=>!["attachments","historyEntries"].includes(k)&&v!=null).map(([k,v])=>typeof v==="object"?JSON.stringify(v):String(v)).join(" ").toLocaleLowerCase("ru");}
+function renderGlobalSearch(){
+ const input=$("global-search-input"), host=$("global-search-results"), meta=$("global-search-meta"); if(!input||!host)return;
+ const q=input.value.trim().toLocaleLowerCase("ru");
+ if(!q){host.innerHTML="";meta.textContent="Введите запрос для поиска по всему архиву.";return;}
+ const results=[];
+ WA_SEARCH_COLLECTIONS.forEach(key=>{if(key==="secrets"&&!canAccessSecrets())return;(state[key]||[]).forEach(record=>{if(waRecordText(record).includes(q))results.push({key,record,label:WA_COLLECTION_LABELS[key]||key,title:record.title||record.person||record.name||"Без названия",detail:[record.area,record.lead,record.status,record.date].filter(Boolean).join(" · ")});});});
+ [...allHeroes().map(x=>({...x,kind:"Персонаж"})),...allVillains().map(x=>({...x,kind:"Персонаж"}))].forEach(person=>{if(waRecordText(person).includes(q))results.push({key:"profiles",record:person,label:"ПЕРСОНАЖ",title:person.name,detail:person.alias||person.role||""});});
+ meta.textContent=`НАЙДЕНО: ${results.length} · ИНДЕКС ПРОВЕРИЛ ${WA_SEARCH_COLLECTIONS.length} РАЗДЕЛОВ И ПРОФИЛИ`;
+ host.innerHTML=results.slice(0,100).map((x,i)=>`<article class="global-result"><div><span class="tag">${escapeHTML(x.label)}</span><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.detail||String(x.record.description||x.record.text||x.record.hypothesis||"").slice(0,220))}</p></div>${x.key!=="profiles"?`<button type="button" data-global-open="${escapeHTML(x.key)}" data-global-id="${escapeHTML(x.record.id)}">ОТКРЫТЬ ЗАПИСЬ</button>`:`<button type="button" data-global-profile="${escapeHTML(x.title)}">ОТКРЫТЬ ДОСЬЕ</button>`}</article>`).join("")||"<p>Совпадений не найдено.</p>";
+}
+function showRecordHistory(collection,id){
+ const record=(state[collection]||[]).find(x=>x.id===id);if(!record)return;
+ const entries=record.historyEntries||[];
+ const legacy=(record.history||[]).map(line=>({at:"",by:"",action:line,changes:[]}));
+ const all=[...entries,...legacy].reverse();
+ $("history-modal-content").innerHTML=all.length?all.map(item=>`<article class="history-entry"><b>${escapeHTML(item.action||"ИЗМЕНЕНИЕ")}</b><span>${escapeHTML(item.by||"")} ${escapeHTML(item.at||"")}</span>${(item.changes||[]).map(c=>`<p><strong>${escapeHTML(c.field)}:</strong> ${escapeHTML(c.from)} → ${escapeHTML(c.to)}</p>`).join("")}</article>`).join(""):"<p>Для старых записей подробная история ещё не велась. Новые изменения будут фиксироваться здесь.</p>";
+ $("history-modal").classList.add("show");
+}
+document.addEventListener("input",e=>{if(e.target?.id==="global-search-input")renderGlobalSearch();if(e.target?.id==="operations-planner-search")renderOperations();});
+document.addEventListener("change",e=>{if(e.target?.id==="operations-planner-status")renderOperations();if(e.target?.id==="caseboard-search"||e.target?.id==="caseboard-priority-filter")renderInvestigations();});
+document.addEventListener("click",e=>{
+ const open=e.target.closest("[data-global-open]");if(open){const key=open.dataset.globalOpen,rec=(state[key]||[]).find(x=>x.id===open.dataset.globalId);if(rec){openTab(key==="policeWave"?"police":key);openEditor(key,rec);}return;}
+ const prof=e.target.closest("[data-global-profile]");if(prof){openTab("profiles");const input=$("profile-search");if(input){input.value=prof.dataset.globalProfile;renderAllProfiles();}return;}
+ const hist=e.target.closest("[data-action='history']");if(hist){showRecordHistory(hist.dataset.collection,hist.dataset.id);return;}
+ if(e.target.closest("#close-history")||e.target.closest("#close-history-bottom"))$("history-modal")?.classList.remove("show");
+});
+document.addEventListener("DOMContentLoaded",()=>{
+ $("global-search-input")?.addEventListener("keydown",e=>{if(e.key==="Escape")e.target.value="",renderGlobalSearch();});
+ $("operations-planner-status")?.addEventListener("change",renderOperations);
+ $("caseboard-clear-filters")?.addEventListener("click",()=>{$("caseboard-search").value="";$("caseboard-priority-filter").value="";renderInvestigations();});
+});
+
+/* =========================================
+   26. INITIALIZATION
+========================================= */
+
+document.addEventListener("DOMContentLoaded", function() {
+
+    refreshAll();
+
+    console.log(
+        "WAYNE ARCHIVE // SYSTEM INITIALIZED"
+    );
+
+});
+ 
+/* GOTHAM INTERACTIVE MAP */
+
+const gothamLocations = {
+    bleake: {
+        title: "BLEAKE ISLAND",
+        description: "Промышленная и портовая часть Готэма. Здесь находятся старые доки, Chinatown, The Cauldron и Panessa Studios.",
+        sector: "СЕВЕРНЫЙ",
+        threat: "ВЫСОКИЙ",
+        status: "ПОД НАБЛЮДЕНИЕМ"
+    },
+    miagani: {
+        title: "MIAGANI ISLAND",
+        description: "Старый городской центр с исторической застройкой, торговыми улицами и Wayne Tower. Включает районы Kingston, Bristol и Grand Avenue.",
+        sector: "ЮЖНЫЙ",
+        threat: "СРЕДНИЙ",
+        status: "АКТИВЕН"
+    },
+    founders: {
+        title: "FOUNDERS' ISLAND",
+        description: "Современная часть Готэма с высотными зданиями, корпоративными объектами и крупными инфраструктурными комплексами.",
+        sector: "ВОСТОЧНЫЙ",
+        threat: "ВЫСОКИЙ",
+        status: "ПОД НАБЛЮДЕНИЕМ"
+    },
+    chinatown: {
+        title: "CHINATOWN",
+        description: "Торговый и развлекательный район Bleake Island. Высокая плотность зданий и большое количество переулков.",
+        sector: "BLEAKE ISLAND",
+        threat: "СРЕДНИЙ",
+        status: "АКТИВЕН"
+    },
+    cauldron: {
+        title: "THE CAULDRON",
+        description: "Промышленная зона с хранилищами, складами и техническими объектами.",
+        sector: "BLEAKE ISLAND",
+        threat: "ВЫСОКИЙ",
+        status: "ПОД НАБЛЮДЕНИЕМ"
+    },
+    panessa: {
+        title: "PANESSA STUDIOS",
+        description: "Старый киностудийный комплекс. В Arkham Knight использовался Бэтменом как временная база.",
+        sector: "BLEAKE ISLAND",
+        threat: "СРЕДНИЙ",
+        status: "СЕКРЕТНЫЙ ОБЪЕКТ"
+    },
+    kingston: {
+        title: "KINGSTON",
+        description: "Один из районов Miagani Island с городской застройкой и коммерческими объектами.",
+        sector: "MIAGANI ISLAND",
+        threat: "СРЕДНИЙ",
+        status: "АКТИВЕН"
+    },
+    bristol: {
+        title: "BRISTOL",
+        description: "Район Miagani Island с жилой и коммерческой застройкой.",
+        sector: "MIAGANI ISLAND",
+        threat: "НИЗКИЙ",
+        status: "АКТИВЕН"
+    },
+    grand: {
+        title: "GRAND AVENUE",
+        description: "Крупная торговая и развлекательная зона Miagani Island.",
+        sector: "MIAGANI ISLAND",
+        threat: "СРЕДНИЙ",
+        status: "АКТИВЕН"
+    },
+    "founders-center": {
+        title: "NEW GOTHAM",
+        description: "Современная высотная застройка Founders' Island.",
+        sector: "FOUNDERS' ISLAND",
+        threat: "ВЫСОКИЙ",
+        status: "ПОД НАБЛЮДЕНИЕМ"
+    },
+    gcpd: {
+        title: "GCPD",
+        description: "Полицейское управление Готэма. Важный координационный и оперативный объект.",
+        sector: "BLEAKE ISLAND",
+        threat: "КОНТРОЛИРУЕМЫЙ",
+        status: "ДЕЙСТВУЮЩИЙ ОБЪЕКТ"
+    },
+    ace: {
+        title: "ACE CHEMICALS",
+        description: "Промышленный химический комплекс за пределами основной городской застройки. Потенциально опасный объект.",
+        sector: "ВНЕШНИЙ СЕКТОР",
+        threat: "КРИТИЧЕСКИЙ",
+        status: "ОПАСНАЯ ЗОНА"
+    },
+    clocktower: {
+        title: "CLOCK TOWER",
+        description: "Часовая башня, связанная с Барбарой Гордон и её оперативной работой.",
+        sector: "MIAGANI ISLAND",
+        threat: "СЕКРЕТНЫЙ",
+        status: "ЗАСЕКРЕЧЕН"
+    },
+    "wayne-tower": {
+        title: "WAYNE TOWER",
+        description: "Один из главных символов корпорации Wayne Enterprises.",
+        sector: "MIAGANI ISLAND",
+        threat: "СРЕДНИЙ",
+        status: "ДЕЙСТВУЮЩИЙ ОБЪЕКТ"
+    },
+    "lady-gotham": {
+        title: "LADY GOTHAM",
+        description: "Островная статуя и ориентир в центральной части карты Готэма.",
+        sector: "ЦЕНТРАЛЬНЫЙ СЕКТОР",
+        threat: "НИЗКИЙ",
+        status: "ОРИЕНТИР"
+    }
+};
+
+let selectedMapPoint = null;
+
+const gothamPowerRecords = [
+ {name:"Wayne Enterprises",type:"КОМПАНИЯ",sector:"founders",detail:"Крупнейший технологический и промышленный конгломерат; штаб-квартира Wayne Tower.",status:"ГРАЖДАНСКАЯ ИНФРАСТРУКТУРА"},
+ {name:"GCPD",type:"ГОСУДАРСТВЕННАЯ СТРУКТУРА",sector:"bleake",detail:"Полицейское управление Готэма. Ключевые лица: Джеймс Гордон и Рене Монтойя.",status:"ПРАВОПОРЯДОК"},
+ {name:"Falcone Crime Family",type:"ОРГАНИЗОВАННАЯ ГРУППИРОВКА",sector:"chinatown",detail:"Старая мафиозная сеть Кармайна Фальконе; влияние на порты, бизнес и теневые сделки.",status:"ПРЕСТУПНАЯ СЕТЬ"},
+ {name:"Penguin / Cobblepot Organization",type:"ОРГАНИЗОВАННАЯ ГРУППИРОВКА",sector:"cauldron",detail:"Сеть Освальда Кобблпота: оружейные сделки, подпольные клубы и контрабанда.",status:"ВЫСОКАЯ УГРОЗА"},
+ {name:"Black Mask Syndicate",type:"ОРГАНИЗОВАННАЯ ГРУППИРОВКА",sector:"founders",detail:"Преступная структура Романа Сиониса, связанная с наёмниками и нелегальными операциями.",status:"ВЫСОКАЯ УГРОЗА"},
+ {name:"League of Assassins",type:"ТАЙНАЯ ОРГАНИЗАЦИЯ",sector:"miagani",detail:"Транснациональная сеть убийц и агентов; ключевая фигура — Ра'с аль Гул.",status:"ЭКСТРЕМАЛЬНАЯ УГРОЗА"},
+ {name:"Arkham / лечебный комплекс",type:"УЧРЕЖДЕНИЕ",sector:"panessa",detail:"Психиатрическая инфраструктура и связанные с ней объекты содержания преступников.",status:"ОСОБЫЙ КОНТРОЛЬ"},
+ {name:"Брюс Уэйн / Batman",type:"КЛЮЧЕВОЕ ЛИЦО",sector:"miagani",detail:"Основатель оперативной сети Бэт-семьи; действует из Бэт-пещеры и Wayne Enterprises.",status:"СОЮЗНИК"},
+ {name:"Барбара Гордон / Oracle",type:"КЛЮЧЕВОЕ ЛИЦО",sector:"miagani",detail:"Координация разведданных и цифровой поддержки из Clock Tower.",status:"СОЮЗНИК"},
+ {name:"Джеймс Гордон",type:"КЛЮЧЕВОЕ ЛИЦО",sector:"bleake",detail:"Комиссар GCPD; важный канал взаимодействия полиции с Бэтменом.",status:"СОЮЗНИК"}
+];
+function renderGothamPowerMap(sector) {
+ const target=document.getElementById("gotham-power-map");
+ if(!target) return;
+ const records=gothamPowerRecords.filter(item=>item.sector===sector || ["bleake","miagani","founders"].includes(sector) && item.sector===sector);
+ target.innerHTML=records.length ? records.map(item=>`<article class="power-record"><span>${escapeHTML(item.type)}</span><b>${escapeHTML(item.name)}</b><p>${escapeHTML(item.detail)}</p><small>${escapeHTML(item.status)}</small></article>`).join("") : `<p class="muted">Для выбранного сектора нет привязанных записей в базе влияния.</p>`;
+}
+let gothamWaypoints = [];
+try {
+    const savedWaypoints = JSON.parse(
+        localStorage.getItem("wayne_gotham_waypoints") || "[]"
+    );
+    gothamWaypoints = Array.isArray(savedWaypoints) ? savedWaypoints : [];
+} catch (error) {
+    console.warn("Gotham map waypoint storage could not be read:", error);
+    gothamWaypoints = [];
+}
+
+function selectGothamLocation(id) {
+    const location = gothamLocations[id];
+    if (!location) return;
+
+    selectedMapPoint = id;
+
+    document.querySelectorAll(".map-island").forEach(island => {
+        island.classList.toggle(
+            "selected",
+            island.dataset.district === id
+        );
+    });
+
+    document.getElementById("district-title").textContent =
+        location.title;
+
+    document.getElementById("district-description").textContent =
+        location.description;
+
+    document.getElementById("district-sector").textContent =
+        location.sector;
+
+    document.getElementById("district-threat").textContent =
+        location.threat;
+
+    document.getElementById("district-status").textContent =
+        location.status;
+
+    document.getElementById("map-coordinates").textContent =
+        "TARGET: " + location.title;
+    renderGothamPowerMap(id);
+}
+
+function renderGothamWaypoints() {
+    const map = document.getElementById("map-waypoints");
+    const list = document.getElementById("waypoint-list");
+
+    if (!map || !list) return;
+
+    map.innerHTML = "";
+    list.innerHTML = "";
+
+    gothamWaypoints.forEach((point, index) => {
+        if (!point || !Number.isFinite(Number(point.x)) || !Number.isFinite(Number(point.y))) return;
+        const marker = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "g"
+        );
+
+        marker.setAttribute("class", "user-waypoint");
+
+        const circle = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "circle"
+        );
+
+        circle.setAttribute("cx", point.x);
+        circle.setAttribute("cy", point.y);
+        circle.setAttribute("r", "7");
+
+        const label = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "text"
+        );
+
+        label.setAttribute("x", point.x + 12);
+        label.setAttribute("y", point.y - 10);
+        label.setAttribute("fill", "#65f4c1");
+        label.setAttribute("font-size", "10");
+        label.textContent = point.name;
+
+        marker.append(circle, label);
+        map.appendChild(marker);
+
+        const item = document.createElement("div");
+        item.className = "waypoint-item";
+
+        const name = document.createElement("span");
+        name.textContent = point.name;
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "УДАЛИТЬ";
+        remove.addEventListener("click", () => {
+            gothamWaypoints.splice(index, 1);
+            saveGothamWaypoints();
+        });
+
+        item.append(name, remove);
+        list.appendChild(item);
+    });
+}
+
+function saveGothamWaypoints() {
+    localStorage.setItem(
+        "wayne_gotham_waypoints",
+        JSON.stringify(gothamWaypoints)
+    );
+
+    renderGothamWaypoints();
+}
+
+function initializeGothamMap() {
+    const map = document.getElementById("gotham-map");
+    const saveButton = document.getElementById("save-waypoint");
+    const nameInput = document.getElementById("waypoint-name");
+
+    if (!map || !saveButton || !nameInput) return;
+
+    map.querySelectorAll("[data-district]").forEach(element => {
+        element.addEventListener("click", event => {
+            event.stopPropagation();
+            selectGothamLocation(element.dataset.district);
+        });
+    });
+
+    map.addEventListener("click", event => {
+        if (event.target.closest("[data-district]")) return;
+
+        const point = map.createSVGPoint();
+        point.x = event.clientX;
+        point.y = event.clientY;
+
+        const svgPoint = point.matrixTransform(
+            map.getScreenCTM().inverse()
+        );
+
+        window.pendingGothamWaypoint = {
+            x: Math.round(svgPoint.x),
+            y: Math.round(svgPoint.y)
+        };
+
+        document.getElementById("map-coordinates").textContent =
+            `NEW COORDINATE: ${Math.round(svgPoint.x)}, ${Math.round(svgPoint.y)}`;
+    });
+
+    saveButton.addEventListener("click", () => {
+        const name = nameInput.value.trim();
+        const point = window.pendingGothamWaypoint;
+
+        if (!point) {
+            nameInput.placeholder = "Сначала выберите точку на карте";
+            return;
+        }
+
+        if (!name) {
+            nameInput.focus();
+            nameInput.placeholder = "Введите название метки";
+            return;
+        }
+
+        gothamWaypoints.push({
+            name,
+            x: point.x,
+            y: point.y,
+            author: currentUser || "UNKNOWN"
+        });
+
+        window.pendingGothamWaypoint = null;
+        nameInput.value = "";
+        saveGothamWaypoints();
+    });
+
+    renderGothamWaypoints();
+    selectGothamLocation("bleake");
+}
+
+document.addEventListener("DOMContentLoaded", initializeGothamMap);
+
+
+/* =========================================
+   BATCAVE DESKTOP // FLOATING PANELS + PHOTO VIEWER
+========================================= */
+(function initBatcaveDesktop() {
+    let highestZ = 1200;
+    let windowCount = 0;
+
+    function showPhoto(src) {
+        let viewer = $("photo-lightbox");
+        if (!viewer) {
+            viewer = document.createElement("div");
+            viewer.id = "photo-lightbox";
+            viewer.className = "photo-lightbox";
+            viewer.innerHTML = `
+                <button type="button" class="photo-lightbox-close" aria-label="Закрыть">×</button>
+                <img alt="Просмотр вложения">
+                <span>WAYNE ARCHIVE // EVIDENCE VIEWER</span>`;
+            document.body.appendChild(viewer);
+            viewer.addEventListener("click", event => {
+                if (event.target === viewer || event.target.closest(".photo-lightbox-close")) {
+                    viewer.classList.remove("show");
+                }
+            });
+        }
+        viewer.querySelector("img").src = src;
+        viewer.classList.add("show");
+    }
+
+    function restoreWindow(shell) {
+        const section = shell.querySelector(".tab-content");
+        if (section) {
+            const marker = section._batPlaceholder;
+            if (marker?.parentNode) {
+                marker.parentNode.insertBefore(section, marker);
+                marker.remove();
+            } else {
+                document.querySelector(".workspace")?.appendChild(section);
+            }
+            delete section._batPlaceholder;
+            section.dataset.floating = "false";
+            section.classList.add("active");
+        }
+        shell.remove();
+    }
+
+    function makeDraggable(shell) {
+        const bar = shell.querySelector(".bat-window-bar");
+        let sx = 0, sy = 0, left = 0, top = 0, dragging = false;
+        bar.addEventListener("pointerdown", event => {
+            if (event.target.closest("button")) return;
+            dragging = true;
+            bar.setPointerCapture(event.pointerId);
+            sx = event.clientX; sy = event.clientY;
+            left = shell.offsetLeft; top = shell.offsetTop;
+            shell.style.zIndex = ++highestZ;
+        });
+        bar.addEventListener("pointermove", event => {
+            if (!dragging) return;
+            shell.style.left = `${Math.max(0, left + event.clientX - sx)}px`;
+            shell.style.top = `${Math.max(0, top + event.clientY - sy)}px`;
+        });
+        bar.addEventListener("pointerup", () => dragging = false);
+        bar.addEventListener("pointercancel", () => dragging = false);
+    }
+
+    function makeResizable(shell) {
+        const grip = shell.querySelector(".bat-window-resize");
+        let sx, sy, width, height;
+        grip.addEventListener("pointerdown", event => {
+            event.preventDefault();
+            grip.setPointerCapture(event.pointerId);
+            sx = event.clientX; sy = event.clientY;
+            width = shell.offsetWidth; height = shell.offsetHeight;
+        });
+        grip.addEventListener("pointermove", event => {
+            if (!grip.hasPointerCapture(event.pointerId)) return;
+            shell.style.width = `${Math.max(320, width + event.clientX - sx)}px`;
+            shell.style.height = `${Math.max(240, height + event.clientY - sy)}px`;
+        });
+    }
+
+    function floatSection(section) {
+        if (section.dataset.floating === "true") {
+            const existing = document.querySelector(`.bat-window[data-section="${section.id}"]`);
+            if (existing) {
+                existing.classList.remove("minimized");
+                existing.style.zIndex = ++highestZ;
+            }
+            return;
+        }
+
+        const marker = document.createComment(`RESTORE_${section.id}`);
+        section.parentNode.insertBefore(marker, section);
+        section._batPlaceholder = marker;
+        section.dataset.floating = "true";
+
+        const shell = document.createElement("section");
+        shell.className = "bat-window";
+        shell.dataset.section = section.id;
+        shell.style.zIndex = ++highestZ;
+        shell.style.left = `${Math.max(12, 250 + (windowCount % 5) * 32)}px`;
+        shell.style.top = `${Math.max(82, 105 + (windowCount % 5) * 26)}px`;
+        windowCount++;
+
+        const title = section.querySelector("h2")?.textContent?.trim()
+            || section.querySelector("h1")?.textContent?.trim()
+            || section.id.toUpperCase();
+        const safeTitle = title.replace(/[<>&"]/g, "");
+
+        shell.innerHTML = `
+            <div class="bat-window-bar">
+                <span class="bat-window-grip"><i></i><i></i><i></i></span>
+                <strong>${safeTitle}</strong>
+                <div class="bat-window-controls">
+                    <button type="button" data-window-action="minimize" title="Свернуть">—</button>
+                    <button type="button" data-window-action="restore" title="Вернуть">↙</button>
+                    <button type="button" data-window-action="close" title="Закрыть">×</button>
+                </div>
+            </div>
+            <div class="bat-window-content"></div>
+            <div class="bat-window-resize" title="Изменить размер"></div>`;
+        shell.querySelector(".bat-window-content").appendChild(section);
+        document.body.appendChild(shell);
+        shell.addEventListener("pointerdown", () => shell.style.zIndex = ++highestZ);
+        makeDraggable(shell);
+        makeResizable(shell);
+    }
+
+    document.addEventListener("click", event => {
+        const photo = event.target.closest("[data-photo]");
+        if (photo) { showPhoto(photo.dataset.photo); return; }
+
+        const floatButton = event.target.closest("[data-float-section]");
+        if (floatButton) {
+            const section = $(floatButton.dataset.floatSection);
+            if (section) floatSection(section);
+            return;
+        }
+
+        const action = event.target.closest("[data-window-action]");
+        if (!action) return;
+        const shell = action.closest(".bat-window");
+        if (!shell) return;
+        if (action.dataset.windowAction === "minimize") shell.classList.toggle("minimized");
+        if (action.dataset.windowAction === "restore" || action.dataset.windowAction === "close") {
+            restoreWindow(shell);
+        }
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+        document.querySelectorAll(".tab-content").forEach(section => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "float-section-button";
+            button.dataset.floatSection = section.id;
+            button.innerHTML = "↗ <span>В ОТДЕЛЬНОЕ ОКНО</span>";
+            button.title = "Открыть раздел как плавающее окно";
+            section.insertBefore(button, section.firstChild);
+        });
+    });
+})();
+
+
+/* =========================================
+   ARCHIVE APPEND-ONLY NOTES + COMMENTS
+========================================= */
+document.addEventListener("click", async event => {
+    const editButton = event.target.closest("[data-archive-edit]");
+    if (editButton && isAdmin()) {
+        const record = state.archives.find(item => item.id === editButton.dataset.archiveEdit);
+        if (record) openEditor("archives", record);
+        return;
+    }
+    const button = event.target.closest("[data-archive-addendum]");
+    if (!button || !currentUser) return;
+    const record = state.archives.find(item => item.id === button.dataset.archiveAddendum);
+    if (!record) return;
+    if ((record.author || record.createdBy) !== currentUser) {
+        alert("Дополнение может внести только автор архивного файла.");
+        return;
+    }
+    const form = await showStyledForm("ДОПОЛНЕНИЕ К АРХИВУ", [["Текст дополнения","text","","textarea"]], {requiredFirst:true});
+    if (!form || !form.text) return;
+    const text = form.text;
+    if (!Array.isArray(record.addenda)) record.addenda = [];
+    record.addenda.push({ id: makeId(), text: text.trim(), author: currentUser, date: timestamp() });
+    record.history = [...(record.history || []), `ДОПОЛНЕНИЕ-${String(record.addenda.length).padStart(2,"0")} внесено ${currentUser} · ${timestamp()}`];
+    save("archives");
+    logActivity(`Добавлено дополнение к архиву: ${record.title}`);
+    renderArchives();
+});
+
+document.addEventListener("submit", event => {
+    const form = event.target.closest("[data-archive-comment]");
+    if (!form) return;
+    event.preventDefault();
+    if (!currentUser) return;
+    const record = state.archives.find(item => item.id === form.dataset.archiveComment);
+    const input = form.elements.comment;
+    const text = input.value.trim();
+    if (!record || !text) return;
+    if (!Array.isArray(record.comments)) record.comments = [];
+    record.comments.push({ id: makeId(), author: currentUser, text, date: timestamp() });
+    save("archives");
+    logActivity(`Комментарий к архивному файлу: ${record.title}`);
+    renderArchives();
+});
+
+/* =========================================
+   TRACKING MAP VISUALS + POCKETBASE CONTACTS
+   Only real PocketBase users are shown.
+========================================= */
+let registeredUsers = [];
+let cloudChatGroups = [];
+const CHAT_GROUPS_COLLECTION = "chat_groups";
+const CHAT_MESSAGES_COLLECTION = "chat_messages";
+const CONTACT_META_KEY = "wayne_contact_meta_v1";
+function readContactMeta(){ return {}; }
+
+function userLabel(user){
+    return user?.name || user?.username || "OPERATIVE";
+}
+function escapeFilterValue(value){
+    return String(value || "").replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+}
+async function loadRegisteredUsers(){
+    if(!pb?.authStore?.isValid) return [];
+    try{
+        registeredUsers = await pb.collection("users").getFullList({sort:"name"});
+        USERS.splice(0, USERS.length, ...registeredUsers.map(userLabel));
+    }catch(error){
+        console.error("Не удалось загрузить список пользователей:", error);
+        registeredUsers = currentAuthRecord ? [currentAuthRecord] : [];
+        USERS.splice(0, USERS.length, ...registeredUsers.map(userLabel));
+    }
+    return registeredUsers;
+}
+async function loadCloudChatGroups(){
+    if(!pb?.authStore?.isValid) return [];
+    try{
+        cloudChatGroups = await pb.collection(CHAT_GROUPS_COLLECTION).getFullList({
+            sort:"-created"
+        });
+    }catch(error){
+        console.error("Не удалось загрузить группы BAT-COMMS:", error);
+        cloudChatGroups = [];
+    }
+    return cloudChatGroups;
+}
+async function renderContactDirectory(){
+    const directory = $("contact-directory");
+    if(!directory) return;
+    if(!currentAuthRecord || !pb?.authStore?.isValid){
+        directory.innerHTML = `<p class="muted">Войдите в систему, чтобы увидеть зарегистрированных участников.</p>`;
+        return;
+    }
+    directory.innerHTML = `<p class="muted">ЗАГРУЗКА ДОСЬЕ ОПЕРАТИВНИКОВ…</p>`;
+    await loadRegisteredUsers();
+    let profiles = [];
+    try{ profiles = await pb.collection("operative_profiles").getFullList({expand:"user"}); }
+    catch(error){ console.warn("Не удалось загрузить operative_profiles:",error); }
+    const profileByUser = new Map(profiles.map(profile=>[profile.user,profile]));
+    const others = registeredUsers.filter(user=>user.id !== currentAuthRecord.id);
+    directory.innerHTML = others.map(user=>{
+        const profile=profileByUser.get(user.id);
+        const codename=profile?.codename || user.username || "NO CALLSIGN";
+        const displayName=profile?.display_name || userLabel(user);
+        return `<article class="data-card contact-card operative-contact-card">
+            <span class="tag">${escapeHTML(codename)}</span><h3>${escapeHTML(displayName)}</h3>
+            <p class="operative-specialization">${escapeHTML(profile?.specialization || "СПЕЦИАЛИЗАЦИЯ НЕ УКАЗАНА")}</p>
+            <div class="contact-detail"><small>ACCESS LEVEL</small><b>${escapeHTML(profile?.team_role || user.role || "member").toUpperCase()}</b></div>
+            ${profile?.phone?`<div class="contact-detail"><small>ТЕЛЕФОН</small><b>${escapeHTML(profile.phone)}</b></div>`:""}
+            ${profile?.secure_channel?`<div class="contact-detail"><small>ЗАЩИЩЁННЫЙ КАНАЛ</small><b>${escapeHTML(profile.secure_channel)}</b></div>`:""}
+            <div class="data-card-actions"><button type="button" data-direct-message="${escapeHTML(user.id)}">НАПИСАТЬ ЛИЧНО</button></div>
+        </article>`;
+    }).join("") || `<p class="muted">Других зарегистрированных пользователей пока нет.</p>`;
+    const picker = $("new-group-members");
+    if(picker) picker.innerHTML = others.map(user=>`<label class="member-option"><input type="checkbox" value="${escapeHTML(user.id)}"><span>${escapeHTML(userLabel(user))} · ${escapeHTML(user.username || "")}</span></label>`).join("") || `<p class="muted">Пока некого добавить в группу.</p>`;
+    await loadCloudChatGroups(); renderContactGroups();
+    window.dispatchEvent(new CustomEvent("wayne-contacts-updated"));
+}
+function renderContactGroups(){
+    const target = $("contact-groups");
+    if(!target) return;
+    target.innerHTML = cloudChatGroups.map(group=>{
+        const memberNames = (group.members || []).map(id=>{
+            const user = registeredUsers.find(item=>item.id===id);
+            return user ? userLabel(user) : "УЧАСТНИК";
+        });
+        return `<article class="contact-group-card">
+            <div><b>${escapeHTML(group.name)}</b><small>УЧАСТНИКОВ: ${memberNames.length}</small></div>
+            <p><b>СОСТАВ:</b> ${memberNames.map(escapeHTML).join(" · ")}</p>
+            <button type="button" data-open-group="${escapeHTML(group.id)}">ОТКРЫТЬ ГРУППОВОЙ ЧАТ</button>
+        </article>`;
+    }).join("") || `<p class="muted">Группы ещё не созданы.</p>`;
+}
+
+/* =========================================
+   BAT-COMMS // CLOUD DIRECT MESSAGES + GROUPS
+   Requires PocketBase collections chat_groups
+   and chat_messages (schema in README).
+========================================= */
+(function initBatComms(){
+    const launcher=$("chat-launcher"), panel=$("chat-panel");
+    if(!launcher || !panel) return;
+    let activeRoom = null;
+    let messages = [];
+    let roomUsers = [];
+    let busy = false;
+
+    function dmRoomKey(otherUserId){
+        return "dm:" + [currentAuthRecord?.id, otherUserId].sort().join(":");
+    }
+    function isGroupRoom(room){ return String(room||"").startsWith("group:"); }
+    function groupForRoom(room){
+        return cloudChatGroups.find(group=>"group:"+group.id===room);
+    }
+    function roomTitle(room){
+        if(!room) return "BAT-COMMS";
+        if(isGroupRoom(room)) return groupForRoom(room)?.name || "ГРУППОВОЙ КАНАЛ";
+        const otherId = room.slice(3).split(":").find(id=>id!==currentAuthRecord?.id);
+        const user = registeredUsers.find(item=>item.id===otherId);
+        return user ? userLabel(user) : "ЛИЧНЫЙ ДИАЛОГ";
+    }
+    function canRead(room){
+        if(!room || !currentAuthRecord) return false;
+        if(isGroupRoom(room)){
+            const group=groupForRoom(room);
+            return !!group && (group.members||[]).includes(currentAuthRecord.id);
+        }
+        return room.startsWith("dm:") && room.split(":").includes(currentAuthRecord.id);
+    }
+    function renderRooms(){
+        const list=$("chat-rooms");
+        if(!list) return;
+        const hiddenRooms=JSON.parse(localStorage.getItem("wayne_hidden_chat_rooms_v1")||"[]");
+        const others=registeredUsers.filter(user=>user.id!==currentAuthRecord?.id);
+        const dms=others.map(user=>({
+            id:dmRoomKey(user.id),
+            label:"↔ "+userLabel(user)
+        }));
+        const groups=cloudChatGroups.filter(group=>(group.members||[]).includes(currentAuthRecord?.id))
+            .map(group=>({id:"group:"+group.id,label:"# "+group.name}));
+        const visibleDms=dms.filter(room=>!hiddenRooms.includes(room.id));
+        const visibleGroups=groups.filter(room=>!hiddenRooms.includes(room.id));
+        list.innerHTML=`<div class="chat-room-heading">ЛИЧНЫЕ ДИАЛОГИ</div>`+
+            visibleDms.map(room=>`<button type="button" class="${room.id===activeRoom?"active":""}" data-room="${escapeHTML(room.id)}">${escapeHTML(room.label)}</button>`).join("")+
+            `<div class="chat-room-heading">ГРУППЫ</div>`+
+            visibleGroups.map(room=>`<button type="button" class="${room.id===activeRoom?"active":""}" data-room="${escapeHTML(room.id)}">${escapeHTML(room.label)}</button>`).join("")+
+            ((!visibleDms.length&&!visibleGroups.length)?`<p class="chat-empty">НЕТ ДОСТУПНЫХ ДИАЛОГОВ</p>`:"");
+    }
+    const shareSelect=$("chat-share-record");
+    function availableShareRecords(){
+        const groups=[
+            ["archives","АРХИВ",state.archives||[]],
+            ["investigations","ДЕЛА",state.investigations||[]],
+            ["operations","ОПЕРАЦИИ",state.operations||[]],
+            ["evidence","УЛИКИ",state.evidence||[]]
+        ];
+        return groups.flatMap(([collection,label,records])=>records.map(record=>({collection,id:record.id,title:record.title||record.name||"Без названия",label})));
+    }
+    function refreshSharePicker(){
+        if(!shareSelect)return;
+        shareSelect.innerHTML='<option value="">ФАЙЛ АРХИВА…</option>'+availableShareRecords().map(record=>`<option value="${escapeHTML(record.collection)}|${escapeHTML(record.id)}">${escapeHTML(record.label)} · ${escapeHTML(record.title)}</option>`).join("");
+    }
+    function openSharedRecord(ref){
+        const tabs={archives:"archives",investigations:"investigations",operations:"operations",evidence:"evidence"};
+        if(!ref||!tabs[ref.collection])return;
+        openTab(tabs[ref.collection]);
+        const record=(state[ref.collection]||[]).find(item=>item.id===ref.id);
+        if(record){
+            const selector=`[data-id="${CSS.escape(ref.id)}"]`;
+            document.querySelector(`#${tabs[ref.collection]} ${selector}`)?.scrollIntoView({behavior:"smooth",block:"center"});
+        }
+    }
+    async function loadRoomMessages(){
+        const list=$("chat-messages");
+        if(!list)return;
+        if(!currentAuthRecord || !activeRoom || !canRead(activeRoom)){
+            list.innerHTML=`<div class="chat-empty">ВЫБЕРИТЕ ДОСТУПНЫЙ ДИАЛОГ</div>`;
+            return;
+        }
+        list.innerHTML=`<div class="chat-empty">ЗАГРУЗКА СООБЩЕНИЙ…</div>`;
+        try{
+            const filter = isGroupRoom(activeRoom)
+                ? `group = '${escapeFilterValue(activeRoom.slice(6))}'`
+                : `room_key = '${escapeFilterValue(activeRoom)}'`;
+            messages = await pb.collection(CHAT_MESSAGES_COLLECTION).getFullList({
+                filter, sort:"created", expand:"sender"
+            });
+            renderMessages();
+        }catch(error){
+            console.error("Ошибка загрузки сообщений:",error);
+            list.innerHTML=`<div class="chat-empty">НЕ УДАЛОСЬ ЗАГРУЗИТЬ СООББЩЕНИЯ. ПРОВЕРЬТЕ НАСТРОЙКИ BAT-COMMS В POCKETBASE.</div>`;
+        }
+    }
+    function renderMessages(){
+        const list=$("chat-messages");
+        if(!list)return;
+        const visible=messages;
+        list.innerHTML=`<div class="chat-current-title"><span>${escapeHTML(roomTitle(activeRoom))}</span><button type="button" class="chat-delete-room" data-delete-room="${escapeHTML(activeRoom||"")}">УДАЛИТЬ ЧАТ</button></div>`+
+            (visible.map(message=>{
+                const author=message.expand?.sender ? userLabel(message.expand.sender) :
+                    (message.sender===currentAuthRecord?.id ? userLabel(currentAuthRecord) : "OPERATIVE");
+                let files=[]; let sharedRecord=null;
+                try{files=JSON.parse(message.files_json||"[]");}catch(_){}
+                try{sharedRecord=JSON.parse(message.shared_record_json||"null");}catch(_){}
+                return `<article class="chat-message ${message.sender===currentAuthRecord?.id?"mine":""}">
+                    <b>${escapeHTML(author)}</b><p>${escapeHTML(message.text||"")}</p>
+                    ${files.map(file=>file.type?.startsWith("image/")?
+                        `<a href="${file.data}" target="_blank" rel="noopener"><img class="chat-image" src="${file.data}" alt="${escapeHTML(file.name)}"></a>`:
+                        `<a class="chat-file" href="${file.data}" download="${escapeHTML(file.name)}">📎 ${escapeHTML(file.name)}</a>`).join("")}
+                    ${sharedRecord?`<button type="button" class="chat-shared-record" data-chat-open-shared="${escapeHTML(sharedRecord.collection)}|${escapeHTML(sharedRecord.id)}"><span>▤ ${escapeHTML(sharedRecord.label||"АРХИВНЫЙ ФАЙЛ")}</span><b>${escapeHTML(sharedRecord.title)}</b><small>ОТКРЫТЬ ЗАПИСЬ →</small></button>`:""}
+                    <small>${escapeHTML(message.sent_at||message.created||"")}</small>
+                </article>`;
+            }).join("")||`<div class="chat-empty">КАНАЛ ОЖИДАЕТ СООБЩЕНИЙ</div>`);
+        list.scrollTop=list.scrollHeight;
+    }
+    async function chooseRoom(room){
+        activeRoom=room;
+        renderRooms();
+        await loadRoomMessages();
+    }
+    async function openChat(){
+        refreshSharePicker();
+        panel.hidden=false; panel.classList.add("is-open"); launcher.classList.add("is-active");
+        if(!currentAuthRecord){$("chat-messages").innerHTML=`<div class="chat-empty">СНАЧАЛА ВОЙДИТЕ В СИСТЕМУ</div>`;return;}
+        await renderContactDirectory();
+        renderRooms();
+        if(!activeRoom || !canRead(activeRoom)){
+            const firstGroup=cloudChatGroups.find(group=>(group.members||[]).includes(currentAuthRecord.id));
+            const firstUser=registeredUsers.find(user=>user.id!==currentAuthRecord.id);
+            activeRoom=firstGroup?"group:"+firstGroup.id:(firstUser?dmRoomKey(firstUser.id):null);
+        }
+        if(activeRoom) await loadRoomMessages();
+        else $("chat-messages").innerHTML=`<div class="chat-empty">ПОКА НЕТ ДРУГИХ УЧАСТНИКОВ. ПОЗЖЕ ВЕРНИТЕСЬ К ЭТОМУ РАЗДЕЛУ.</div>`;
+    }
+    function closeChat(){panel.hidden=true;panel.classList.remove("is-open");launcher.classList.remove("is-active");}
+    launcher.addEventListener("click",()=>panel.hidden?openChat():closeChat());
+    $("chat-close")?.addEventListener("click",closeChat);
+    $("chat-minimize")?.addEventListener("click",closeChat);
+    $("chat-rooms")?.addEventListener("click",event=>{
+        const button=event.target.closest("[data-room]");
+        if(button) chooseRoom(button.dataset.room);
+    });
+    $("chat-share-send")?.addEventListener("click",async()=>{
+        if(!currentAuthRecord||!canRead(activeRoom)){alert("Нет доступа к этому каналу.");return;}
+        const value=shareSelect?.value;
+        if(!value){alert("Выберите файл архива для отправки.");return;}
+        const [collection,id]=value.split("|");
+        const record=(state[collection]||[]).find(item=>item.id===id);
+        if(!record)return;
+        const labels={archives:"АРХИВНОЕ ДЕЛО",investigations:"РАССЛЕДОВАНИЕ",operations:"ОПЕРАЦИЯ",evidence:"УЛИКА"};
+        await sendMessage("Поделился(лась) записью из WAYNE ARCHIVE",[],{collection,id,title:record.title||record.name||"Без названия",label:labels[collection]});
+        if(shareSelect)shareSelect.value="";
+    });
+    async function sendMessage(text,files=[],sharedRecord=null){
+        if(busy)return;
+        busy=true;
+        try{
+            const data={
+                room_key:activeRoom,
+                sender:currentAuthRecord.id,
+                text:text||"",
+                files_json:JSON.stringify(files),
+                shared_record_json:JSON.stringify(sharedRecord),
+                sent_at:new Date().toISOString()
+            };
+            if(isGroupRoom(activeRoom)){
+                data.group=activeRoom.slice(6);
+            }else{
+                data.recipient=activeRoom.slice(3).split(":").find(id=>id!==currentAuthRecord.id);
+            }
+            await pb.collection(CHAT_MESSAGES_COLLECTION).create(data);
+            await loadRoomMessages();
+            renderRooms();
+        }catch(error){
+            console.error("Ошибка отправки:",error);
+            alert("Не удалось отправить сообщение. Проверьте права коллекции chat_messages и размер вложения в PocketBase.");
+            throw error;
+        }finally{busy=false;}
+    }
+    async function readFileAsDataURL(file){
+        return await new Promise((resolve,reject)=>{
+            const reader=new FileReader();
+            reader.onload=()=>resolve(String(reader.result||""));
+            reader.onerror=()=>reject(new Error("FILE_READ_FAILED"));
+            reader.onabort=()=>reject(new Error("FILE_READ_ABORTED"));
+            reader.readAsDataURL(file);
+        });
+    }
+    async function decodeChatImage(file){
+        if("createImageBitmap" in window){
+            try{return await createImageBitmap(file);}catch(_){}
+        }
+        const source=await readFileAsDataURL(file);
+        return await new Promise((resolve,reject)=>{
+            const img=new Image();
+            img.onload=()=>resolve(img);
+            img.onerror=()=>reject(new Error("IMAGE_FORMAT_UNSUPPORTED"));
+            img.src=source;
+        });
+    }
+    async function encodeChatAttachment(file){
+        if(!file || !file.size) throw new Error("EMPTY_FILE");
+        if(file.type && file.type.startsWith("image/")){
+            const supported=["image/jpeg","image/png","image/webp","image/gif","image/bmp"];
+            if(!supported.includes(file.type.toLowerCase())) throw new Error("IMAGE_FORMAT_UNSUPPORTED");
+            const image=await decodeChatImage(file);
+            const width=image.width||image.naturalWidth, height=image.height||image.naturalHeight;
+            if(!width||!height) throw new Error("IMAGE_DECODE_FAILED");
+            const scale=Math.min(1,1280/Math.max(width,height));
+            const canvas=document.createElement("canvas");
+            canvas.width=Math.max(1,Math.round(width*scale)); canvas.height=Math.max(1,Math.round(height*scale));
+            const context=canvas.getContext("2d");
+            if(!context) throw new Error("CANVAS_UNAVAILABLE");
+            context.drawImage(image,0,0,canvas.width,canvas.height);
+            if(typeof image.close==="function") image.close();
+            let data=canvas.toDataURL("image/jpeg",.72);
+            if(data.length>1800000)data=canvas.toDataURL("image/jpeg",.52);
+            if(data.length>2200000)throw new Error("IMAGE_TOO_LARGE");
+            return {name:file.name.replace(/\\.[^.]+$/,"")+".jpg",type:"image/jpeg",data};
+        }
+        if(file.size>650*1024)throw new Error("FILE_TOO_LARGE");
+        return {name:file.name,type:file.type||"application/octet-stream",data:await readFileAsDataURL(file)};
+    }
+    async function deleteCurrentRoom(){
+        if(!activeRoom||!currentAuthRecord)return;
+        const group=isGroupRoom(activeRoom)?groupForRoom(activeRoom):null;
+        const canDeleteGroup=group&&(group.created_by===currentAuthRecord.id||currentAuthRecord.role==="admin");
+        const promptText=group?(canDeleteGroup?"Удалить группу и всю её историю сообщений для всех участников?":"Убрать групповой чат только из вашего списка? История останется у остальных участников.") : "Удалить всю историю этого личного диалога для обоих участников?";
+        if(!confirm(promptText))return;
+        try{
+            if(!group||canDeleteGroup){
+                const filter=isGroupRoom(activeRoom)?`group = '${escapeFilterValue(group.id)}'`:`room_key = '${escapeFilterValue(activeRoom)}'`;
+                const records=await pb.collection(CHAT_MESSAGES_COLLECTION).getFullList({filter});
+                for(const record of records)await pb.collection(CHAT_MESSAGES_COLLECTION).delete(record.id);
+                if(group)await pb.collection(CHAT_GROUPS_COLLECTION).delete(group.id);
+            }else{
+                const hidden=JSON.parse(localStorage.getItem("wayne_hidden_chat_rooms_v1")||"[]");
+                if(!hidden.includes(activeRoom))hidden.push(activeRoom);
+                localStorage.setItem("wayne_hidden_chat_rooms_v1",JSON.stringify(hidden));
+            }
+            activeRoom=null;messages=[];await loadCloudChatGroups();renderRooms();
+            const nextGroup=cloudChatGroups.find(item=>(item.members||[]).includes(currentAuthRecord.id));
+            const nextUser=registeredUsers.find(user=>user.id!==currentAuthRecord.id);
+            activeRoom=nextGroup?"group:"+nextGroup.id:(nextUser?dmRoomKey(nextUser.id):null);
+            if(activeRoom)await loadRoomMessages();else $("chat-messages").innerHTML=`<div class="chat-empty">НЕТ АКТИВНЫХ ДИАЛОГОВ</div>`;
+            renderRooms();
+        }catch(error){console.error("Не удалось удалить чат:",error);alert("Не удалось удалить чат. Проверьте Delete API Rules коллекций chat_messages и chat_groups.");}
+    }
+    $("chat-files")?.addEventListener("change",event=>{const hint=$("chat-file-hint");if(hint)hint.textContent=Array.from(event.target.files||[]).map(file=>file.name).join(" · ")||"ФАЙЛЫ НЕ ВЫБРАНЫ";});
+    $("chat-form")?.addEventListener("submit",async event=>{
+        event.preventDefault();
+        if(!currentAuthRecord||!canRead(activeRoom)){alert("Нет доступа к этому каналу.");return;}
+        const input=$("chat-input"),text=input.value.trim(),picker=$("chat-files"),files=Array.from(picker?.files||[]).slice(0,4);
+        if(!text&&!files.length)return;
+        try{
+            const encoded=await Promise.all(files.map(encodeChatAttachment));
+            await sendMessage(text,encoded);
+            input.value="";if(picker)picker.value="";
+            const hint=$("chat-file-hint");if(hint)hint.textContent="ФАЙЛЫ НЕ ВЫБРАНЫ";
+        }catch(error){
+            console.error("Ошибка подготовки вложения:",error);
+            const messages={FILE_TOO_LARGE:"Документ слишком большой. Максимум 650 КБ на файл.",IMAGE_TOO_LARGE:"Изображение слишком большое даже после сжатия. Выберите другое изображение.",IMAGE_FORMAT_UNSUPPORTED:"Этот формат изображения не поддерживается. Сохраните его как JPG или PNG.",IMAGE_DECODE_FAILED:"Не удалось прочитать изображение. Пересохраните его как JPG или PNG.",FILE_READ_FAILED:"Браузер не смог прочитать файл. Выберите его ещё раз.",FILE_READ_ABORTED:"Чтение файла прервано. Попробуйте ещё раз.",EMPTY_FILE:"Выбран пустой файл."};
+            alert(messages[error.message]||"Не удалось подготовить вложение. Попробуйте JPG или PNG размером до 10 МБ.");
+        }
+    });
+    document.addEventListener("click",event=>{
+        const deleteRoom=event.target.closest("[data-delete-room]");
+        if(deleteRoom){deleteCurrentRoom();return;}
+        const shared=event.target.closest("[data-chat-open-shared]");
+        if(shared){const [collection,id]=shared.dataset.chatOpenShared.split("|");openSharedRecord({collection,id});closeChat();return;}
+        const dm=event.target.closest("[data-direct-message]");
+        if(dm){
+            if(!currentAuthRecord){alert("Сначала войдите в систему.");return;}
+            if(dm.dataset.directMessage===currentAuthRecord.id)return;
+            activeRoom=dmRoomKey(dm.dataset.directMessage);openChat();
+        }
+        const group=event.target.closest("[data-open-group]");
+        if(group){activeRoom="group:"+group.dataset.openGroup;openChat();}
+        if(event.target.closest("#open-comms-from-contacts"))openChat();
+    });
+    $("create-chat-group")?.addEventListener("submit",async event=>{
+        event.preventDefault();
+        if(!currentAuthRecord){alert("Сначала войдите в систему.");return;}
+        const name=$("new-group-name").value.trim();
+        const selected=Array.from($("new-group-members").querySelectorAll("input[type=checkbox]:checked")).map(option=>option.value);
+        const members=[...new Set([currentAuthRecord.id,...selected])];
+        if(!name)return;
+        if(members.length<2){alert("Добавьте хотя бы одного другого зарегистрированного участника.");return;}
+        try{
+            const group=await pb.collection(CHAT_GROUPS_COLLECTION).create({
+                name,members,created_by:currentAuthRecord.id
+            });
+            $("new-group-name").value="";
+            $("new-group-members").querySelectorAll("input[type=checkbox]").forEach(option=>option.checked=false);
+            await renderContactDirectory();
+            activeRoom="group:"+group.id;
+            await openChat();
+            logActivity("Создана группа BAT-COMMS: "+name);
+        }catch(error){
+            console.error("Ошибка создания группы:",error);
+            alert("Не удалось создать группу. Проверьте коллекцию chat_groups и её API Rules в PocketBase.");
+        }
+    });
+    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!panel.hidden)closeChat();});
+    window.openBatComms=openChat;
+    window.refreshBatComms=async()=>{await renderContactDirectory();renderRooms();if(activeRoom)await loadRoomMessages();};
+})();
+
+document.addEventListener("DOMContentLoaded",()=>{
+    if(currentAuthRecord) renderContactDirectory();
+});
+/* WAYNE ARCHIVE V8 // SUBTLE INTERFACE AUDIO (Web Audio, no external files) */
+(function initHudSounds(){
+    let audioContext = null;
+    let soundReady = false;
+    function tone(freq=620, duration=.055, type="sine", volume=.025){
+        if(!soundReady) return;
+        try{
+            audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+            if(audioContext.state === "suspended") audioContext.resume();
+            const osc=audioContext.createOscillator(), gain=audioContext.createGain();
+            osc.type=type; osc.frequency.setValueAtTime(freq,audioContext.currentTime);
+            gain.gain.setValueAtTime(volume,audioContext.currentTime);
+            gain.gain.exponentialRampToValueAtTime(.0001,audioContext.currentTime+duration);
+            osc.connect(gain); gain.connect(audioContext.destination);
+            osc.start(); osc.stop(audioContext.currentTime+duration);
+        }catch(_){}
+    }
+    document.addEventListener("pointerdown",()=>{soundReady=true;},{once:true,capture:true});
+    document.addEventListener("keydown",()=>{soundReady=true;},{once:true,capture:true});
+    document.addEventListener("click",event=>{
+        if(event.target.closest(".nav-button")){tone(520,.07,"triangle",.018);setTimeout(()=>tone(760,.06,"sine",.012),55);}
+        else if(event.target.closest("#chat-launcher,#chat-close,#chat-minimize,[data-room],[data-direct-message],[data-open-group]")) tone(680,.045,"sine",.018);
+        else if(event.target.closest("button")) tone(430,.035,"square",.009);
+    },true);
+    document.addEventListener("submit",event=>{
+        if(event.target.matches("#chat-form")){tone(760,.06,"sine",.018);setTimeout(()=>tone(980,.08,"sine",.012),65);}
+        else if(event.target.matches("#create-chat-group")){tone(480,.08,"triangle",.02);setTimeout(()=>tone(720,.1,"triangle",.018),80);}
+    },true);
+})();
+
+document.addEventListener("click",event=>{
+ const link=event.target.closest("[data-person-link]");if(!link)return;
+ const tab=link.dataset.personTab,name=link.dataset.personLink;openTab(tab);
+ const records=tab==="heroes"?allHeroes():allVillains(),idx=records.findIndex(x=>x.name===name);
+ const cards=document.querySelectorAll(`#${tab}-list .dossier-card`);
+ if(idx>=0&&cards[idx]){cards[idx].open=true;cards[idx].scrollIntoView({behavior:"smooth",block:"center"});}
+});
+
+/* V10: district selector map + per-character medical cards + approval inbox */
+function initTrackingDistrictMap(){
+ const map=$("tracking-district-map"); if(!map)return;
+ map.querySelectorAll("[data-district]").forEach(shape=>{
+   shape.addEventListener("click",()=>{
+     const district=shape.dataset.district;
+     $("tracking-district").value=district;
+     $("tracking-map-selection").textContent="ВЫБРАН РАЙОН: "+district;
+     map.querySelectorAll(".tracking-district-hit").forEach(x=>x.classList.toggle("selected",x===shape));
+   });
+ });
+}
+function ensureMedicalCards(){
+ const roster=[...allHeroes().map(x=>({...x,kind:"hero"})),...allVillains().map(x=>({...x,kind:"villain"}))];
+ roster.forEach(person=>{
+   let record=state.medical.find(r=>r.person===person.name);
+   if(!record){
+     record={id:"med-"+makeId(),person:person.name,kind:person.kind,status:"КАРТА СОЗДАНА",author:"SYSTEM"};
+     state.medical.push(record);
+   }
+   record.kind=person.kind;
+   record.illnesses=record.illnesses||"Не указано / данные не подтверждены";
+   record.anamnesis=record.anamnesis||(person.kind==="villain"?"Анамнез требует документальной проверки":"Не применимо");
+   record.tactics=record.tactics||(person.kind==="villain"?"См. тактическое досье противника":"Не применимо");
+   record.strengths=record.strengths||"См. основное досье";
+   record.weaknesses=record.weaknesses||"См. основное досье";
+ });
+ save("medical");
+}
+function renderProfileApprovalInbox(){
+ if(currentUser!=="Брюс Уэйн")return;
+ let host=$("profile-approval-inbox");
+ if(!host){
+   const section=$("heroes");
+   host=document.createElement("div");host.id="profile-approval-inbox";host.className="approval-inbox";
+   section?.insertBefore(host,$("heroes-list"));
+ }
+ const queue=readCustomProfiles("wayne_profile_approval_queue_v1");
+ const container=$("profile-approval-inbox");
+ if(container)container.innerHTML=queue.length?`<h3>ЗАЯВКИ НА СОГЛАСОВАНИЕ</h3>`+queue.map(item=>`<article><b>${escapeHTML(item.name)}</b><span>${item.kind==="hero"?"Союзник":"Противник"} · ${escapeHTML(item.submittedBy||"")}</span><button data-approve-profile="${escapeHTML(item.id)}">ОДОБРИТЬ</button></article>`).join(""):"";
+}
+document.addEventListener("click",event=>{
+ const button=event.target.closest("[data-approve-profile]");if(!button||currentUser!=="Брюс Уэйн")return;
+ const id=button.dataset.approveProfile, queue=readCustomProfiles("wayne_profile_approval_queue_v1");
+ const index=queue.findIndex(x=>x.id===id);if(index<0)return;
+ const [item]=queue.splice(index,1);const hero=item.kind==="hero";delete item.kind;item.approvalStatus="approved";
+ const key=hero?CUSTOM_HEROES_KEY:CUSTOM_VILLAINS_KEY,list=readCustomProfiles(key);list.push(item);localStorage.setItem(key,JSON.stringify(list));
+ localStorage.setItem("wayne_profile_approval_queue_v1",JSON.stringify(queue));
+ ensureMedicalCards();renderHeroes();renderVillains();renderProfileApprovalInbox();logActivity("Одобрена заявка профиля: "+item.name);
+});
+document.addEventListener("DOMContentLoaded",()=>{ensureMedicalCards();initTrackingDistrictMap();renderProfileApprovalInbox();});
+
+document.addEventListener("DOMContentLoaded",()=>{ensureAllRosterMedicalCards();});
+
+/* GOTHAM CCTV: clickable schematic camera markers and synthetic, non-live feed */
+const GOTHAM_CAMERAS = [
+ {id:"CAM-01",name:"GCPD AVENUE",caption:"GCPD AVENUE / NORTHBOUND",district:"Олд-Готэм",type:"ДОРОЖНАЯ",x:285,y:155,scene:0},
+ {id:"CAM-02",name:"CHINATOWN CROSSING",caption:"CHINATOWN / INTERSECTION 04",district:"Норт-Энд",type:"ПЕРЕКРЁСТОК",x:210,y:205,scene:1},
+ {id:"CAM-03",name:"WAYNE TOWER",caption:"WAYNE TOWER / PLAZA",district:"Даунтаун",type:"ГОРОДСКАЯ",x:505,y:345,scene:2},
+ {id:"CAM-04",name:"PARK ROW TUNNEL",caption:"PARK ROW / UNDERPASS",district:"Парк-Роу",type:"ДОРОЖНАЯ",x:420,y:455,scene:3},
+ {id:"CAM-05",name:"TRICORNER DOCKS",caption:"TRICORNER / DOCK ROAD",district:"Остров Трикорнер",type:"ПОРТОВАЯ",x:130,y:390,scene:4},
+ {id:"CAM-06",name:"FINANCIAL DISTRICT",caption:"FINANCIAL DISTRICT / EAST",district:"Файнэшл-дистрикт",type:"ГОРОДСКАЯ",x:725,y:360,scene:5},
+ {id:"CAM-07",name:"ROBINSON PARK",caption:"ROBINSON PARK / SOUTH GATE",district:"Робинсон-парк",type:"ПАРКОВАЯ",x:565,y:495,scene:6},
+ {id:"CAM-08",name:"ACE CHEMICALS ROAD",caption:"ACE CHEMICALS / ACCESS ROAD",district:"Ист-Энд",type:"ПРОМЫШЛЕННАЯ",x:95,y:110,scene:7}
+];
+let activeGothamCamera="CAM-01";
+function renderGothamCameras(){
+ const map=$("camera-markers"),selector=$("camera-selector");if(!map||!selector)return;
+ map.innerHTML=GOTHAM_CAMERAS.map(cam=>`<g class="camera-marker ${cam.id===activeGothamCamera?"active":""}" data-camera-id="${cam.id}" transform="translate(${cam.x} ${cam.y})" role="button" tabindex="0" aria-label="Открыть ${cam.id} ${cam.name}"><circle r="17"/><circle class="camera-marker-core" r="6"/><path d="M0 -25V-18M0 18V25M-25 0H-18M18 0H25"/><text x="21" y="4">${cam.id}</text></g>`).join("");
+ selector.innerHTML=GOTHAM_CAMERAS.map(cam=>`<button type="button" class="camera-select-button ${cam.id===activeGothamCamera?"active":""}" data-camera-id="${cam.id}"><b>${cam.id}</b><span>${cam.name}</span><small>${cam.district}</small></button>`).join("");
+ const choose=(id)=>{activeGothamCamera=id;updateGothamCameraFeed();renderGothamCameras()};
+ map.querySelectorAll("[data-camera-id]").forEach(el=>{el.addEventListener("click",()=>choose(el.dataset.cameraId));el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose(el.dataset.cameraId)}})});
+ selector.querySelectorAll("[data-camera-id]").forEach(el=>el.addEventListener("click",()=>choose(el.dataset.cameraId)));
+ updateGothamCameraFeed();
+}
+function updateGothamCameraFeed(){
+ const cam=GOTHAM_CAMERAS.find(x=>x.id===activeGothamCamera)||GOTHAM_CAMERAS[0];
+ $("camera-feed-name").textContent=cam.id+" // "+cam.name;
+ $("camera-feed-caption").textContent=cam.caption;
+ $("camera-feed-type").textContent=cam.type;
+ $("camera-feed-time").textContent="GOTHAM CITY · "+new Date().toLocaleTimeString("ru-RU");
+ const screen=$("fake-cctv-screen");if(screen)screen.dataset.scene=String(cam.scene%4);
+}
+
+
+
+/* WAYNE ARCHIVE V15.5 // INITIAL INVESTIGATION CASEBOARD (non-destructive seed) */
+const INITIAL_INVESTIGATION_CASES = [
+  {
+    "id": "wa-investigation-001",
+    "title": "Первые ночи Бэтмена",
+    "status": "ЗАКРЫТО",
+    "priority": "ВЫСОКИЙ",
+    "area": "Олд-Готэм",
+    "lead": "Брюс Уэйн",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-001",
+    "relatedCharacters": "Брюс Уэйн",
+    "relatedCases": "WA-CASE-001",
+    "relatedEvidence": "",
+    "hypothesis": "Проверить, как формировались первые связи между уличными группировками и коррумпированными чиновниками.",
+    "nextStep": "Сопоставить ранние задержания с материалами GCPD и установить устойчивые криминальные маршруты.",
+    "caseNotes": "Начальный период деятельности; контакты с Джеймсом Гордоном и первые операции против мафии.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-002",
+    "title": "Дело «Праздничного убийцы»",
+    "status": "ЗАКРЫТО",
+    "priority": "КРИТИЧЕСКИЙ",
+    "area": "Готэм",
+    "lead": "Брюс Уэйн",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-002",
+    "relatedCharacters": "Брюс Уэйн",
+    "relatedCases": "WA-CASE-002",
+    "relatedEvidence": "",
+    "hypothesis": "Серия убийств связана с криминальными семьями и праздничными датами.",
+    "nextStep": "Сверить даты преступлений, жертв, баллистику и связи семьи Фальконе.",
+    "caseNotes": "Расследование велось Бэтменом, Гордоном и Харви Дентом; отдельные обстоятельства трактуются по-разному.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-003",
+    "title": "Дело «Палача»",
+    "status": "ЗАКРЫТО",
+    "priority": "ВЫСОКИЙ",
+    "area": "Готэм / GCPD",
+    "lead": "Джеймс Гордон",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-003",
+    "relatedCharacters": "Джеймс Гордон",
+    "relatedCases": "WA-CASE-003",
+    "relatedEvidence": "",
+    "hypothesis": "Убийца выбирает сотрудников полиции, связанных с делом Holiday.",
+    "nextStep": "Повторно проверить служебные дела и показания сотрудников из списка потенциальных жертв.",
+    "caseNotes": "Связано с расследованием Holiday и ранним периодом Дика Грейсона как Робина.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-004",
+    "title": "Нападение на Барбару Гордон",
+    "status": "ЗАКРЫТО",
+    "priority": "КРИТИЧЕСКИЙ",
+    "area": "Парк-Роу",
+    "lead": "Барбара Гордон",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-004",
+    "relatedCharacters": "Барбара Гордон",
+    "relatedCases": "WA-CASE-004",
+    "relatedEvidence": "",
+    "hypothesis": "Нападение Джокера стало целенаправленной атакой на семью Гордонов и Бэтмена.",
+    "nextStep": "Сохранить материалы инцидента и проверить протоколы защиты семьи.",
+    "caseNotes": "После травмы Барбара продолжила работу в роли Oracle.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-005",
+    "title": "Протокол «Knightfall»",
+    "status": "ЗАКРЫТО",
+    "priority": "КРИТИЧЕСКИЙ",
+    "area": "Аркхэм",
+    "lead": "Брюс Уэйн",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-005",
+    "relatedCharacters": "Брюс Уэйн",
+    "relatedCases": "WA-CASE-005",
+    "relatedEvidence": "",
+    "hypothesis": "Побег заключённых был организован для истощения Бэтмена перед прямым столкновением.",
+    "nextStep": "Проверить резервные протоколы, медицинское восстановление и передачу полномочий.",
+    "caseNotes": "Бэйн сломил Брюса; на время восстановления мантию Бэтмена принял Азраил.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-006",
+    "title": "Операция «Ничейная земля»",
+    "status": "ЗАКРЫТО",
+    "priority": "КРИТИЧЕСКИЙ",
+    "area": "Готэм",
+    "lead": "Джеймс Гордон",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-006",
+    "relatedCharacters": "Джеймс Гордон",
+    "relatedCases": "WA-CASE-006",
+    "relatedEvidence": "",
+    "hypothesis": "После катастрофы город оказался изолирован, а районы перешли под контроль группировок.",
+    "nextStep": "Сверить планы эвакуации, снабжения и восстановления связи на случай повторной катастрофы.",
+    "caseNotes": "Городской кризис; в операции участвовали Бэт-семья и местные союзники.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-007",
+    "title": "Дело «Hush»",
+    "status": "ЗАКРЫТО",
+    "priority": "КРИТИЧЕСКИЙ",
+    "area": "Готэм / Уэйн-тауэр",
+    "lead": "Брюс Уэйн",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-007",
+    "relatedCharacters": "Брюс Уэйн",
+    "relatedCases": "WA-CASE-007",
+    "relatedEvidence": "",
+    "hypothesis": "Против Брюса велась многоэтапная кампания с ложными следами и манипуляциями.",
+    "nextStep": "Сопоставить медицинские, финансовые и личные связи Томаса Эллиота.",
+    "caseNotes": "Архив фиксирует центральную роль Томаса Эллиота, известного как Hush.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-008",
+    "title": "Исчезновение Джейсона Тодда",
+    "status": "ЗАКРЫТО",
+    "priority": "КРИТИЧЕСКИЙ",
+    "area": "Ближний Восток / Готэм",
+    "lead": "Брюс Уэйн",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-008",
+    "relatedCharacters": "Брюс Уэйн",
+    "relatedCases": "WA-CASE-008",
+    "relatedEvidence": "",
+    "hypothesis": "Робин пропал во время самостоятельного поиска биологической матери.",
+    "nextStep": "Сохранить хронологию последних координат и обстоятельств захвата Джокером.",
+    "caseNotes": "Дело связано с последующим возвращением Джейсона под именем Красного Колпака.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-009",
+    "title": "Возвращение Красного Колпака",
+    "status": "ЗАКРЫТО",
+    "priority": "КРИТИЧЕСКИЙ",
+    "area": "Ист-Энд",
+    "lead": "Брюс Уэйн",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-009",
+    "relatedCharacters": "Брюс Уэйн",
+    "relatedCases": "WA-CASE-009",
+    "relatedEvidence": "",
+    "hypothesis": "Новый вооружённый vigilante демонстрирует знание тактики и секретных маршрутов Бэтмена.",
+    "nextStep": "Оценить угрозу, установить личность и определить условия возможного сотрудничества.",
+    "caseNotes": "Личность Красного Колпака установлена: Джейсон Тодд.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-010",
+    "title": "Расследование «Суда Сов»",
+    "status": "ЗАКРЫТО",
+    "priority": "КРИТИЧЕСКИЙ",
+    "area": "Олд-Готэм",
+    "lead": "Дик Грейсон",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-010",
+    "relatedCharacters": "Дик Грейсон",
+    "relatedCases": "WA-CASE-010",
+    "relatedEvidence": "",
+    "hypothesis": "Тайная организация поколениями влияла на политику и экономику Готэма.",
+    "nextStep": "Сверить исторические документы, скрытые помещения и следы деятельности Талонов.",
+    "caseNotes": "Существование организации подтверждено; полное устранение угрозы не установлено.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-011",
+    "title": "Протокол «Смерть семьи»",
+    "status": "ЗАКРЫТО",
+    "priority": "КРИТИЧЕСКИЙ",
+    "area": "Готэм",
+    "lead": "Барбара Гордон",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-011",
+    "relatedCharacters": "Барбара Гордон",
+    "relatedCases": "WA-CASE-011",
+    "relatedEvidence": "",
+    "hypothesis": "Джокер атакует доверие и устойчивость Бэт-семьи как единой команды.",
+    "nextStep": "Проверить резервные каналы связи и меры против психологической дезинформации.",
+    "caseNotes": "Кампания была направлена на разобщение Бэт-семьи.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-012",
+    "title": "Операция «Endgame»",
+    "status": "ЗАКРЫТО",
+    "priority": "КРИТИЧЕСКИЙ",
+    "area": "Готэм",
+    "lead": "Брюс Уэйн",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-012",
+    "relatedCharacters": "Брюс Уэйн",
+    "relatedCases": "WA-CASE-012",
+    "relatedEvidence": "",
+    "hypothesis": "Джокер разворачивает масштабную угрозу для города.",
+    "nextStep": "Свести воедино данные об источнике угрозы, распространении и местонахождении противника.",
+    "caseNotes": "Масштабный кризис Готэма, связанный с Джокером.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-013",
+    "title": "Война Загадочника и Джокера",
+    "status": "ЗАКРЫТО",
+    "priority": "ВЫСОКИЙ",
+    "area": "Готэм",
+    "lead": "Тим Дрейк",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-013",
+    "relatedCharacters": "Тим Дрейк",
+    "relatedCases": "WA-CASE-013",
+    "relatedEvidence": "",
+    "hypothesis": "Противостояние двух преступников создаёт непредсказуемые риски для гражданских и инфраструктуры.",
+    "nextStep": "Отделить действия каждой стороны и проверить ложные сигналы, оставленные для Бэтмена.",
+    "caseNotes": "Материалы архива связывают конфликт с борьбой за контроль над городом.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-014",
+    "title": "Захват Готэма Бэйном",
+    "status": "ЗАКРЫТО",
+    "priority": "КРИТИЧЕСКИЙ",
+    "area": "Готэм",
+    "lead": "Брюс Уэйн",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-014",
+    "relatedCharacters": "Брюс Уэйн",
+    "relatedCases": "WA-CASE-014",
+    "relatedEvidence": "",
+    "hypothesis": "Бэйн использует кризис для установления контроля над городом и его институтами.",
+    "nextStep": "Проверить цепочки командования, снабжения и уязвимости городской инфраструктуры.",
+    "caseNotes": "Архивный протокол захвата Готэма силами Бэйна.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-015",
+    "title": "Кризис «Fear State»",
+    "status": "ЗАКРЫТО",
+    "priority": "КРИТИЧЕСКИЙ",
+    "area": "Готэм",
+    "lead": "Барбара Гордон",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-015",
+    "relatedCharacters": "Барбара Гордон",
+    "relatedCases": "WA-CASE-015",
+    "relatedEvidence": "",
+    "hypothesis": "Магистрат и распространение страха меняют систему контроля над городом.",
+    "nextStep": "Сопоставить цифровые следы, действия сил Магистрата и последствия применения токсина страха.",
+    "caseNotes": "Дело объединяет угрозы Магистрата и кризис Fear State.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-016",
+    "title": "Перестройка сети Бэт-семьи",
+    "status": "В РАБОТЕ",
+    "priority": "СРЕДНИЙ",
+    "area": "Бэт-пещера",
+    "lead": "Тим Дрейк",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-016",
+    "relatedCharacters": "Тим Дрейк",
+    "relatedCases": "WA-CASE-016",
+    "relatedEvidence": "",
+    "hypothesis": "После серии кризисов требуется пересмотр ролей, каналов связи и резервных процедур.",
+    "nextStep": "Обновить распределение ролей, доступы и протоколы взаимной поддержки.",
+    "caseNotes": "Внутренний оперативный процесс WAYNE ARCHIVE; статус оставлен активным.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-017",
+    "title": "Расследование «Убийственной шутки»",
+    "status": "ЗАКРЫТО",
+    "priority": "ВЫСОКИЙ",
+    "area": "Ист-Энд",
+    "lead": "Барбара Гордон",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-004",
+    "relatedCharacters": "Барбара Гордон",
+    "relatedCases": "WA-CASE-004",
+    "relatedEvidence": "",
+    "hypothesis": "Проверка обстоятельств нападения Джокера на Барбару и последствий для семьи Гордонов.",
+    "nextStep": "Сверить материалы инцидента с протоколами защиты и архивом нападения.",
+    "caseNotes": "Отдельная аналитическая карточка к инциденту; не отдельное независимое событие.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-018",
+    "title": "Дело о побеге из Аркхэма",
+    "status": "ОЖИДАЕТ",
+    "priority": "ВЫСОКИЙ",
+    "area": "Аркхэм",
+    "lead": "Дик Грейсон",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-005",
+    "relatedCharacters": "Дик Грейсон",
+    "relatedCases": "WA-CASE-005",
+    "relatedEvidence": "",
+    "hypothesis": "Повторяющиеся побеги указывают на системные уязвимости безопасности лечебницы.",
+    "nextStep": "Запросить обновлённый отчёт GCPD и сверить уязвимости с протоколом Knightfall.",
+    "caseNotes": "Дополнительная линия анализа к материалам Knightfall; ожидает подтверждения новых данных.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-019",
+    "title": "Расследование «Года ноль»",
+    "status": "ЗАКРЫТО",
+    "priority": "СРЕДНИЙ",
+    "area": "Готэм",
+    "lead": "Брюс Уэйн",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-001",
+    "relatedCharacters": "Брюс Уэйн",
+    "relatedCases": "WA-CASE-001",
+    "relatedEvidence": "",
+    "hypothesis": "Ранний кризис Готэма выявляет слабые места городской инфраструктуры и криминальных сетей.",
+    "nextStep": "Сверить ранние городские протоколы и изменения оперативной модели Бэтмена.",
+    "caseNotes": "Ретроспективная аналитическая карточка; детали зависят от выбранной комиксной непрерывности.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  },
+  {
+    "id": "wa-investigation-020",
+    "title": "Проверка наследия WayneTech",
+    "status": "НОВОЕ",
+    "priority": "СРЕДНИЙ",
+    "area": "Даунтаун",
+    "lead": "Люк Фокс",
+    "dueDate": "",
+    "links": "АРХИВ: WA-CASE-007; WA-CASE-013",
+    "relatedCharacters": "Люк Фокс",
+    "relatedCases": "WA-CASE-007; WA-CASE-013",
+    "relatedEvidence": "",
+    "hypothesis": "Старые корпоративные активы могут оставаться уязвимыми после атак на Wayne Enterprises.",
+    "nextStep": "Провести аудит доступов, архивных носителей и связанных финансовых записей.",
+    "caseNotes": "Дополнительная аналитическая линия по корпоративным рискам; не заявляется как отдельная каноническая арка.",
+    "author": "WAYNE ARCHIVE // INITIAL CASEBOARD",
+    "date": "АРХИВНАЯ ЗАПИСЬ",
+    "updatedAt": "",
+    "history": [
+      "Добавлено стартовым каталогом WAYNE ARCHIVE; пользовательские записи не изменялись."
+    ]
+  }
+];
+function ensureInitialInvestigationCases(){
+ let changed=false;
+ const existing=new Set((state.investigations||[]).map(r=>r.id));
+ INITIAL_INVESTIGATION_CASES.forEach(record=>{if(!existing.has(record.id)){state.investigations.push({...record});changed=true;}});
+ if(changed)save("investigations");
+}
+
+/* WAYNE ARCHIVE V12 // CONNECTED OPERATIONS MODULES */
+function renderInvestigations(){
+ const host=$("investigations-list");if(!host)return;
+ const query=($("caseboard-search")?.value||"").trim().toLocaleLowerCase("ru");
+ const priority=($("caseboard-priority-filter")?.value||"").toUpperCase();
+ const all=state.investigations||[];
+ const filtered=all.filter(r=>{const hay=[r.title,r.hypothesis,r.links,r.nextStep,r.caseNotes,r.lead,r.area,r.author].join(" ").toLocaleLowerCase("ru");return (!query||hay.includes(query))&&(!priority||(r.priority||"СРЕДНИЙ").toUpperCase()===priority);});
+ const active=all.filter(r=>!["ЗАКРЫТО","ЗАВЕРШЕНО"].includes((r.status||"НОВОЕ").toUpperCase())).length;
+ const urgent=all.filter(r=>["ВЫСОКИЙ","КРИТИЧЕСКИЙ"].includes((r.priority||"").toUpperCase())&&!["ЗАКРЫТО","ЗАВЕРШЕНО"].includes((r.status||"").toUpperCase())).length;
+ const summary=$("caseboard-summary");
+ if(summary)summary.innerHTML=`<article><small>ВСЕ ДЕЛА</small><strong>${all.length}</strong></article><article><small>ОТКРЫТЫЕ</small><strong>${active}</strong></article><article><small>ПОВЫШЕННЫЙ ПРИОРИТЕТ</small><strong>${urgent}</strong></article><article><small>ЗАКРЫТЫЕ</small><strong>${all.length-active}</strong></article>`;
+ const lanes=["НОВОЕ","В РАБОТЕ","ОЖИДАЕТ","ЗАКРЫТО"];
+ const laneFor=r=>{const s=(r.status||"НОВОЕ").toUpperCase();if(["ЗАКРЫТО","ЗАВЕРШЕНО"].includes(s))return "ЗАКРЫТО";if(["ОЖИДАЕТ","ОЖИДАЕТ ОТЧЁТА","ПРИОСТАНОВЛЕНО","НАЗНАЧЕНО"].includes(s))return "ОЖИДАЕТ";if(["В РАБОТЕ","НА МЕСТЕ"].includes(s))return "В РАБОТЕ";return "НОВОЕ";};
+ const collapsedKey="wayne_caseboard_collapsed_v1";
+ let collapsed={};
+ try{collapsed=JSON.parse(localStorage.getItem(collapsedKey)||"{}")||{};}catch(_){collapsed={};}
+ host.innerHTML=lanes.map(lane=>{const items=filtered.filter(r=>laneFor(r)===lane);const isCollapsed=!!collapsed[lane];return `<section class="case-lane${isCollapsed?" is-collapsed":""}" data-case-lane="${lane}">
+ <header><button type="button" class="case-lane-toggle" data-toggle-case-lane="${lane}" aria-expanded="${!isCollapsed}" aria-label="${isCollapsed?"Развернуть":"Свернуть"} колонку ${lane}"><span class="case-lane-chevron" aria-hidden="true">▾</span><span class="case-lane-title">${lane}</span><span class="case-lane-count">${items.length}</span></button></header>
+ <div class="case-lane-content"${isCollapsed?' hidden':""}>${items.map(r=>{const p=(r.priority||"СРЕДНИЙ").toUpperCase();const overdue=r.dueDate&&r.dueDate<new Date().toISOString().slice(0,10)&&lane!=="ЗАКРЫТО";return `<article class="data-card case-card" draggable="true" data-case-id="${escapeHTML(r.id)}">
+ <div class="case-card-top"><small class="case-record-id">${escapeHTML(r.id||"")}</small><span class="case-priority priority-${p.toLowerCase()}">${escapeHTML(p)}</span><small>${escapeHTML(r.area||"РАЙОН НЕ УКАЗАН")}</small></div>
+ <h3>${escapeHTML(r.title||"Без названия")}</h3><p><b>Гипотеза</b> · ${escapeHTML(r.hypothesis||"Не сформирована")}</p><p><b>Связи</b> · ${escapeHTML(r.links||"Не указаны")}</p><p><b>Следующий шаг</b> · ${escapeHTML(r.nextStep||"Не назначен")}</p>
+ <p class="case-card-reference"><b>АРХИВ</b> · ${escapeHTML(r.relatedCases||"Не привязано")}${r.relatedEvidence?`<br><b>УЛИКИ</b> · ${escapeHTML(r.relatedEvidence)}`:""}</p>
+ <div class="case-card-meta"><span>ОТВЕТСТВЕННЫЙ: ${escapeHTML(r.lead||r.author||"Не назначен")}</span><span class="${overdue?"case-overdue":""}">${r.dueDate?"СРОК: "+escapeHTML(r.dueDate):"СРОК НЕ НАЗНАЧЕН"}</span></div>
+ <div class="case-responders"><b>ОТКЛИКНУЛИСЬ:</b> <span>${(r.responders||[]).map(x=>escapeHTML(typeof x==="string"?x:x.name)).join(", ")||"ПОКА НИКТО"}</span></div>
+ <div class="data-card-actions"><button type="button" data-case-respond="${escapeHTML(r.id)}">${(r.responders||[]).some(x=>(typeof x==="string"?x:x.name)===currentUser)?"ОТКЛИК УЧТЁН":"ОТКЛИКНУТЬСЯ"}</button><button type="button" data-action="edit" data-collection="investigations" data-id="${escapeHTML(r.id)}">ОТКРЫТЬ ДЕЛО</button><button type="button" data-action="delete" data-collection="investigations" data-id="${escapeHTML(r.id)}" class="danger-button">УДАЛИТЬ</button></div></article>`;}).join("")||'<p class="lane-empty">В этой колонке пока нет дел</p>'}</div></section>`;}).join("");
+ host.querySelectorAll("[data-case-id]").forEach(card=>card.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",card.dataset.caseId);e.dataTransfer.effectAllowed="move";}));
+ host.querySelectorAll("[data-case-lane]").forEach(lane=>{lane.addEventListener("dragover",e=>{e.preventDefault();lane.classList.add("drag-over");});lane.addEventListener("dragleave",()=>lane.classList.remove("drag-over"));lane.addEventListener("drop",e=>{e.preventDefault();lane.classList.remove("drag-over");const rec=state.investigations.find(r=>r.id===e.dataTransfer.getData("text/plain"));if(!rec)return;rec.status=lane.dataset.caseLane;rec.updatedAt=timestamp();rec.history=[...(rec.history||[]),`Статус изменён на ${rec.status}: ${currentUser||"SYSTEM"} · ${timestamp()}`];save("investigations");logActivity("Изменён статус расследования: "+rec.title+" → "+rec.status);renderInvestigations();});});
+}
+function renderPoliceWave(){
+ const host=$("police-wave-list");if(!host)return;
+ host.innerHTML=state.policeWave.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(r=>`<article class="dispatch-card"><div class="dispatch-top"><span class="tag">${escapeHTML(r.level||"СИГНАЛ")}</span><small>${escapeHTML(r.date||"")}</small></div><h3>${escapeHTML(r.title)}</h3><p>${escapeHTML(r.description)}</p><div class="dispatch-meta">${escapeHTML(r.area||"ГОТЭМ")} · ${escapeHTML(r.author||"GCPD")}</div><div class="data-card-actions"><button type="button" data-dispatch-investigation="${escapeHTML(r.id)}">СОЗДАТЬ РАССЛЕДОВАНИЕ</button><button type="button" data-action="delete" data-collection="policeWave" data-id="${escapeHTML(r.id)}" class="danger-button">УДАЛИТЬ</button></div></article>`).join("")||'<p>Радиоэфир пока пуст.</p>';
+}
+function renderPatrols(){
+ const host=$("patrols-list");if(!host)return;
+ host.innerHTML=state.patrols.map(r=>createCard(r.title,r.status||"ПАТРУЛЬ",`Участники: ${r.members||"не назначены"}<br>Маршрут: ${r.route||"не задан"}<br>Отчёт: ${r.report||"ожидается"}`,`Выход: ${r.startTime||"—"} · Возвращение: ${r.endTime||"—"} · ${r.author||""}`,"patrols",r)).join("")||"<p>Патрули ещё не запланированы.</p>";
+}
+function renderLab(){
+ const host=$("lab-list");if(!host)return;
+ host.innerHTML=state.lab.map(r=>createCard(r.title,r.status||"РАЗРАБОТКА",`${r.description||""}<br>Испытания: ${r.testNotes||"не проводились"}<br>Версия: ${r.version||"—"}`,`Специалист: ${r.owner||"не назначен"} · ${r.author||""}`,"lab",r)).join("")||"<p>Технических разработок пока нет.</p>";
+}
+function renderAllProfiles(){
+ const host=$("all-profiles-list");if(!host)return;
+ const roster=[...allHeroes().map(p=>({...p,kind:"СОЮЗНИК"})),...allVillains().map(p=>({...p,kind:"ПРОТИВНИК"}))];
+ const query=($("profile-search")?.value||"").toLowerCase();
+ host.innerHTML=roster.filter(p=>(p.name+" "+(p.alias||"")+" "+p.kind).toLowerCase().includes(query)).map(p=>`<article class="profile-index-card"><div><span class="tag">${p.kind}</span><h3>${escapeHTML(p.name)}</h3><p>${escapeHTML(p.alias||p.role||"")}</p></div><div class="data-card-actions"><button type="button" data-profile-open="${escapeHTML(p.name)}" data-profile-kind="${p.kind}">ОТКРЫТЬ ДОСЬЕ</button><button type="button" data-medical-open="${escapeHTML(p.name)}">МЕДКАРТА</button></div></article>`).join("")||"<p>Совпадений нет.</p>";
+}
+document.addEventListener("click",event=>{
+ const laneToggle=event.target.closest("[data-toggle-case-lane]");
+ if(laneToggle){
+  const key="wayne_caseboard_collapsed_v1";let prefs={};
+  try{prefs=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch(_){prefs={};}
+  const lane=laneToggle.dataset.toggleCaseLane;prefs[lane]=!prefs[lane];
+  try{localStorage.setItem(key,JSON.stringify(prefs));}catch(_){}
+  renderInvestigations();return;
+ }
+ const respond=event.target.closest("[data-case-respond]");
+ if(respond){
+  if(!currentUser){alert("Войдите в систему, чтобы откликнуться на дело.");return;}
+  const rec=state.investigations.find(x=>x.id===respond.dataset.caseRespond);if(!rec)return;
+  rec.responders=Array.isArray(rec.responders)?rec.responders:[];
+  if(rec.responders.some(x=>(typeof x==="string"?x:x.name)===currentUser)){alert("Ваш отклик уже внесён в дело.");return;}
+  rec.responders.push({name:currentUser,date:timestamp()});rec.updatedAt=timestamp();
+  rec.history=[...(rec.history||[]),`Отклик на дело: ${currentUser} · ${timestamp()}`];
+  save("investigations");logActivity(`${currentUser} откликнулся на расследование: ${rec.title}`);renderInvestigations();return;
+ }
+ const dispatch=event.target.closest("[data-dispatch-investigation]");
+ if(dispatch){const source=state.policeWave.find(x=>x.id===dispatch.dataset.dispatchInvestigation);if(!source)return;
+  const rec={id:makeId(),title:"По сигналу GCPD: "+source.title,status:"НОВОЕ",lead:currentUser,links:source.area||"",hypothesis:source.description,nextStep:"Проверить место происшествия",author:currentUser,date:timestamp(),updatedAt:timestamp()};
+  state.investigations.unshift(rec);save("investigations");logActivity("Создано расследование по сигналу GCPD");renderInvestigations();openTab("investigations");}
+ const profile=event.target.closest("[data-profile-open]");
+ if(profile){openTab(profile.dataset.profileKind==="СОЮЗНИК"?"heroes":"villains");const cards=document.querySelectorAll(profile.dataset.profileKind==="СОЮЗНИК"?"#heroes-list details":"#villains-list details");const target=[...cards].find(x=>x.textContent.includes(profile.dataset.profileOpen));if(target){target.open=true;target.scrollIntoView({behavior:"smooth",block:"center"});}}
+ const medical=event.target.closest("[data-medical-open]");
+ if(medical){openTab("medical");const target=[...document.querySelectorAll("#medical-list details")].find(x=>x.textContent.includes(medical.dataset.medicalOpen));if(target){target.open=true;target.scrollIntoView({behavior:"smooth",block:"center"});}}
+});
+document.addEventListener("DOMContentLoaded",()=>{
+ $("profile-search")?.addEventListener("input",renderAllProfiles);
+ $("add-investigation")?.addEventListener("click",()=>openEditor("investigations"));
+ $("add-dispatch")?.addEventListener("click",()=>openEditor("policeWave"));
+ $("add-patrol")?.addEventListener("click",()=>openEditor("patrols"));
+ $("add-lab-item")?.addEventListener("click",()=>openEditor("lab"));
+ ensureInitialInvestigationCases();renderInvestigations();renderPoliceWave();renderPatrols();renderLab();renderAllProfiles();
+});
+
+
+/* WAYNE ARCHIVE V13: pagination, richer CCTV scenes, expanded dispatch and dashboard intel */
+const WA_DISPATCH_SEEDS = [
+ ["dispatch-v13-03","Взлом сети светофоров — Чайна-таун","ВЫСОКИЙ","Несколько перекрёстков перешли на синхронный аварийный режим. Запросить записи дорожных камер и проверить узел управления.","Чайна-таун"],
+ ["dispatch-v13-04","Вскрытие контейнеров — Трикорнер","СРЕДНИЙ","Портовая охрана обнаружила вскрытые контейнеры без следов стандартного инструмента. Сверить манифесты и отпечатки.","Трикорнер"],
+ ["dispatch-v13-05","Сигнал тревоги из заброшенного метро","СРЕДНИЙ","Датчики движения сработали на закрытой платформе. Патруль внутрь не направлять до оценки конструкции.","Нарроуз"],
+ ["dispatch-v13-06","Вооружённое ограбление ювелирного салона","КРИТИЧЕСКИЙ","Подозреваемые скрылись на двух транспортных средствах. Гражданских эвакуировать, периметр удерживать до прибытия подкрепления.","Даунтаун"],
+ ["dispatch-v13-07","Подозрительная активность у ACE Chemicals","ВЫСОКИЙ","Зафиксированы несанкционированный доступ и отключение части освещения. Проверить внешний периметр, не входить в производственные зоны без спецгруппы.","Ист-Энд"],
+ ["dispatch-v13-08","Пропажа сотрудника WayneTech","СРЕДНИЙ","Сотрудник не вышел на связь после смены. Последний подтверждённый маршрут — от башни WayneTech к станции метро.","Файнэшл-дистрикт"],
+ ["dispatch-v13-09","Перестрелка у Криминальной аллеи","КРИТИЧЕСКИЙ","Поступили сообщения о выстрелах. Информация о пострадавших уточняется. Медицинскую бригаду держать на безопасном расстоянии.","Криминальная аллея"],
+ ["dispatch-v13-10","Нарушение периметра Блэкгейта","ВЫСОКИЙ","Сработали датчики внешнего ограждения. Дежурная смена запрашивает дополнительную проверку камер и журналов доступа.","Блэкгейт"],
+ ["dispatch-v13-11","Подмена медицинских поставок","СРЕДНИЙ","Аптечный склад сообщил о расхождении серийных номеров. Сохранить упаковку и запросить цепочку поставки.","Олд-Готэм"],
+ ["dispatch-v13-12","Неизвестный дрон над Робинсон-парком","СРЕДНИЙ","Небольшой аппарат наблюдения замечен над южным входом. Зафиксировать направление движения и не пытаться сбить над людьми.","Робинсон-парк"]
+];
+if (!state.policeWave.some(x=>x.id==="dispatch-v13-03")) {
+ WA_DISPATCH_SEEDS.forEach(([id,title,level,description,area],i)=>state.policeWave.push({id,title,level,description,area,date:timestamp(),status:"НОВОЕ",author:"GCPD DISPATCH"}));
+ save("policeWave");
+}
+
+/* Paginate long lists into compact in-tab pages; no full-page scrolling needed. */
+const WA_PAGE_SIZE = 8;
+function waPaginate(host, pageSize=WA_PAGE_SIZE) {
+ if(!host || host.dataset.waPaginated==="1") return;
+ host.dataset.waPaginated="1";
+ const pager=document.createElement("nav"); pager.className="wa-pagination"; pager.setAttribute("aria-label","Страницы раздела");
+ host.insertAdjacentElement("afterend",pager);
+ let page=0;
+ const draw=()=>{
+   const items=[...host.children].filter(el=>!el.classList.contains("wa-pagination"));
+   const pages=Math.max(1,Math.ceil(items.length/pageSize)); page=Math.min(page,pages-1);
+   items.forEach((el,i)=>el.hidden=Math.floor(i/pageSize)!==page);
+   pager.innerHTML=`<button type="button" ${page===0?"disabled":""} data-wa-page="-1">← НАЗАД</button><span>СТРАНИЦА ${page+1} / ${pages} · ${items.length} ЗАПИСЕЙ</span><button type="button" ${page>=pages-1?"disabled":""} data-wa-page="1">ДАЛЕЕ →</button>`;
+ };
+ pager.addEventListener("click",e=>{const b=e.target.closest("[data-wa-page]");if(!b)return;page+=Number(b.dataset.waPage);draw();host.scrollIntoView({behavior:"smooth",block:"start"});});
+ const observer=new MutationObserver(()=>{page=0;draw();});
+ observer.observe(host,{childList:true});
+ draw();
+}
+document.addEventListener("DOMContentLoaded",()=>{
+ ["archive-list","operations-list","notes-list","evidence-list","secret-list","medical-list","alerts-list","activity-list","police-wave-list","patrols-list","lab-list","all-profiles-list","investigations-list"].forEach(id=>waPaginate($(id),id==="medical-list"?10:8));
+});
+
+/* CCTV feed scene templates: illustrative comic-book-inspired locations, not live footage. */
+const WA_SCENES = [
+ {name:"GCPD precinct approach",html:'<div class="wa-scene precinct"><i class="tower"></i><i class="entry"></i><i class="street"></i><i class="patrol-car"></i><i class="lamp"></i></div>'},
+ {name:"Chinatown night market",html:'<div class="wa-scene chinatown"><i class="shop s1"></i><i class="shop s2"></i><i class="sign">夜市</i><i class="lantern l1"></i><i class="lantern l2"></i><i class="street"></i></div>'},
+ {name:"Wayne Tower plaza",html:'<div class="wa-scene tower"><i class="skyscraper"></i><i class="tower-lights"></i><i class="plaza"></i><i class="limousine"></i></div>'},
+ {name:"Park Row underpass",html:'<div class="wa-scene underpass"><i class="arch"></i><i class="tunnel"></i><i class="lamp"></i><i class="silhouette"></i></div>'},
+ {name:"Tricorner docks",html:'<div class="wa-scene docks"><i class="crane"></i><i class="container c1"></i><i class="container c2"></i><i class="water"></i><i class="ship"></i></div>'},
+ {name:"Financial district",html:'<div class="wa-scene financial"><i class="glass g1"></i><i class="glass g2"></i><i class="glass g3"></i><i class="street"></i><i class="traffic"></i></div>'},
+ {name:"Robinson Park",html:'<div class="wa-scene park"><i class="tree t1"></i><i class="tree t2"></i><i class="tree t3"></i><i class="path"></i><i class="bench"></i></div>'},
+ {name:"ACE Chemicals perimeter",html:'<div class="wa-scene chemicals"><i class="factory"></i><i class="pipe"></i><i class="tank"></i><i class="warning-light"></i><i class="fence"></i></div>'}
+];
+const waOldUpdateCameraFeed=updateGothamCameraFeed;
+updateGothamCameraFeed=function(){
+ waOldUpdateCameraFeed();
+ const cam=GOTHAM_CAMERAS.find(x=>x.id===activeGothamCamera)||GOTHAM_CAMERAS[0];
+ const screen=$("fake-cctv-screen"); if(!screen)return;
+ let scene=screen.querySelector(".wa-scene");
+ if(!scene){scene=document.createElement("div");scene.className="wa-scene-host";screen.insertBefore(scene,screen.querySelector(".cctv-overlay"));}
+ scene.innerHTML=WA_SCENES[cam.scene%WA_SCENES.length].html;
+ screen.classList.toggle("wa-cctv-noir",true);
+};
+
+/* Dashboard intelligence panel: local in-world bulletins, clearly fictional. */
+function waRenderIntel(){
+ const dashboard=$("dashboard"); if(!dashboard || $("wa-intel-panel"))return;
+ const panel=document.createElement("section");panel.id="wa-intel-panel";panel.className="wa-intel-panel";
+ panel.innerHTML=`<div class="wa-intel-heading"><div><small>GOTHAM INTELLIGENCE NETWORK</small><h2>ОБЗОР ГОРОДА</h2></div><span>● СВОДКА ОБНОВЛЯЕТСЯ ЛОКАЛЬНО</span></div>
+ <div class="wa-intel-grid">
+ <article><b>GCPD // ПОЛИЦЕЙСКАЯ ВОЛНА</b><strong id="wa-news-dispatch">0</strong><p>непрочитанных сигналов в эфире</p></article>
+ <article><b>FIELD OPS // ОПЕРАЦИИ</b><strong id="wa-news-ops">0</strong><p>активных задач команды</p></article>
+ <article><b>CASE FILES // РАССЛЕДОВАНИЯ</b><strong id="wa-news-cases">0</strong><p>открытых дел</p></article></div>
+ <div class="wa-news-list"><h3>ПОСЛЕДНИЕ СООБЩЕНИЯ ГОТЭМА</h3><div id="wa-news-items"></div></div>
+ <small class="wa-fiction-note">Внутриигровая сводка WAYNE ARCHIVE. Это вымышленные события, а не реальные новости.</small>`;
+ dashboard.appendChild(panel);
+}
+const waOldRenderDashboard=renderDashboard;
+renderDashboard=function(){
+ waOldRenderDashboard();waRenderIntel();
+ $("wa-news-dispatch").textContent=state.policeWave.filter(x=>(x.status||"НОВОЕ")==="НОВОЕ").length;
+ $("wa-news-ops").textContent=state.operations.filter(x=>!["Завершена","ЗАВЕРШЕНО","ЗАКРЫТО"].includes(x.status)).length;
+ $("wa-news-cases").textContent=state.investigations.filter(x=>!["ЗАКРЫТО","ЗАВЕРШЕНО"].includes(x.status)).length;
+ $("wa-news-items").innerHTML=state.policeWave.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,5).map(x=>`<article><span class="tag">${escapeHTML(x.level||"СИГНАЛ")}</span><div><b>${escapeHTML(x.title)}</b><small>${escapeHTML(x.area||"Готэм")} · ${escapeHTML(x.date||"")}</small></div></article>`).join("");
+};
+
+
+// Расширенные медицинские карты: переход к редактору по ID записи.
+document.addEventListener("click", event => {
+ const button=event.target.closest("[data-medical-edit]");
+ if(!button)return;
+ const record=state.medical.find(item=>item.id===button.dataset.medicalEdit);
+ if(record)openEditor("medical",record);
+});
+
+document.addEventListener("click",async event=>{
+ const b=event.target.closest("[data-contact-meta]"); if(!b)return;
+ const name=b.dataset.contactMeta, meta=readContactMeta(), old=meta[name]||{};
+ const values=await showStyledForm("ПАРАМЕТРЫ КОНТАКТА: "+name,[["Защищённый канал связи","channel",old.channel||"BAT-COMMS / ENCRYPTED"],["Уровень доверия","trust",old.trust||"СРЕДНИЙ"],["Запись в историю связи","entry","Контакт установлен — "+timestamp(),"textarea"]]);
+ if(!values)return;
+ meta[name]={channel:values.channel,trust:values.trust,history:[old.history,values.entry].filter(Boolean).join(" | ")};
+ localStorage.setItem(CONTACT_META_KEY,JSON.stringify(meta));renderContactDirectory();logActivity("Обновлены контактные данные: "+name);
+});
+
+/* MAP V14.1: risk zones and patrol routes are user-managed local overlays. */
+(function initMapOverlays(){
+ const map=$("gotham-map"); if(!map)return;
+ const KEY="wayne_map_overlays_v1";
+ let data={zones:[]}; try{data=JSON.parse(localStorage.getItem(KEY)||'{"zones":[],"routes":[]}')}catch(_){}
+ const controls=document.createElement("div"); controls.className="wa-map-extra-controls";
+ controls.innerHTML='<button type="button" id="wa-add-risk">＋ ЗОНА РИСКА</button>';
+ map.parentElement.appendChild(controls);
+ const render=()=>{
+   map.querySelector("#wa-user-overlays")?.remove();
+   const g=document.createElementNS("http://www.w3.org/2000/svg","g");g.id="wa-user-overlays";
+   data.zones.forEach(z=>{const c=document.createElementNS(g.namespaceURI,"circle");c.setAttribute("cx",z.x);c.setAttribute("cy",z.y);c.setAttribute("r","34");c.setAttribute("class","wa-risk-zone");g.appendChild(c);const t=document.createElementNS(g.namespaceURI,"text");t.setAttribute("x",z.x+38);t.setAttribute("y",z.y);t.textContent=z.name;g.appendChild(t)});
+   map.appendChild(g);
+ };
+ const pick=()=>{const p=map.createSVGPoint();p.x=window.pendingGothamWaypoint?.x??450;p.y=window.pendingGothamWaypoint?.y??325;return p};
+ $("wa-add-risk").onclick=async()=>{const v=await showStyledForm("НОВАЯ ЗОНА РИСКА",[["Название зоны","name","","text"]],{requiredFirst:true});if(!v)return;const p=pick();data.zones.push({name:v.name,x:p.x,y:p.y});localStorage.setItem(KEY,JSON.stringify(data));render()};
+
+ render();
+})();
+
+
+/* V14.2 notification panel */
+document.addEventListener("click",e=>{
+ if(e.target.closest("#notification-toggle")){const p=$("notification-panel");if(p){p.hidden=!p.hidden;renderNotifications();}return;}
+ const r=e.target.closest("[data-notification-read]");if(r){const a=readNotifications(),n=a.find(x=>x.id===r.dataset.notificationRead);if(n)n.read=true;localStorage.setItem(NOTIFICATIONS_KEY,JSON.stringify(a));renderNotifications();return;}
+ if(e.target.closest("#notification-clear")){localStorage.setItem(NOTIFICATIONS_KEY,JSON.stringify(readNotifications().filter(x=>!x.read)));renderNotifications();}
+});
+document.addEventListener("DOMContentLoaded",renderNotifications);
