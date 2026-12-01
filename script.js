@@ -892,7 +892,12 @@ function createCard(
 
     const actions = [];
 
-    if (canEdit) {
+    // Показываем управление только автору записи и BATMAN.
+    // Это не только скрывает недоступные действия, но и совпадает
+    // с проверкой canManageRecord() в обработчиках.
+    const mayManage = canManageRecord(record);
+
+    if (canEdit && mayManage) {
         actions.push(`
             <button
                 type="button"
@@ -905,7 +910,7 @@ function createCard(
         `);
     }
 
-    if (canDelete) {
+    if (canDelete && mayManage) {
         actions.push(`
             <button
                 type="button"
@@ -1083,7 +1088,7 @@ function renderArchives() {
                 ${addenda.map((item, i) => `<div class="addendum-entry"><b>ДОПОЛНЕНИЕ-${String(i+1).padStart(2,"0")}</b><p>${linkedArchiveText(item.text)}</p><small>ВНЕСЕНО: ${escapeHTML(item.author)} · ${escapeHTML(item.date)}</small></div>`).join("") || `<small class="muted">Дополнений пока нет.</small>`}
                 ${currentUser && (record.author || record.createdBy) === currentUser ? `<button type="button" class="archive-addendum-button" data-archive-addendum="${escapeHTML(record.id)}">＋ ДОБАВИТЬ ДОПОЛНЕНИЕ</button>` : ""}
             </div>
-            ${isAdmin() ? `<div class="data-card-actions"><button type="button" data-archive-edit="${escapeHTML(record.id)}">РЕДАКТИРОВАТЬ ДЕЛО / СТАТУС</button></div>` : ""}
+            ${canManageRecord(record) ? `<div class="data-card-actions"><button type="button" data-archive-edit="${escapeHTML(record.id)}">РЕДАКТИРОВАТЬ ДЕЛО / СТАТУС</button></div>` : ""}
             <div class="archive-comments"><h4>ОБСУЖДЕНИЕ / КОММЕНТАРИИ (${comments.length})</h4>
                 ${comments.map(item => `<div class="archive-comment"><b>${escapeHTML(item.author)}</b><p>${linkedArchiveText(item.text)}</p><small>${escapeHTML(item.date)}</small></div>`).join("") || `<small class="muted">Комментариев пока нет.</small>`}
                 <form class="archive-comment-form" data-archive-comment="${escapeHTML(record.id)}"><textarea name="comment" rows="2" maxlength="700" required placeholder="Оставить комментарий от текущего пользователя..."></textarea><button type="submit">ОТПРАВИТЬ</button></form>
@@ -2658,17 +2663,18 @@ document.addEventListener("DOMContentLoaded", initializeGothamMap);
 ========================================= */
 document.addEventListener("click", async event => {
     const editButton = event.target.closest("[data-archive-edit]");
-    if (editButton && isAdmin()) {
+    if (editButton) {
         const record = state.archives.find(item => item.id === editButton.dataset.archiveEdit);
-        if (record) openEditor("archives", record);
+        if (record && canManageRecord(record)) openEditor("archives", record);
+        else alert("Изменять эту запись может только её автор или BATMAN.");
         return;
     }
     const button = event.target.closest("[data-archive-addendum]");
     if (!button || !currentUser) return;
     const record = state.archives.find(item => item.id === button.dataset.archiveAddendum);
     if (!record) return;
-    if ((record.author || record.createdBy) !== currentUser) {
-        alert("Дополнение может внести только автор архивного файла.");
+    if (!canManageRecord(record)) {
+        alert("Дополнение может внести только автор архивного файла или BATMAN.");
         return;
     }
     const form = await showStyledForm("ДОПОЛНЕНИЕ К АРХИВУ", [["Текст дополнения","text","","textarea"]], {requiredFirst:true});
