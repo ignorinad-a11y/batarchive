@@ -156,6 +156,19 @@ function isAdmin() {
     return currentUserRole === "admin";
 }
 
+// Записи доступны всем участникам для просмотра; изменять и удалять их
+// может автор или BATMAN. Для старых записей без ID автора используем имя.
+function recordOwnerId(record) {
+    return record?.createdById || record?.authorId || "";
+}
+function canManageRecord(record) {
+    if (!currentUser) return false;
+    if (isAdmin()) return true;
+    const ownerId = recordOwnerId(record);
+    if (ownerId && currentAuthRecord?.id) return ownerId === currentAuthRecord.id;
+    return (record?.createdBy || record?.author || record?.updatedBy) === currentUser;
+}
+
 function logActivity(message) {
     const entry = {
         id: makeId(),
@@ -442,7 +455,10 @@ function fieldHTML(label, name, value = "", type = "text") {
 function openEditor(collection, record = null) {
 
     if (!currentUser) return;
-    if(currentUser!=="Брюс Уэйн"){alert("Редактирование файлов разрешено только BATMAN.");return;}
+    if (record && !canManageRecord(record)) {
+        alert("Изменять эту запись может только её автор или BATMAN.");
+        return;
+    }
 
     activeCollection = collection;
 
@@ -735,6 +751,7 @@ $("editor-form").addEventListener("submit", async function(event) {
         let record;
         const historyStamp = timestamp();
         if (existing) {
+            if (!canManageRecord(existing)) throw new Error("Недостаточно прав для изменения записи.");
             const changedFields = Object.keys(data).filter(key => String(existing[key] ?? "") !== String(data[key] ?? ""));
             record = {
                 ...existing, ...data, attachments,
@@ -749,7 +766,8 @@ $("editor-form").addEventListener("submit", async function(event) {
                 date: data.date || today(),
                 history: [`Создано: ${currentUser} · ${historyStamp}`],
                 historyEntries: [{at: historyStamp, by: currentUser, action: "СОЗДАНИЕ", changes: []}],
-                createdBy: currentUser, updatedBy: currentUser
+                createdBy: currentUser, createdById: currentAuthRecord?.id || "",
+                authorId: currentAuthRecord?.id || "", updatedBy: currentUser
             };
         }
         if (collection === "notes") record.author = currentUser;
@@ -793,13 +811,15 @@ $("editor-form").addEventListener("submit", async function(event) {
 ========================================= */
 
 function askDelete(collection, id) {
- if(currentUser!=="Брюс Уэйн"){alert("Удаление записей разрешено только BATMAN.");return;}
-
     const record = state[collection].find(
         item => item.id === id
     );
 
     if (!record) return;
+    if (!canManageRecord(record)) {
+        alert("Удалить эту запись может только её автор или BATMAN.");
+        return;
+    }
 
     pendingDelete = {
         collection,
@@ -816,9 +836,13 @@ $("confirm-delete").addEventListener(
     function() {
 
         if (!pendingDelete) return;
-        if(currentUser!=="Брюс Уэйн"){alert("Удаление разрешено только BATMAN.");closeDeleteModal();return;}
 
         const { collection, id, record } = pendingDelete;
+        if (!canManageRecord(record)) {
+            alert("Удалить эту запись может только её автор или BATMAN.");
+            closeDeleteModal();
+            return;
+        }
 
         if (
             collection === "notes" &&
@@ -1148,7 +1172,9 @@ $("add-operation").addEventListener(
 function renderNotes() {
 
     const mine = state.notes.filter(
-        item => item.author === currentUser
+        item => isAdmin() || (recordOwnerId(item) && currentAuthRecord?.id
+            ? recordOwnerId(item) === currentAuthRecord.id
+            : item.author === currentUser)
     );
 
     $("notes-list").innerHTML = mine.map(record => {
@@ -2049,8 +2075,8 @@ function refreshCollection(collection) {
 document.addEventListener("click", event => {
     const button = event.target.closest("[data-mission-complete]");
     if (!button) return;
-    if (!isAdmin()) { alert("Изменять статус миссии может только BATMAN."); return; }
     const record = state.operations.find(x => x.id === button.dataset.missionComplete);
+    if (!record || !canManageRecord(record)) { alert("Завершить миссию может её автор или BATMAN."); return; }
     if (!record) return;
     openEditor("operations", record);
     const status = $("field-status");
