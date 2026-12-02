@@ -2891,3 +2891,68 @@ a{color:#ddc27c}
 .operative-contact-card .tag{display:inline-block;max-width:100%;overflow-wrap:anywhere}
 .operative-specialization{color:var(--text-muted);font-size:11px;min-height:32px}
 @media(max-width:600px){.chat-compose{padding:7px;gap:6px}.chat-compose #chat-input{height:72px;min-height:72px}.chat-compose-tools{gap:4px}.chat-compose .chat-attach{padding:0 7px;font-size:9px}#chat-file-hint{font-size:7px}.chat-compose .chat-share-select{flex-basis:88px;width:88px;min-width:65px;font-size:7px}.chat-compose .chat-share-send,.chat-compose button[type=submit]{flex-basis:34px;width:34px;min-width:34px}}
+
+
+/* WAYNE ARCHIVE V15 — interactive protocols and notification panel */
+.protocol-card { padding: 0; overflow: hidden; }
+.protocol-card > summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px;
+}
+.protocol-card > summary::-webkit-details-marker { display: none; }
+.protocol-card > summary b { display: block; color: var(--cyan-light); font-size: 12px; letter-spacing: 1.5px; }
+.protocol-card > summary small { display: block; margin-top: 5px; color: var(--text-muted); font-size: 11px; }
+.protocol-expand { color: var(--cyan); font-size: 22px; transition: transform .2s ease; }
+.protocol-card[open] .protocol-expand { transform: rotate(45deg); }
+.protocol-body { border-top: 1px solid var(--border); padding: 16px 18px 18px; color: var(--text-muted); font-size: 12px; }
+.protocol-body h4 { color: var(--cyan); font-size: 10px; letter-spacing: 1.5px; margin: 15px 0 8px; }
+.protocol-body ol { padding-left: 22px; display: grid; gap: 8px; }
+.protocol-body li { padding-left: 4px; line-height: 1.65; }
+.notification-panel {
+    position: fixed;
+    z-index: 600;
+    top: 76px;
+    right: 4vw;
+    width: min(420px, calc(100vw - 28px));
+    max-height: min(70vh, 620px);
+    overflow: auto;
+    padding: 14px;
+    background: #081b2d;
+    border: 1px solid var(--border-light);
+    box-shadow: 0 18px 50px rgba(0,0,0,.55);
+}
+.notification-panel[hidden] { display: none !important; }
+.notification-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-bottom:10px; margin-bottom:10px; border-bottom:1px solid var(--border); color:var(--cyan-light); font-size:10px; letter-spacing:1.5px; }
+.notification-head button,.notification-item button { background:#0d2b44; color:var(--cyan-light); border:1px solid var(--border-light); padding:6px 9px; font-size:9px; }
+.notification-item { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:11px 8px; border-bottom:1px solid rgba(40,103,141,.45); }
+.notification-item.is-unread { background:rgba(89,201,238,.06); }
+.notification-copy { min-width:0; }
+.notification-copy b { color:var(--text); font-size:11px; }
+.notification-copy p { margin:4px 0; color:var(--text-muted); font-size:11px; overflow-wrap:anywhere; }
+.notification-copy small,.notification-read-state { color:#66869b; font-size:9px; white-space:nowrap; }
+.notification-empty { padding:18px 8px; color:var(--text-muted); text-align:center; font-size:11px; }
+.notification-toggle { position:relative; border:1px solid var(--border); background:#0b2135; color:var(--cyan-light); padding:7px 10px; }
+#notification-count:not([hidden]) { display:inline-grid; place-items:center; min-width:17px; height:17px; margin-left:3px; border-radius:50%; background:var(--red); color:#fff; font-size:9px; }
+.float-section-button {
+    display:inline-grid;
+    place-items:center;
+    width:32px;
+    height:32px;
+    padding:0;
+    margin:0 0 10px auto;
+    border:1px solid var(--border-light);
+    background:rgba(8,27,45,.85);
+    color:var(--cyan-light);
+    font-size:18px;
+    line-height:1;
+    cursor:pointer;
+}
+.float-section-button:hover { border-color:var(--cyan); color:#fff; box-shadow:0 0 12px rgba(89,201,238,.18); }
+@media (max-width: 700px) {
+    .notification-panel { top:70px; right:14px; }
+}
