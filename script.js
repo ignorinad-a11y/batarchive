@@ -7,12 +7,44 @@
 
 "use strict";
 const pb = new PocketBase("https://batarchive-wggjny.db.enzonic.com");
+// Отключаем автоматическую отмену одинаковых параллельных запросов PocketBase.
+// Панели сайта могут одновременно читать одну коллекцию.
+pb.autoCancellation(false);
 
 /* =========================================
    01. HELPERS AND STORAGE
 ========================================= */
 
 const $ = (id) => document.getElementById(id);
+
+const NOTIFICATIONS_KEY = "wayne_notifications_v1";
+function readNotifications() {
+    try {
+        const value = JSON.parse(localStorage.getItem(NOTIFICATIONS_KEY) || "[]");
+        return Array.isArray(value) ? value : [];
+    } catch (_) {
+        return [];
+    }
+}
+function renderNotifications() {
+    const host = $("notification-list") || $("notifications-list") || $("notification-items");
+    const badge = $("notification-count") || $("notification-badge");
+    const items = readNotifications();
+    const unread = items.filter(item => !item.read).length;
+    if (badge) {
+        badge.textContent = unread > 99 ? "99+" : String(unread);
+        badge.hidden = unread === 0;
+    }
+    if (!host) return;
+    host.innerHTML = items.length ? items.slice(0, 30).map(item => `
+        <article class="notification-item ${item.read ? "is-read" : "is-unread"}">
+            <div><b>${escapeHTML(item.title || "УВЕДОМЛЕНИЕ")}</b>
+            <p>${escapeHTML(item.message || item.text || "")}</p>
+            <small>${escapeHTML(item.date || "")}</small></div>
+            ${item.read ? "" : `<button type="button" data-notification-read="${escapeHTML(item.id || "")}">ПРОЧИТАНО</button>`}
+        </article>`).join("") : '<p class="muted">Новых уведомлений нет.</p>';
+}
+
 
 const STORAGE = {
     archives: "wayne_archives_v2",
