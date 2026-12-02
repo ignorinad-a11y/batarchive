@@ -479,37 +479,18 @@ function folderItemFor(section, recordId) {
 function folderToolbarHTML(section) {
     const folders = sharedFolders.filter(f => normalizeFolderSection(f.section) === section);
     const selected = folderView[section] || "";
-    const records = Array.isArray(state[section]) ? state[section] : [];
-    const countIn = folderId => records.filter(record => folderItemFor(section, record.id)?.folderId === folderId).length;
-    const unfiledCount = records.filter(record => !folderItemFor(section, record.id)?.folderId).length;
-    const currentFolder = folders.find(folder => folder.id === selected);
-    return `<section class="wa-folder-browser" id="wa-folder-toolbar-${section}">
-      <div class="wa-folder-browser-head">
-        <div class="wa-folder-browser-title"><span class="wa-folder-icon">▰</span><div><b>ПАПКИ</b><small>ОБЩАЯ СТРУКТУРА · ВИДНА ВСЕЙ КОМАНДЕ</small></div></div>
-        <button type="button" class="primary-button wa-folder-create" data-folder-create="${section}">＋ СОЗДАТЬ ПАПКУ</button>
-      </div>
-      <div class="wa-folder-breadcrumb">
-        <button type="button" data-folder-open="${section}:" class="${!selected ? "is-current" : ""}">Все записи <b>${records.length}</b></button>
-        <span>›</span>
-        ${currentFolder ? `<span class="wa-folder-current-name">▰ ${escapeHTML(currentFolder.name)}</span>` : selected==="__none__" ? `<span class="wa-folder-current-name">Без папки</span>` : `<span class="wa-folder-current-name">Общий список</span>`}
-        ${selected ? `<button type="button" class="wa-folder-back" data-folder-open="${section}:">← КО ВСЕМ ЗАПИСЯМ</button>` : ""}
-      </div>
-      <div class="wa-folder-grid">
-        ${folders.map(folder => `<article class="wa-folder-tile ${selected===folder.id?"is-selected":""}">
-          <button type="button" class="wa-folder-tile-open" data-folder-open="${section}:${escapeHTML(folder.id)}">
-            <span class="wa-folder-tile-icon">▰</span><span class="wa-folder-tile-copy"><b>${escapeHTML(folder.name)}</b><small>${countIn(folder.id)} ${countIn(folder.id)===1?"запись":"записей"}</small></span><span class="wa-folder-tile-arrow">›</span>
-          </button>
-          <div class="wa-folder-tile-actions">
-            <button type="button" data-folder-rename="${escapeHTML(folder.id)}">Переименовать</button>
-            ${isAdmin()?`<button type="button" class="wa-folder-delete" data-folder-delete="${escapeHTML(folder.id)}">Удалить</button>`:""}
-          </div>
-        </article>`).join("")}
-        <button type="button" class="wa-folder-unfiled ${selected==="__none__"?"is-selected":""}" data-folder-open="${section}:__none__">
-          <span>▤</span><b>Без папки</b><small>${unfiledCount} ${unfiledCount===1?"запись":"записей"}</small>
-        </button>
-        ${!folders.length?`<div class="wa-folder-empty">Папок пока нет. Создай первую, чтобы упорядочить материалы.</div>`:""}
-      </div>
-    </section>`;
+    return `<div class="wa-folder-toolbar" id="wa-folder-toolbar-${section}">
+      <div class="wa-folder-toolbar-title"><span>▰</span><div><b>ПАПКИ</b><small>ОБЩАЯ СТРУКТУРА · ВИДНА ВСЕЙ КОМАНДЕ</small></div></div>
+      <select aria-label="Фильтр по папкам" data-folder-filter="${section}">
+        <option value="">Все записи</option><option value="__none__" ${selected==="__none__"?"selected":""}>Без папки</option>
+        ${folders.map(f=>`<option value="${escapeHTML(f.id)}" ${selected===f.id?"selected":""}>${escapeHTML(f.name)}</option>`).join("")}
+      </select>
+      <button type="button" class="primary-button" data-folder-create="${section}">＋ СОЗДАТЬ ПАПКУ</button>
+      <div class="wa-folder-chips">${folders.map(f=>`<span class="wa-folder-chip">▰ ${escapeHTML(f.name)} <small>${sharedFolderItems.filter(x=>x.folderId===f.id && normalizeFolderSection(x.section)===section).length}</small>
+        <button type="button" title="Переименовать папку" data-folder-rename="${escapeHTML(f.id)}">✎</button>
+        ${isAdmin()?`<button type="button" title="Удалить папку" class="wa-folder-delete" data-folder-delete="${escapeHTML(f.id)}">×</button>`:""}
+      </span>`).join("")}</div>
+    </div>`;
 }
 function folderItemControl(section, record) {
     const folders = sharedFolders.filter(f => normalizeFolderSection(f.section) === section);
@@ -531,8 +512,6 @@ async function loadSharedFolders() {
             pb.collection("archive_folders").getFullList({sort:"section,name"}),
             pb.collection("archive_folder_items").getFullList({sort:"created"})
         ]);
-        // Replace caches only after both requests succeeded; a transient network
-        // error must not make an already loaded folder tree disappear.
         sharedFolders = folders.map(folder => ({...folder, section:normalizeFolderSection(folder.section)}));
         sharedFolderItems = items.map(item => ({...item, section:normalizeFolderSection(item.section)}));
 
@@ -598,7 +577,7 @@ async function renameSharedFolder(id) {
 async function deleteSharedFolder(id) {
     if(!isAdmin()){alert("Удалять папки может только пользователь с ролью admin.");return;}
     const folder=sharedFolders.find(f=>f.id===id);if(!folder)return;
-    const count=sharedFolderItems.filter(x=>x.folderId===id && normalizeFolderSection(x.section)===normalizeFolderSection(folder.section)).length;
+    const count=sharedFolderItems.filter(x=>x.folderId===id).length;
     if(count){alert(`В папке ещё ${count} записей. Сначала переместите их в другие папки или уберите из папки.`);return;}
     if(!confirm(`Удалить папку «${folder.name}»? Записи раздела не будут удалены.`))return;
     try {
@@ -661,15 +640,6 @@ document.addEventListener("change",event=>{
     if(filter){folderView[filter.dataset.folderFilter]=filter.value;renderAllFolderSections();}
 });
 document.addEventListener("click",event=>{
-    const open=event.target.closest("[data-folder-open]");
-    if(open){
-        const [section, folderId] = open.dataset.folderOpen.split(":");
-        if(FOLDER_SECTIONS[section]){
-            folderView[section] = folderId || "";
-            renderAllFolderSections();
-        }
-        return;
-    }
     const create=event.target.closest("[data-folder-create]");
     if(create){createSharedFolder(create.dataset.folderCreate);return;}
     const rename=event.target.closest("[data-folder-rename]");
@@ -707,6 +677,7 @@ async function login(event) {
         await loadCloudCollections();
         await loadSharedFolders();
         await loadCharacterProfiles();
+        await setupCharacterProfilesRealtime();
         startNotificationRefresh();
         refreshAll();
     } catch (error) {
@@ -771,7 +742,6 @@ if ($("admin-create-user-form")) $("admin-create-user-form").addEventListener("s
         currentUserRole = record.record.role || "member";
         currentUser = record.record.name || record.record.username;
         await loadCloudCollections();
-        await loadSharedFolders();
         startNotificationRefresh();
         $("login-screen").style.display = "none";
         $("current-user").textContent = String(currentUser).toUpperCase();
@@ -1537,53 +1507,40 @@ document.addEventListener("click", function(event) {
    10. ARCHIVES
 ========================================= */
 
+function characterProfileByName(name) {
+    const key = String(name || "").trim().toLocaleLowerCase("ru");
+    if (!key) return null;
+    return characterProfiles.find(person =>
+        String(person.name || "").trim().toLocaleLowerCase("ru") === key
+    ) || null;
+}
+function linkedCharacterName(name) {
+    const person = characterProfileByName(name);
+    if (!person) return escapeHTML(name || "");
+    return `<button type="button" class="archive-person-link" data-person-profile-id="${escapeHTML(person.id)}">${escapeHTML(name)}</button>`;
+}
 function linkedArchiveText(text) {
-    // Экранируем исходный текст и создаём ссылки одним проходом.
-    // Это не позволяет повторным заменам затрагивать HTML-атрибуты
-    // уже созданных кнопок (например data-person-tab="villains").
+    // Ссылка создаётся только для точного имени из поля «ИМЯ» коллекции
+    // character_profiles. Псевдонимы, склонённые формы и старые списки
+    // героев/противников намеренно не используются.
     const source = escapeHTML(text || "");
-    const known = [
-        ...allHeroes().map(person => ({
-            name: person.name,
-            tab: "heroes",
-            alias: person.alias
-        })),
-        ...allVillains().map(person => ({
-            name: person.name,
-            tab: "villains",
-            alias: person.alias
-        }))
-    ];
-
-    const byTerm = new Map();
-    known.forEach(person => {
-        if (person.name) byTerm.set(person.name, person);
-        if (person.alias) byTerm.set(person.alias, person);
-    });
-
-    const terms = [...byTerm.keys()].sort((a, b) => b.length - a.length);
+    const profiles = characterProfiles
+        .filter(person => String(person.name || "").trim())
+        .map(person => ({id:String(person.id), name:String(person.name).trim()}));
+    const byName = new Map(profiles.map(person => [person.name.toLocaleLowerCase("ru"), person]));
+    const terms = [...new Set(profiles.map(person => person.name))]
+        .sort((a,b) => b.length-a.length);
     if (!terms.length) return source.replace(/\\n|\n/g, "<br>");
-
-    const escapeRegExp = value =>
-        value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-    const pattern = terms.map(escapeRegExp).join("|");
+    const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const matcher = new RegExp(
-        `(^|[^\\p{L}\\p{N}])(${pattern})(?=$|[^\\p{L}\\p{N}])`,
+        `(^|[^\\p{L}\\p{N}])(${terms.map(escapeRegExp).join("|")})(?=$|[^\\p{L}\\p{N}])`,
         "giu"
     );
-
-    const linked = source.replace(matcher, (fullMatch, prefix, matchedTerm) => {
-        const person = byTerm.get(
-            terms.find(term => term.toLocaleLowerCase("ru") === matchedTerm.toLocaleLowerCase("ru"))
-        );
+    const linked = source.replace(matcher, (fullMatch, prefix, matchedName) => {
+        const person = byName.get(matchedName.toLocaleLowerCase("ru"));
         if (!person) return fullMatch;
-
-        return `${prefix}<button type="button" class="archive-person-link" ` +
-            `data-person-link="${escapeHTML(person.name)}" ` +
-            `data-person-tab="${person.tab}">${matchedTerm}</button>`;
+        return `${prefix}<button type="button" class="archive-person-link" data-person-profile-id="${escapeHTML(person.id)}">${matchedName}</button>`;
     });
-
     return linked.replace(/\\n|\n/g, "<br>");
 }
 function renderArchives() {
@@ -1606,7 +1563,7 @@ function renderArchives() {
             ${(record.relatedDocuments||"").trim()?`<p class="wa-meta-line"><b>СВЯЗАННЫЕ ДОКУМЕНТЫ:</b> ${escapeHTML(record.relatedDocuments)}</p>`:""}
             ${(record.additionalCharacters||"").trim()?`<div class="archive-cast archive-unlinked-cast"><small>ДОПОЛНИТЕЛЬНЫЕ ЛИЦА · БЕЗ ПРОФИЛЕЙ</small><p>${escapeHTML(record.additionalCharacters)}</p></div>`:""}
             <p class="archive-document-text">${linkedArchiveText(record.text || "")}</p>
-            ${(record.characters || []).length ? `<div class="archive-cast"><small>ДЕЙСТВУЮЩИЕ ЛИЦА</small><p>${record.characters.map(name => `<button type="button" class="archive-person-link" data-person-link="${escapeHTML(name)}" data-person-tab="${[...allHeroes()].some(p=>p.name===name)?"heroes":"villains"}">${escapeHTML(name)}</button>`).join(" · ")}</p></div>` : ""}
+            ${(record.characters || []).length ? `<div class="archive-cast"><small>ДЕЙСТВУЮЩИЕ ЛИЦА</small><p>${record.characters.map(name => linkedCharacterName(name)).join(" · ")}</p></div>` : ""}
             ${photos ? `<div class="record-gallery">${photos}</div>` : ""}
             <small class="archive-byline">СОЗДАНО: ${escapeHTML(record.author || record.createdBy || "UNKNOWN")} · ${escapeHTML(record.date || "")}</small>
             <div class="archive-addenda"><h4>ДОПОЛНЕНИЯ К ДОСЬЕ</h4>
@@ -2326,7 +2283,7 @@ function renderCharacterProfiles() {
         return;
     }
     host.innerHTML = characterProfiles.map(person => `
-        <article class="data-card character-profile-card">
+        <article class="data-card character-profile-card" id="character-profile-${escapeHTML(person.id)}" data-character-profile-id="${escapeHTML(person.id)}">
             <div class="character-profile-main">
                 ${person.portrait ? `<img class="dossier-summary-portrait" src="${escapeHTML(pb.files.getURL(person, person.portrait))}" alt="${escapeHTML(person.name || "Персонаж")}" loading="lazy">` : ""}
                 <div>
@@ -2338,6 +2295,20 @@ function renderCharacterProfiles() {
             </div>
         </article>
     `).join("");
+}
+
+let characterProfilesRealtimeReady = false;
+async function setupCharacterProfilesRealtime() {
+    if (characterProfilesRealtimeReady || !pb?.authStore?.isValid) return;
+    try {
+        await pb.collection(CHARACTER_PROFILES_COLLECTION).subscribe("*", async () => {
+            await loadCharacterProfiles();
+            if ($("archives")?.classList.contains("active")) renderArchives();
+        });
+        characterProfilesRealtimeReady = true;
+    } catch (error) {
+        console.warn("Realtime-подписка на персонажей недоступна; список обновится при следующей загрузке.", error);
+    }
 }
 
 async function loadCharacterProfiles() {
@@ -3866,11 +3837,17 @@ document.addEventListener("DOMContentLoaded",()=>{
 })();
 
 document.addEventListener("click",event=>{
- const link=event.target.closest("[data-person-link]");if(!link)return;
- const tab=link.dataset.personTab,name=link.dataset.personLink;openTab(tab);
- const records=tab==="heroes"?allHeroes():allVillains(),idx=records.findIndex(x=>x.name===name);
- const cards=document.querySelectorAll(`#${tab}-list .dossier-card`);
- if(idx>=0&&cards[idx]){cards[idx].open=true;cards[idx].scrollIntoView({behavior:"smooth",block:"center"});}
+ const link=event.target.closest("[data-person-profile-id]");
+ if(!link)return;
+ const id=link.dataset.personProfileId;
+ const person=characterProfiles.find(item=>String(item.id)===String(id));
+ if(!person)return;
+ openTab("character-profiles");
+ const scrollToProfile=()=>{
+   const card=document.getElementById(`character-profile-${CSS.escape(String(id))}`);
+   if(card)card.scrollIntoView({behavior:"smooth",block:"center"});
+ };
+ requestAnimationFrame(scrollToProfile);
 });
 
 /* V10: district selector map + per-character medical cards + approval inbox */
