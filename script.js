@@ -724,7 +724,6 @@ function openEditor(collection, record = null) {
             ["Категория", "category"],
             ["Статус дела", "status"],
             ["Теги (через запятую)", "tags"],
-            ["Дополнительные лица (без ссылки на профиль)", "additionalCharacters", "textarea"],
             ["Связанные документы / ID", "relatedDocuments", "textarea"],
             ["Текст документа", "text", "textarea"]
         ],
@@ -733,7 +732,6 @@ function openEditor(collection, record = null) {
             ["Название миссии", "title"],
             ["Ответственный командир", "lead"],
             ["Участники миссии (имена через запятую)", "team"],
-            ["Дополнительные лица (без ссылки на профиль)", "additionalCharacters", "textarea"],
             ["Распределение ролей (имя: роль)", "roles", "textarea"],
             ["Район проведения", "area"],
             ["Маршрут / контрольные точки", "route", "textarea"],
@@ -762,7 +760,7 @@ function openEditor(collection, record = null) {
         evidence: [
             ["Название улики", "title"], ["Категория", "category"], ["Статус", "status"],
             ["Связанная операция", "operationTitle"], ["ID операции", "operationId"], ["Связанное дело / ID", "case"],
-            ["Персонажи", "relatedCharacters", "textarea"], ["Дополнительные лица (без ссылки на профиль)", "additionalCharacters", "textarea"], ["Подозреваемые", "suspects", "textarea"],
+            ["Персонажи", "relatedCharacters", "textarea"], ["Подозреваемые", "suspects", "textarea"],
             ["Место обнаружения", "location"], ["Дата / период", "foundDate"], ["Комиксная основа", "comicReference"],
             ["Ссылка на изображение (URL)", "imageUrl"], ["Описание", "description", "textarea"],
             ["Экспертизы / результаты", "examinations", "textarea"], ["Цепочка хранения", "custodyChain", "textarea"]
@@ -793,14 +791,14 @@ function openEditor(collection, record = null) {
         investigations: [
             ["Название расследования","title"],["Статус","status"],["Приоритет","priority"],["Район / место","area"],
             ["Ответственный","lead"],["Срок следующего действия","dueDate","date"],
-            ["Связанные лица / улики / архивы","links","textarea"],["Персонажи (имена через запятую)","relatedCharacters","textarea"],["Дополнительные лица (без ссылки на профиль)","additionalCharacters","textarea"],["ID связанных дел","relatedCases","textarea"],["ID связанных улик","relatedEvidence","textarea"],["Рабочая гипотеза","hypothesis","textarea"],
+            ["Связанные лица / улики / архивы","links","textarea"],["Персонажи (имена через запятую)","relatedCharacters","textarea"],["ID связанных дел","relatedCases","textarea"],["ID связанных улик","relatedEvidence","textarea"],["Рабочая гипотеза","hypothesis","textarea"],
             ["Следующий шаг","nextStep","textarea"],["Хронология / заметки","caseNotes","textarea"]
         ],
         policeWave: [
-            ["Сообщение диспетчерской","title"],["Уровень угрозы","level"],["Район","area"],["Дополнительные лица (без ссылки на профиль)","additionalCharacters","textarea"],["Описание / радиопереговоры","description","textarea"]
+            ["Сообщение диспетчерской","title"],["Уровень угрозы","level"],["Район","area"],["Описание / радиопереговоры","description","textarea"]
         ],
         patrols: [
-            ["Название патруля","title"],["Участники","members"],["Дополнительные лица (без ссылки на профиль)","additionalCharacters","textarea"],["Район / маршрут","route"],
+            ["Название патруля","title"],["Участники","members"],["Район / маршрут","route"],
             ["Время выхода","startTime"],["Время возвращения","endTime"],["Статус","status"],["Отчёт","report","textarea"]
         ],
         lab: [
@@ -919,7 +917,7 @@ function openEditor(collection, record = null) {
         const people = [...allHeroes(), ...allVillains()];
         const picker = document.createElement("div");
         picker.className = "editor-field archive-people-picker";
-        picker.innerHTML = `<label for="archive-people-search">ДЕЙСТВУЮЩИЕ ЛИЦА ИЗ БАЗЫ</label><input id="archive-people-search" type="search" placeholder="Найти персонажа..."><small>Выберите существующие профили. Для остальных используйте поле «Дополнительные лица» — они будут указаны без ссылки на профиль.</small><div class="archive-people-options">${people.map(person => `<label><input type="checkbox" name="characters" value="${escapeHTML(person.name)}" ${(record?.characters || []).includes(person.name) ? "checked" : ""}> ${escapeHTML(person.name)}</label>`).join("")}</div>`;
+        picker.innerHTML = `<label for="archive-people-search">ДЕЙСТВУЮЩИЕ ЛИЦА</label><input id="archive-people-search" type="search" placeholder="Найти персонажа..."><div class="archive-people-options">${people.map(person => `<label><input type="checkbox" name="characters" value="${escapeHTML(person.name)}"> ${escapeHTML(person.name)}</label>`).join("")}</div>`;
         fields.appendChild(picker);
         picker.querySelector("#archive-people-search").addEventListener("input", e => {
             picker.querySelectorAll(".archive-people-options label").forEach(label => label.hidden = !label.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
@@ -1338,7 +1336,6 @@ function renderArchives() {
             <h3>${escapeHTML(record.title || "Без названия")}</h3>
             ${(record.tags||"").trim()?`<p class="wa-meta-line"><b>ТЕГИ:</b> ${escapeHTML(record.tags)}</p>`:""}
             ${(record.relatedDocuments||"").trim()?`<p class="wa-meta-line"><b>СВЯЗАННЫЕ ДОКУМЕНТЫ:</b> ${escapeHTML(record.relatedDocuments)}</p>`:""}
-            ${(record.additionalCharacters||"").trim()?`<div class="archive-cast archive-unlinked-cast"><small>ДОПОЛНИТЕЛЬНЫЕ ЛИЦА · БЕЗ ПРОФИЛЕЙ</small><p>${escapeHTML(record.additionalCharacters)}</p></div>`:""}
             <p class="archive-document-text">${linkedArchiveText(record.text || "")}</p>
             ${(record.characters || []).length ? `<div class="archive-cast"><small>ДЕЙСТВУЮЩИЕ ЛИЦА</small><p>${record.characters.map(name => `<button type="button" class="archive-person-link" data-person-link="${escapeHTML(name)}" data-person-tab="${[...allHeroes()].some(p=>p.name===name)?"heroes":"villains"}">${escapeHTML(name)}</button>`).join(" · ")}</p></div>` : ""}
             ${photos ? `<div class="record-gallery">${photos}</div>` : ""}
@@ -1407,7 +1404,6 @@ function renderOperations() {
                 <div><small>ДЕДЛАЙН</small><b class="${isLate?"late-text":""}">${short(r.deadline || r.endTime, "Не задан")}${isLate?" · ПРОСРОЧЕНО":""}</b></div>
             </div>
             <p><b>УЧАСТНИКИ (${members.length}):</b> ${short(r.team)}</p>
-            ${(r.additionalCharacters||"").trim()?`<p class="wa-meta-line"><b>ДОПОЛНИТЕЛЬНЫЕ ЛИЦА · БЕЗ ПРОФИЛЕЙ:</b> ${short(r.additionalCharacters)}</p>`:""}
             <p><b>МАРШРУТ:</b> ${short(r.route || r.area)}</p>
             <p><b>СНАРЯЖЕНИЕ:</b> ${short(r.equipment)}</p>
             <p><b>ЗАДАЧИ:</b> ${short(r.tasks)}</p>
@@ -2087,9 +2083,9 @@ function showStyledForm(title, fields, options = {}) {
   const overlay=document.createElement("div"); overlay.className="modal show wa-custom-modal";
   overlay.innerHTML=`<div class="modal-window wa-custom-window" role="dialog" aria-modal="true"><div class="wa-custom-heading"><span class="system-label">WAYNE ARCHIVE // DATA EDITOR</span><h2>${escapeHTML(title)}</h2></div><form class="wa-custom-form"><div class="wa-custom-fields"></div><div class="modal-actions"><button type="button" class="secondary-button wa-custom-cancel">ОТМЕНА</button><button type="submit" class="primary-button">ПРИМЕНИТЬ</button></div></form></div>`;
   const host=overlay.querySelector(".wa-custom-fields");
-  fields.forEach(([label,name,value="",type="text",placeholder=""],i)=>{const wrap=document.createElement("div");wrap.className="editor-field";const id=`wa-field-${i}`;const lab=document.createElement("label");lab.htmlFor=id;lab.textContent=label;wrap.appendChild(lab);const c=type==="textarea"?document.createElement("textarea"):document.createElement("input");if(type!=="textarea")c.type=type;c.id=id;c.name=name;if(type!=="file")c.value=value??"";else c.accept="image/*";c.placeholder=placeholder;if(options.requiredFirst&&i===0)c.required=true;wrap.appendChild(c);host.appendChild(wrap);});
+  fields.forEach(([label,name,value="",type="text",placeholder=""],i)=>{const wrap=document.createElement("div");wrap.className="editor-field";const id=`wa-field-${i}`;const lab=document.createElement("label");lab.htmlFor=id;lab.textContent=label;wrap.appendChild(lab);const c=type==="textarea"?document.createElement("textarea"):document.createElement("input");if(type!=="textarea")c.type=type;c.id=id;c.name=name;c.value=value??"";c.placeholder=placeholder;if(options.requiredFirst&&i===0)c.required=true;wrap.appendChild(c);host.appendChild(wrap);});
   const done=v=>{overlay.remove();resolve(v);};overlay.querySelector(".wa-custom-cancel").onclick=()=>done(null);overlay.addEventListener("click",e=>{if(e.target===overlay)done(null);});
-  overlay.querySelector("form").onsubmit=e=>{e.preventDefault();const d={};new FormData(e.currentTarget).forEach((v,k)=>{if(v instanceof File){if(v.size)d[k]=v;}else d[k]=String(v).trim();});if(options.requiredFirst&&!d[fields[0][1]]){e.currentTarget.elements[fields[0][1]].focus();return;}done(d);};
+  overlay.querySelector("form").onsubmit=e=>{e.preventDefault();const d={};new FormData(e.currentTarget).forEach((v,k)=>d[k]=String(v).trim());if(options.requiredFirst&&!d[fields[0][1]]){e.currentTarget.elements[fields[0][1]].focus();return;}done(d);};
   document.body.appendChild(overlay);overlay.querySelector("input,textarea")?.focus();
  });
 }
@@ -2100,9 +2096,8 @@ function showStyledConfirm(title,message,applyLabel="ПРИМЕНИТЬ"){
 async function editProfile(kind,name){
  if(currentUser!=="Брюс Уэйн"){alert("Редактирование досье доступно только Брюсу Уэйну.");return;}
  const hero=kind==="hero", person=(hero?allHeroes():allVillains()).find(p=>p.name===name);if(!person)return;
- const fields=hero?[["Позывной","alias",person.alias],["Роль / специализация","role",person.role],["Статус","status",person.status],["Описание","description",person.description,"textarea"],["Компетенции","skills",person.skills,"textarea"],["База / район","base",person.base],["Примечание","notes",person.notes,"textarea"],["Родственные связи","family",person.family,"textarea"],["Статус присутствия","presence",person.presence],["Добавить / заменить фото","portraitFile","","file"]]:[["Уровень угрозы","threat",person.threat],["Тип угрозы","type",person.type],["Описание","description",person.description,"textarea"],["Известные методы","methods",person.methods,"textarea"],["Статус","status",person.status],["Протокол осторожности","caution",person.caution,"textarea"],["Родственные связи","family",person.family,"textarea"],["Статус присутствия","presence",person.presence],["Добавить / заменить фото","portraitFile","","file"]];
+ const fields=hero?[["Позывной","alias",person.alias],["Роль / специализация","role",person.role],["Статус","status",person.status],["Описание","description",person.description,"textarea"],["Компетенции","skills",person.skills,"textarea"],["База / район","base",person.base],["Примечание","notes",person.notes,"textarea"],["Родственные связи","family",person.family,"textarea"],["Статус присутствия","presence",person.presence],["URL портрета","portrait",person.portrait]]:[["Уровень угрозы","threat",person.threat],["Тип угрозы","type",person.type],["Описание","description",person.description,"textarea"],["Известные методы","methods",person.methods,"textarea"],["Статус","status",person.status],["Протокол осторожности","caution",person.caution,"textarea"],["Родственные связи","family",person.family,"textarea"],["Статус присутствия","presence",person.presence],["URL портрета","portrait",person.portrait]];
  const changes=await showStyledForm(`РЕДАКТИРОВАНИЕ ДОСЬЕ: ${name}`,fields);if(!changes)return;
- if(changes.portraitFile){changes.portrait=await compressImage(changes.portraitFile);delete changes.portraitFile;}
  const overrides=readProfileOverrides();overrides[`${kind}:${name}`]={...(overrides[`${kind}:${name}`]||{}),...changes,updatedAt:timestamp(),updatedBy:currentUser};localStorage.setItem(PROFILE_OVERRIDES_KEY,JSON.stringify(overrides));
  logActivity(`Обновлено досье ${hero?"союзника":"противника"}: ${name}`);hero?renderHeroes():renderVillains();
 }
@@ -2117,18 +2112,16 @@ const externalAllies=[
  {name:"Оливер Куин",alias:"GREEN ARROW",role:"Старсити · Стрелок и стратег"},
  {name:"Артур Карри",alias:"AQUAMAN",role:"Атлантида · Лига справедливости"},
  {name:"Джон Джонс",alias:"MARTIAN MANHUNTER",role:"Лига справедливости · Марсианский телепат"},
- {name:"Затанна Затара",alias:"ZATANNA",role:"Магическая поддержка"},
- {name:"Джеймс Гордон",alias:"COMMISSIONER GORDON",role:"Комиссар GCPD · Связь с полицией Готэма"}
+ {name:"Затанна Затара",alias:"ZATANNA",role:"Магическая поддержка"}
 ];
 seedMedicalDossiers();
 function renderExternalAllies(){ /* Внешние союзники отображаются в общем списке */ }
 async function addProfile(kind){
  if(!currentUser){alert("Сначала войдите в систему.");return}
  const hero=kind==="hero";
- const fields=[["Имя","name","","text"],["Позывной / псевдоним","alias","UNKNOWN"],[hero?"Роль / специализация":"Тип угрозы","role","Не классифицировано"],["Краткое описание","description","","textarea"],[hero?"Компетенции":"Известные методы","extra1","Неизвестно","textarea"],[hero?"База / район":"Статус","extra2","Неизвестно"],[hero?"Примечание":"Протокол осторожности","extra3","","textarea"],["Родственные связи","family","","textarea"],["Статус присутствия","presence","Неизвестно"],["ФОТО ПРОФИЛЯ (ЗАГРУЗИТЬ ФАЙЛ)","portraitFile","","file"]];
+ const fields=[["Имя","name","","text"],["Позывной / псевдоним","alias","UNKNOWN"],[hero?"Роль / специализация":"Тип угрозы","role","Не классифицировано"],["Краткое описание","description","","textarea"],[hero?"Компетенции":"Известные методы","extra1","Неизвестно","textarea"],[hero?"База / район":"Статус","extra2","Неизвестно"],[hero?"Примечание":"Протокол осторожности","extra3","","textarea"],["Родственные связи","family","","textarea"],["Статус присутствия","presence","Неизвестно"],["URL портрета","portrait",""]];
  const v=await showStyledForm(hero?"НОВЫЙ СОЮЗНИК":"НОВЫЙ ПРОТИВНИК",fields,{requiredFirst:true});if(!v)return;
- const {name,alias,role,description,extra1,extra2,extra3,family,presence,portraitFile}=v;
- const portrait=portraitFile?await compressImage(portraitFile):"";
+ const {name,alias,role,description,extra1,extra2,extra3,family,presence,portrait}=v;
  const item=hero?{id:makeId(),name:name.trim(),alias:alias||"UNKNOWN",role:role||"Не классифицировано",status:"Активен",description,skills:extra1,base:extra2,notes:extra3,family,presence,portrait}:{id:makeId(),name:name.trim(),threat:"СРЕДНИЙ",type:role||"Не классифицировано",description,methods:extra1,status:extra2,caution:extra3,family,presence,portrait};
  const list=hero?customHeroes:customVillains;if(list.concat(hero?heroes:villains).some(x=>x.name.toLowerCase()===item.name.toLowerCase())){alert("Такой профиль уже существует.");return}
  item.approvalStatus=currentUser==="Брюс Уэйн"?"approved":"pending";item.submittedBy=currentUser;
@@ -2170,8 +2163,7 @@ Object.assign(heroPortraits, {
  "Оливер Куин":"https://wallpaper.forfun.com/fetch/14/14644ff2b115600d7e9bb7bf39d33af5.jpeg",
  "Артур Карри":"https://flash.comiccruncher.com/images/characters/689e2166.jpg",
  "Затанна Затара":"https://i.pinimg.com/originals/db/a4/cb/dba4cb55ee6e15fb2edce5ed5a1b178b.jpg",
- "Джон Джонс":"https://s3.amazonaws.com/comicgeeks/characters/avatars/541.jpg",
- "Джеймс Гордон":"https://static.dc.com/dc/files/default_images/Char_Thumb_JamesGordon_5c489d36ad5348.63590617.jpg?w=384"
+ "Джон Джонс":"https://s3.amazonaws.com/comicgeeks/characters/avatars/541.jpg"
 });
 const villainPortraits = {
  "Джокер":"https://s3.amazonaws.com/comicgeeks/characters/avatars/137558.jpg",
@@ -2186,7 +2178,7 @@ const villainPortraits = {
  "Ра'с аль Гул":"https://vignette.wikia.nocookie.net/batman/images/6/66/R_s_al_ghul_by_mikemahle-d5fojis.jpg/revision/latest?cb=20150207031425&path-prefix=es",
  "Календарник":"https://static.dc.com/dc/files/default_images/Char_Thumb_CalendarMan_60d39942591b97.30732712.jpg",
  "Глиноликий":"https://s3.amazonaws.com/comicgeeks/characters/avatars/1160.jpg?t=1771872763",
- "Чёрная Маска":"https://uniwersumdccomics.com.pl/wp-content/uploads/2020/02/roman-sionis-black-mask.jpg",
+ "Чёрная Маска":"https://vignette.wikia.nocookie.net/dc-and-marvel/images/2/2a/Black_mask_by_phil_cho.png/revision/latest?cb=20190204062220",
  "Суд Сов":"https://www.syfy.com/sites/syfy/files/styles/scale_862/public/court_of_owls_cover_slice_2.png"
 };
 const portraitPlaceholder = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 420"><rect width="320" height="420" fill="#0b2034"/><circle cx="160" cy="155" r="58" fill="none" stroke="#59c9ee" stroke-width="5"/><path d="M55 390Q65 260 160 260Q255 260 265 390" fill="none" stroke="#59c9ee" stroke-width="5"/><text x="160" y="410" fill="#a4eaff" font-size="12" text-anchor="middle">IMAGE UNAVAILABLE</text></svg>');
