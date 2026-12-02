@@ -121,6 +121,81 @@ function save(key) {
     );
 }
 
+
+const PB_COLLECTIONS = {
+    archives:"archives", operations:"operations", notes:"notes", evidence:"evidence",
+    secrets:"secrets", medical:"medical", alerts:"alerts", investigations:"investigations",
+    policeWave:"policeWave", patrols:"patrols", lab:"lab", activity:"activity", locations:"locations"
+};
+const CLOUD_COLLECTION_KEYS = Object.keys(PB_COLLECTIONS);
+function canAccessSecrets() {
+    return isAdmin() || currentAuthRecord?.accessLevel === "secret_access";
+}
+function canAccessMedical() {
+    return isAdmin() || currentAuthRecord?.accessLevel === "medical_access";
+}
+function normalizeCloudRecord(collection, raw) {
+    const item = {...raw, id:raw.id};
+    if (collection === "archives") item.author = raw.authorName || raw.expand?.author?.name || raw.author || "";
+    return item;
+}
+function cloudPayload(collection, record) {
+    const payload = {...record};
+    delete payload.id; delete payload.collectionId; delete payload.collectionName;
+    delete payload.expand; delete payload.created; delete payload.updated;
+    if (collection === "archives") {
+        payload.authorName = record.author || currentUser;
+        payload.author = record.authorId || currentAuthRecord?.id;
+    }
+    return payload;
+}
+async function loadCloudCollections() {
+    if (!pb?.authStore?.isValid) throw new Error("Нет активной сессии PocketBase.");
+    const failed = [];
+    for (const key of CLOUD_COLLECTION_KEYS) {
+        if (key === "secrets" && !canAccessSecrets()) { state.secrets=[]; continue; }
+        if (key === "medical" && !canAccessMedical()) { state.medical=[]; continue; }
+        try {
+            const rows = await pb.collection(PB_COLLECTIONS[key]).getFullList({sort:"-created"});
+            if (key === "locations") {
+                state.locations = {};
+                rows.forEach(row => { state.locations[row.user] = normalizeCloudRecord(key,row); });
+            } else {
+                state[key] = rows.map(row => normalizeCloudRecord(key,row));
+            }
+            save(key);
+        } catch (error) {
+            console.error(`PocketBase: загрузка ${key} не удалась`, error);
+            failed.push(key);
+            if (key === "locations") state.locations = {};
+            else state[key] = [];
+        }
+    }
+    if (failed.length) {
+        console.warn("Не загружены коллекции PocketBase:", failed.join(", "));
+        setTimeout(() => alert("ВНИМАНИЕ: не удалось загрузить разделы: " + failed.join(", ") + ". Проверьте, что коллекции созданы и их List/View API Rules разрешают доступ текущему пользователю."), 0);
+    }
+}
+async function saveCloudRecord(collection, record, existingId = null) {
+    if (!pb?.authStore?.isValid || !currentAuthRecord?.id) throw new Error("Сессия истекла. Войдите заново.");
+    if (!PB_COLLECTIONS[collection]) throw new Error(`Коллекция ${collection} не подключена.`);
+    const payload = cloudPayload(collection, record);
+    payload.authorId = payload.authorId || currentAuthRecord.id;
+    payload.createdById = payload.createdById || currentAuthRecord.id;
+    payload.author = collection === "archives" ? (payload.author || currentAuthRecord.id) : (payload.author || currentUser);
+    payload.createdBy = payload.createdBy || currentUser;
+    payload.updatedBy = currentUser;
+    if (collection === "activity") payload.userId = currentAuthRecord.id;
+    const saved = existingId
+        ? await pb.collection(PB_COLLECTIONS[collection]).update(existingId, payload)
+        : await pb.collection(PB_COLLECTIONS[collection]).create(payload);
+    return normalizeCloudRecord(collection, saved);
+}
+async function deleteCloudRecord(collection, id) {
+    if (!pb?.authStore?.isValid) throw new Error("Нет активной сессии PocketBase.");
+    await pb.collection(PB_COLLECTIONS[collection]).delete(id);
+}
+
 function makeId() {
     return (
         Date.now().toString(36) +
@@ -170,27 +245,18 @@ function canManageRecord(record) {
 }
 
 function logActivity(message) {
-    const entry = {
-        id: makeId(),
-        user: currentUser || "SYSTEM",
-        message,
-        date: timestamp()
-    };
-    state.activity.unshift(entry);
-    state.activity = state.activity.slice(0, 300);
-    save("activity");
-    if (typeof renderActivity === "function") renderActivity();
-    const recent = $("recent-activity");
-    if (recent) {
-        recent.innerHTML = state.activity.slice(0, 4).map(item => `
-            <div class="activity-entry">
-                <b>${escapeHTML(item.message)}</b>
-                <small>${escapeHTML(item.date)}</small>
-            </div>
-        `).join("");
+    const entry = {id:makeId(), user:currentUser || "SYSTEM", userId:currentAuthRecord?.id || "", message, date:timestamp()};
+    state.activity.unshift(entry); state.activity=state.activity.slice(0,300); save("activity");
+    if (pb?.authStore?.isValid && currentAuthRecord?.id) {
+        saveCloudRecord("activity", entry).then(saved => {
+            state.activity = [saved, ...state.activity.filter(x=>x.id!==saved.id)].slice(0,300);
+            renderActivity();
+        }).catch(error=>console.warn("Не удалось записать журнал аудита:",error));
     }
+    if (typeof renderActivity === "function") renderActivity();
+    const recent=$("recent-activity");
+    if(recent) recent.innerHTML=state.activity.slice(0,4).map(item=>`<div class="activity-entry"><b>${escapeHTML(item.message)}</b><small>${escapeHTML(item.date)}</small></div>`).join("");
 }
-
 
 
 
@@ -212,9 +278,10 @@ async function login(event) {
         errorBox.hidden = true; errorBox.textContent = "";
         $("login-screen").style.display = "none";
         $("current-user").textContent = String(currentUser).toUpperCase();
-        $("access-level").textContent = isAdmin() ? "ADMINISTRATOR" : "OPERATIVE";
+        $("access-level").textContent = isAdmin() ? "ADMINISTRATOR" : (currentAuthRecord?.accessLevel || "OPERATIVE").toUpperCase();
         if ($("admin-users-button")) $("admin-users-button").hidden = !isAdmin();
         logActivity("Выполнен вход в систему");
+        await loadCloudCollections();
         refreshAll();
     } catch (error) {
         errorBox.textContent = "ДОСТУП НЕ ПРЕДОСТАВЛЕН. ПРОВЕРЬТЕ ПОЗЫВНОЙ И ПАРОЛЬ.";
@@ -274,9 +341,10 @@ if ($("admin-create-user-form")) $("admin-create-user-form").addEventListener("s
         currentAuthRecord = record.record;
         currentUserRole = record.record.role || "member";
         currentUser = record.record.name || record.record.username;
+        await loadCloudCollections();
         $("login-screen").style.display = "none";
         $("current-user").textContent = String(currentUser).toUpperCase();
-        $("access-level").textContent = isAdmin() ? "ADMINISTRATOR" : "OPERATIVE";
+        $("access-level").textContent = isAdmin() ? "ADMINISTRATOR" : (currentAuthRecord?.accessLevel || "OPERATIVE").toUpperCase();
         if ($("admin-users-button")) $("admin-users-button").hidden = !isAdmin();
         refreshAll();
     } catch (_) { pb.authStore.clear(); }
@@ -784,11 +852,16 @@ $("editor-form").addEventListener("submit", async function(event) {
             record.date = existing?.date || timestamp();
             record.updatedAt = timestamp();
         }
+        // Сначала подтверждаем запись на сервере. Локальный список обновляется
+        // только после успешного ответа PocketBase — иначе пользователь не теряет данные.
+        const existingCloudId = existing && /^[a-z0-9]{15}$/.test(String(existing.id || "")) ? existing.id : null;
+        const savedRecord = await saveCloudRecord(collection, record, existingCloudId);
         if (existing) {
             const index = state[collection].findIndex(item => item.id === existing.id);
-            if (index !== -1) state[collection][index] = record;
+            if (index !== -1) state[collection][index] = savedRecord;
+            else state[collection].unshift(savedRecord);
         } else {
-            state[collection].unshift(record);
+            state[collection].unshift(savedRecord);
         }
         save(collection);
         logActivity(existing
@@ -798,7 +871,7 @@ $("editor-form").addEventListener("submit", async function(event) {
         refreshCollection(collection);
     } catch (error) {
         console.error("Attachment save error:", error);
-        alert("Не удалось сохранить запись. Возможно, превышен лимит хранилища браузера. Попробуйте уменьшить количество фотографий.");
+        alert("Не удалось сохранить запись в общей базе PocketBase. Проверьте API Rules, названия коллекций и поля. Запись не была отмечена как сохранённая.\n\n" + (error?.data?.message || error?.message || "Неизвестная ошибка"));
     } finally {
         submitButton.disabled = false;
         submitButton.textContent = "СОХРАНИТЬ";
@@ -833,7 +906,7 @@ function askDelete(collection, id) {
 
 $("confirm-delete").addEventListener(
     "click",
-    function() {
+    async function() {
 
         if (!pendingDelete) return;
 
@@ -858,8 +931,13 @@ $("confirm-delete").addEventListener(
         state.auditTrail = JSON.parse(localStorage.getItem("wayne_audit_trail_v1") || "[]");
         state.auditTrail.unshift({collection, recordId:id, title:record.title || record.person || "Запись", at:timestamp(), by:currentUser, action:"УДАЛЕНИЕ"});
         localStorage.setItem("wayne_audit_trail_v1", JSON.stringify(state.auditTrail.slice(0,1000)));
+        try {
+            await deleteCloudRecord(collection, id);
+        } catch (error) {
+            alert("Не удалось удалить запись из PocketBase. Проверьте права удаления.\n" + (error?.message || ""));
+            return;
+        }
         state[collection] = state[collection].filter(item => item.id !== id);
-
         save(collection);
 
         logActivity(
@@ -993,10 +1071,7 @@ document.addEventListener("click", function(event) {
             record.author !== currentUser
         ) return;
 
-        if (
-            collection === "medical" &&
-            !["Брюс Уэйн", "Альфред Пенниуорт"].includes(currentUser)
-        ) return;
+        if (collection === "medical" && !canAccessMedical()) return;
 
         openEditor(collection, record);
 
@@ -1232,10 +1307,7 @@ $("evidence-category-filter")?.addEventListener("change", renderEvidence);
 
 function canAccessSecrets() {
 
-    return [
-        "Брюс Уэйн",
-        "Тим Дрейк"
-    ].includes(currentUser);
+    return isAdmin() || currentAuthRecord?.accessLevel === "secret_access";
 
 }
 
@@ -1309,6 +1381,7 @@ function ensureAllRosterMedicalCards(){
  save("medical");
 }
 function renderMedical() {
+    if (!canAccessMedical()) { $("medical-list").innerHTML = '<p class="restricted-message">ACCESS DENIED. ДОСТУП К МЕДИЦИНСКИМ ДАННЫМ ОГРАНИЧЕН.</p>'; return; }
     ensureAllRosterMedicalCards();
     const records = state.medical;
     $("medical-list").innerHTML = records.map(record => `
@@ -1336,9 +1409,7 @@ $("add-medical").addEventListener(
     "click",
     () => {
 
-        if (
-            !["Брюс Уэйн", "Альфред Пенниуорт"].includes(currentUser)
-        ) {
+        if (!canAccessMedical()) {
             alert("Недостаточно прав.");
             return;
         }
