@@ -18,28 +18,87 @@ pb.autoCancellation(false);
 const $ = (id) => document.getElementById(id);
 
 const NOTIFICATIONS_KEY = "wayne_notifications_v1";
+let notificationItems = [];
+let notificationLoadPromise = null;
+
 function readNotifications() {
-    try {
-        const value = JSON.parse(localStorage.getItem(NOTIFICATIONS_KEY) || "[]");
-        return Array.isArray(value) ? value : [];
-    } catch (_) { return []; }
+    return Array.isArray(notificationItems) ? notificationItems : [];
+}
+function notificationFromCloud(row) {
+    return {
+        id: row.id,
+        title: row.title || "УВЕДОМЛЕНИЕ",
+        message: row.message || "",
+        date: row.created ? new Date(row.created).toLocaleString("ru-RU") : "",
+        read: !!row.read,
+        type: row.type || "system",
+        link: row.link || ""
+    };
 }
 function writeNotifications(items) {
-    localStorage.setItem(NOTIFICATIONS_KEY, JSON.stringify(items.slice(0,100)));
+    notificationItems = Array.isArray(items) ? items.slice(0,100) : [];
+    try { localStorage.setItem(NOTIFICATIONS_KEY, JSON.stringify(notificationItems)); } catch (_) {}
     renderNotifications();
 }
-function addNotification(title, message, options = {}) {
-    const items = readNotifications();
-    items.unshift({
-        id: makeId(),
-        title: String(title || "УВЕДОМЛЕНИЕ"),
-        message: String(message || ""),
-        date: timestamp(),
-        read: false,
-        type: options.type || "system",
-        link: options.link || ""
-    });
-    writeNotifications(items);
+async function loadNotifications() {
+    if (!pb?.authStore?.isValid || !currentAuthRecord?.id) {
+        writeNotifications([]);
+        return [];
+    }
+    if (notificationLoadPromise) return notificationLoadPromise;
+    notificationLoadPromise = (async () => {
+        const rows = await pb.collection("notifications").getFullList({
+            filter: `recipient = "${currentAuthRecord.id}"`,
+            sort: "-created"
+        });
+        const items = rows.map(notificationFromCloud);
+        writeNotifications(items);
+        return items;
+    })();
+    try { return await notificationLoadPromise; }
+    finally { notificationLoadPromise = null; }
+}
+async function addNotification(title, message, options = {}) {
+    if (!pb?.authStore?.isValid || !currentAuthRecord?.id) return null;
+    try {
+        const saved = await pb.collection("notifications").create({
+            recipient: currentAuthRecord.id,
+            createdBy: currentAuthRecord.id,
+            title: String(title || "УВЕДОМЛЕНИЕ"),
+            message: String(message || ""),
+            read: false,
+            type: String(options.type || "system"),
+            link: String(options.link || "")
+        });
+        writeNotifications([notificationFromCloud(saved), ...readNotifications()].slice(0,100));
+        return saved;
+    } catch (error) {
+        console.error("PocketBase: не удалось создать уведомление", error);
+        return null;
+    }
+}
+async function markNotificationRead(id) {
+    const item = readNotifications().find(row => row.id === id);
+    if (!item || item.read) return;
+    try {
+        const saved = await pb.collection("notifications").update(id, {read:true});
+        writeNotifications(readNotifications().map(row => row.id === id ? notificationFromCloud(saved) : row));
+    } catch (error) {
+        console.error("PocketBase: не удалось отметить уведомление", error);
+        alert("Не удалось обновить уведомление в PocketBase. Проверьте Update API Rule.");
+    }
+}
+async function clearReadNotifications() {
+    const ids = readNotifications().filter(row => row.read).map(row => row.id);
+    for (const id of ids) {
+        try { await pb.collection("notifications").delete(id); }
+        catch (error) {
+            console.error("PocketBase: не удалось удалить прочитанное уведомление", id, error);
+            alert("Не удалось удалить одно или несколько прочитанных уведомлений. Проверьте Delete API Rule.");
+            break;
+        }
+    }
+    await loadNotifications();
 }
 window.addWayneNotification = addNotification;
 function renderNotifications() {
@@ -281,6 +340,12 @@ async function loadCloudCollections() {
         }
     }
     cloudLoadInProgress = false;
+    try {
+        await loadNotifications();
+    } catch (error) {
+        console.error("PocketBase: загрузка notifications не удалась", error);
+        setTimeout(() => alert("Не удалось загрузить уведомления. Проверьте коллекцию notifications и её List/View API Rules."), 0);
+    }
     if (failed.length) {
         console.warn("Не загружены коллекции PocketBase:", failed.join(", "));
         setTimeout(() => alert("ВНИМАНИЕ: не удалось загрузить разделы: " + failed.join(", ") + ". Проверьте, что коллекции созданы и их List/View API Rules разрешают доступ текущему пользователю."), 0);
@@ -393,6 +458,7 @@ async function login(event) {
         if ($("admin-users-button")) $("admin-users-button").hidden = !isAdmin();
         logActivity("Выполнен вход в систему");
         await loadCloudCollections();
+        startNotificationRefresh();
         refreshAll();
     } catch (error) {
         errorBox.textContent = "ДОСТУП НЕ ПРЕДОСТАВЛЕН. ПРОВЕРЬТЕ ПОЗЫВНОЙ И ПАРОЛЬ.";
@@ -405,6 +471,9 @@ async function login(event) {
 function logout() {
     if (pb) pb.authStore.clear();
     currentUser = null; currentUserRole = null; currentAuthRecord = null;
+    if (waNotificationRefreshTimer) clearInterval(waNotificationRefreshTimer);
+    notificationItems = [];
+    renderNotifications();
     $("login-screen").style.display = "flex";
     $("login-user").value = ""; $("login-password").value = "";
     if ($("login-error")) $("login-error").hidden = true;
@@ -453,6 +522,7 @@ if ($("admin-create-user-form")) $("admin-create-user-form").addEventListener("s
         currentUserRole = record.record.role || "member";
         currentUser = record.record.name || record.record.username;
         await loadCloudCollections();
+        startNotificationRefresh();
         $("login-screen").style.display = "none";
         $("current-user").textContent = String(currentUser).toUpperCase();
         $("access-level").textContent = isAdmin() ? "ADMINISTRATOR" : (currentAuthRecord?.accessLevel || "OPERATIVE").toUpperCase();
@@ -3656,14 +3726,11 @@ document.addEventListener("click", event => {
     }
     const readButton = event.target.closest("[data-notification-read]");
     if (readButton) {
-        const items = readNotifications();
-        const item = items.find(row => row.id === readButton.dataset.notificationRead);
-        if (item) item.read = true;
-        writeNotifications(items);
+        markNotificationRead(readButton.dataset.notificationRead);
         return;
     }
     if (event.target.closest("#notification-clear")) {
-        writeNotifications(readNotifications().filter(item => !item.read));
+        clearReadNotifications();
         return;
     }
     if (panel && !panel.hidden && !event.target.closest("#notification-panel")) {
@@ -3689,3 +3756,16 @@ document.addEventListener("DOMContentLoaded", () => {
         toggle.setAttribute("aria-label","Открыть уведомления");
     }
 });
+
+
+/* Shared notification refresh: PocketBase is the source of truth. */
+let waNotificationRefreshTimer = null;
+function startNotificationRefresh() {
+    if (waNotificationRefreshTimer) clearInterval(waNotificationRefreshTimer);
+    waNotificationRefreshTimer = setInterval(() => {
+        if (pb?.authStore?.isValid && currentAuthRecord?.id) {
+            loadNotifications().catch(error => console.warn("Обновление уведомлений не удалось:", error));
+        }
+    }, 30000);
+}
+document.addEventListener("DOMContentLoaded", startNotificationRefresh);
