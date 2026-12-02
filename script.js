@@ -2068,7 +2068,7 @@ function renderCharacterProfiles() {
     host.innerHTML = characterProfiles.map(person => `
         <article class="data-card character-profile-card">
             <div class="character-profile-main">
-                ${person.portrait ? `<img class="dossier-summary-portrait" src="${escapeHTML(person.portrait)}" alt="${escapeHTML(person.name || "Персонаж")}" loading="lazy">` : ""}
+                ${person.portrait ? `<img class="dossier-summary-portrait" src="${escapeHTML(pb.files.getURL(person, person.portrait))}" alt="${escapeHTML(person.name || "Персонаж")}" loading="lazy">` : ""}
                 <div>
                     <h3>${escapeHTML(person.name || "Без имени")}</h3>
                     <p>${escapeHTML(person.alias || person.role || person.category || "Персонаж")}</p>
@@ -2099,7 +2099,9 @@ async function saveCharacterProfile(item) {
     if (!pb?.authStore?.isValid || !currentAuthRecord?.id) {
         throw new Error("Сессия PocketBase истекла. Войдите заново.");
     }
-    const payload = {
+    // PocketBase File fields must be sent as multipart FormData, not as a Base64 string.
+    const payload = new FormData();
+    const fields = {
         kind: item.kind,
         name: item.name,
         alias: item.alias || "",
@@ -2114,13 +2116,22 @@ async function saveCharacterProfile(item) {
         family: item.family || "",
         presence: item.presence || "",
         category: item.category || "",
-        portrait: item.portrait || "",
         submittedBy: currentUser || "",
         createdBy: currentUser || "",
         createdById: currentAuthRecord.id,
         updatedAt: new Date().toISOString(),
         updatedBy: currentUser || ""
     };
+    Object.entries(fields).forEach(([key, value]) => payload.append(key, String(value)));
+    if (item.portraitFile instanceof File && item.portraitFile.size) {
+        const compressedPortrait = await compressImage(item.portraitFile);
+        const blob = await (await fetch(compressedPortrait)).blob();
+        const file = new File([blob], `portrait-${Date.now()}.jpg`, {type: "image/jpeg"});
+        if (file.size > 5 * 1024 * 1024) {
+            throw new Error("Сжатая фотография всё ещё больше 5 МБ. Выберите изображение меньшего размера.");
+        }
+        payload.append("portrait", file);
+    }
     const saved = await pb.collection(CHARACTER_PROFILES_COLLECTION).create(payload);
     characterProfiles.unshift(saved);
     renderCharacterProfiles();
@@ -2172,10 +2183,7 @@ function showCharacterProfileForm() {
             button.textContent = "СОХРАНЕНИЕ...";
             const data = Object.fromEntries(new FormData(form).entries());
             try {
-                const portrait = data.portraitFile instanceof File && data.portraitFile.size
-                    ? await compressImage(data.portraitFile)
-                    : "";
-                done({...data, portrait});
+                done(data);
             } catch (error) {
                 console.error("Не удалось обработать изображение:", error);
                 alert("Не удалось обработать изображение. Попробуйте другой файл.");
@@ -2220,7 +2228,8 @@ $("add-character-profile")?.addEventListener("click", async () => {
         logActivity("Добавлен персонаж: " + name);
     } catch (error) {
         console.error("PocketBase: не удалось сохранить персонажа", error);
-        alert("Не удалось сохранить персонажа в PocketBase. Проверьте Create API Rule коллекции character_profiles и наличие полей схемы.\n\n" + (error?.data?.message || error?.message || "Неизвестная ошибка"));
+        const fieldErrors = error?.data?.data ? Object.entries(error.data.data).map(([field, detail]) => `${field}: ${detail?.message || "ошибка значения"}`).join("\n") : "";
+        alert("Не удалось сохранить персонажа в PocketBase.\n\n" + (fieldErrors || error?.data?.message || error?.message || "Неизвестная ошибка"));
     }
 });
 
