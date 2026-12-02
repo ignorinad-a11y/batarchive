@@ -479,18 +479,37 @@ function folderItemFor(section, recordId) {
 function folderToolbarHTML(section) {
     const folders = sharedFolders.filter(f => normalizeFolderSection(f.section) === section);
     const selected = folderView[section] || "";
-    return `<div class="wa-folder-toolbar" id="wa-folder-toolbar-${section}">
-      <div class="wa-folder-toolbar-title"><span>▰</span><div><b>ПАПКИ</b><small>ОБЩАЯ СТРУКТУРА · ВИДНА ВСЕЙ КОМАНДЕ</small></div></div>
-      <select aria-label="Фильтр по папкам" data-folder-filter="${section}">
-        <option value="">Все записи</option><option value="__none__" ${selected==="__none__"?"selected":""}>Без папки</option>
-        ${folders.map(f=>`<option value="${escapeHTML(f.id)}" ${selected===f.id?"selected":""}>${escapeHTML(f.name)}</option>`).join("")}
-      </select>
-      <button type="button" class="primary-button" data-folder-create="${section}">＋ СОЗДАТЬ ПАПКУ</button>
-      <div class="wa-folder-chips">${folders.map(f=>`<span class="wa-folder-chip">▰ ${escapeHTML(f.name)} <small>${sharedFolderItems.filter(x=>x.folderId===f.id && normalizeFolderSection(x.section)===section).length}</small>
-        <button type="button" title="Переименовать папку" data-folder-rename="${escapeHTML(f.id)}">✎</button>
-        ${isAdmin()?`<button type="button" title="Удалить папку" class="wa-folder-delete" data-folder-delete="${escapeHTML(f.id)}">×</button>`:""}
-      </span>`).join("")}</div>
-    </div>`;
+    const records = Array.isArray(state[section]) ? state[section] : [];
+    const countIn = folderId => records.filter(record => folderItemFor(section, record.id)?.folderId === folderId).length;
+    const unfiledCount = records.filter(record => !folderItemFor(section, record.id)?.folderId).length;
+    const currentFolder = folders.find(folder => folder.id === selected);
+    return `<section class="wa-folder-browser" id="wa-folder-toolbar-${section}">
+      <div class="wa-folder-browser-head">
+        <div class="wa-folder-browser-title"><span class="wa-folder-icon">▰</span><div><b>ПАПКИ</b><small>ОБЩАЯ СТРУКТУРА · ВИДНА ВСЕЙ КОМАНДЕ</small></div></div>
+        <button type="button" class="primary-button wa-folder-create" data-folder-create="${section}">＋ СОЗДАТЬ ПАПКУ</button>
+      </div>
+      <div class="wa-folder-breadcrumb">
+        <button type="button" data-folder-open="${section}:" class="${!selected ? "is-current" : ""}">Все записи <b>${records.length}</b></button>
+        <span>›</span>
+        ${currentFolder ? `<span class="wa-folder-current-name">▰ ${escapeHTML(currentFolder.name)}</span>` : selected==="__none__" ? `<span class="wa-folder-current-name">Без папки</span>` : `<span class="wa-folder-current-name">Общий список</span>`}
+        ${selected ? `<button type="button" class="wa-folder-back" data-folder-open="${section}:">← КО ВСЕМ ЗАПИСЯМ</button>` : ""}
+      </div>
+      <div class="wa-folder-grid">
+        ${folders.map(folder => `<article class="wa-folder-tile ${selected===folder.id?"is-selected":""}">
+          <button type="button" class="wa-folder-tile-open" data-folder-open="${section}:${escapeHTML(folder.id)}">
+            <span class="wa-folder-tile-icon">▰</span><span class="wa-folder-tile-copy"><b>${escapeHTML(folder.name)}</b><small>${countIn(folder.id)} ${countIn(folder.id)===1?"запись":"записей"}</small></span><span class="wa-folder-tile-arrow">›</span>
+          </button>
+          <div class="wa-folder-tile-actions">
+            <button type="button" data-folder-rename="${escapeHTML(folder.id)}">Переименовать</button>
+            ${isAdmin()?`<button type="button" class="wa-folder-delete" data-folder-delete="${escapeHTML(folder.id)}">Удалить</button>`:""}
+          </div>
+        </article>`).join("")}
+        <button type="button" class="wa-folder-unfiled ${selected==="__none__"?"is-selected":""}" data-folder-open="${section}:__none__">
+          <span>▤</span><b>Без папки</b><small>${unfiledCount} ${unfiledCount===1?"запись":"записей"}</small>
+        </button>
+        ${!folders.length?`<div class="wa-folder-empty">Папок пока нет. Создай первую, чтобы упорядочить материалы.</div>`:""}
+      </div>
+    </section>`;
 }
 function folderItemControl(section, record) {
     const folders = sharedFolders.filter(f => normalizeFolderSection(f.section) === section);
@@ -512,6 +531,8 @@ async function loadSharedFolders() {
             pb.collection("archive_folders").getFullList({sort:"section,name"}),
             pb.collection("archive_folder_items").getFullList({sort:"created"})
         ]);
+        // Replace caches only after both requests succeeded; a transient network
+        // error must not make an already loaded folder tree disappear.
         sharedFolders = folders.map(folder => ({...folder, section:normalizeFolderSection(folder.section)}));
         sharedFolderItems = items.map(item => ({...item, section:normalizeFolderSection(item.section)}));
 
@@ -577,7 +598,7 @@ async function renameSharedFolder(id) {
 async function deleteSharedFolder(id) {
     if(!isAdmin()){alert("Удалять папки может только пользователь с ролью admin.");return;}
     const folder=sharedFolders.find(f=>f.id===id);if(!folder)return;
-    const count=sharedFolderItems.filter(x=>x.folderId===id).length;
+    const count=sharedFolderItems.filter(x=>x.folderId===id && normalizeFolderSection(x.section)===normalizeFolderSection(folder.section)).length;
     if(count){alert(`В папке ещё ${count} записей. Сначала переместите их в другие папки или уберите из папки.`);return;}
     if(!confirm(`Удалить папку «${folder.name}»? Записи раздела не будут удалены.`))return;
     try {
@@ -640,6 +661,15 @@ document.addEventListener("change",event=>{
     if(filter){folderView[filter.dataset.folderFilter]=filter.value;renderAllFolderSections();}
 });
 document.addEventListener("click",event=>{
+    const open=event.target.closest("[data-folder-open]");
+    if(open){
+        const [section, folderId] = open.dataset.folderOpen.split(":");
+        if(FOLDER_SECTIONS[section]){
+            folderView[section] = folderId || "";
+            renderAllFolderSections();
+        }
+        return;
+    }
     const create=event.target.closest("[data-folder-create]");
     if(create){createSharedFolder(create.dataset.folderCreate);return;}
     const rename=event.target.closest("[data-folder-rename]");
@@ -741,6 +771,7 @@ if ($("admin-create-user-form")) $("admin-create-user-form").addEventListener("s
         currentUserRole = record.record.role || "member";
         currentUser = record.record.name || record.record.username;
         await loadCloudCollections();
+        await loadSharedFolders();
         startNotificationRefresh();
         $("login-screen").style.display = "none";
         $("current-user").textContent = String(currentUser).toUpperCase();
