@@ -435,6 +435,170 @@ function logActivity(message) {
 
 
 
+
+/* =========================================
+   SHARED FOLDERS — ARCHIVES / EVIDENCE / SECRETS / LAB
+   Requires PocketBase collections: archive_folders, archive_folder_items.
+========================================= */
+const FOLDER_SECTIONS = {
+    archives: {label:"Архивные файлы", host:"archive-list"},
+    evidence: {label:"Доказательства", host:"evidence-list"},
+    secrets: {label:"Секретные файлы", host:"secret-list"},
+    lab: {label:"Техническая лаборатория", host:"lab-list"}
+};
+let sharedFolders = [];
+let sharedFolderItems = [];
+const folderView = {archives:"", evidence:"", secrets:"", lab:""};
+
+function folderNameFor(id) {
+    return sharedFolders.find(f => f.id === id)?.name || "";
+}
+function folderItemFor(section, recordId) {
+    return sharedFolderItems.find(x => x.section === section && x.recordId === String(recordId));
+}
+function folderToolbarHTML(section) {
+    const folders = sharedFolders.filter(f => f.section === section);
+    const selected = folderView[section] || "";
+    return `<div class="wa-folder-toolbar" id="wa-folder-toolbar-${section}">
+      <div class="wa-folder-toolbar-title"><span>▰</span><div><b>ПАПКИ</b><small>ОБЩАЯ СТРУКТУРА · ВИДНА ВСЕЙ КОМАНДЕ</small></div></div>
+      <select aria-label="Фильтр по папкам" data-folder-filter="${section}">
+        <option value="">Все записи</option><option value="__none__" ${selected==="__none__"?"selected":""}>Без папки</option>
+        ${folders.map(f=>`<option value="${escapeHTML(f.id)}" ${selected===f.id?"selected":""}>${escapeHTML(f.name)}</option>`).join("")}
+      </select>
+      <button type="button" class="primary-button" data-folder-create="${section}">＋ СОЗДАТЬ ПАПКУ</button>
+      <div class="wa-folder-chips">${folders.map(f=>`<span class="wa-folder-chip">▰ ${escapeHTML(f.name)} <small>${sharedFolderItems.filter(x=>x.folderId===f.id).length}</small>
+        <button type="button" title="Переименовать папку" data-folder-rename="${escapeHTML(f.id)}">✎</button>
+        ${isAdmin()?`<button type="button" title="Удалить папку" class="wa-folder-delete" data-folder-delete="${escapeHTML(f.id)}">×</button>`:""}
+      </span>`).join("")}</div>
+    </div>`;
+}
+function folderItemControl(section, record) {
+    const folders = sharedFolders.filter(f => f.section === section);
+    const current = folderItemFor(section, record.id)?.folderId || "";
+    return `<div class="wa-folder-move"><select aria-label="Папка для записи" data-folder-target="${section}" data-record-id="${escapeHTML(record.id)}">
+      <option value="">Без папки</option>${folders.map(f=>`<option value="${escapeHTML(f.id)}" ${current===f.id?"selected":""}>${escapeHTML(f.name)}</option>`).join("")}
+    </select><button type="button" data-folder-move="${section}" data-record-id="${escapeHTML(record.id)}">ПЕРЕМЕСТИТЬ</button></div>`;
+}
+function folderFilteredRecords(section, records) {
+    const selected = folderView[section] || "";
+    if (!selected) return records;
+    if (selected === "__none__") return records.filter(r => !folderItemFor(section,r.id)?.folderId);
+    return records.filter(r => folderItemFor(section,r.id)?.folderId === selected);
+}
+async function loadSharedFolders() {
+    if (!pb?.authStore?.isValid) return;
+    try {
+        const [folders, items] = await Promise.all([
+            pb.collection("archive_folders").getFullList({sort:"section,name"}),
+            pb.collection("archive_folder_items").getFullList({sort:"created"})
+        ]);
+        sharedFolders = folders;
+        sharedFolderItems = items;
+        renderAllFolderSections();
+    } catch (error) {
+        console.error("Не удалось загрузить общие папки", error);
+        alert("Не удалось загрузить общие папки. Проверьте коллекции archive_folders и archive_folder_items и их API Rules в PocketBase.");
+    }
+}
+function renderAllFolderSections() {
+    if (typeof renderArchives==="function") renderArchives();
+    if (typeof renderEvidence==="function") renderEvidence();
+    if (typeof renderSecrets==="function") renderSecrets();
+    if (typeof renderLab==="function") renderLab();
+}
+async function createSharedFolder(section) {
+    if (!FOLDER_SECTIONS[section] || !currentAuthRecord?.id) return;
+    const name = prompt("Название новой папки:");
+    if (!name || !name.trim()) return;
+    try {
+        const folder = await pb.collection("archive_folders").create({
+            section, name:name.trim(), createdById:currentAuthRecord.id, createdBy:currentUser || ""
+        });
+        sharedFolders.push(folder);
+        folderView[section] = folder.id;
+        renderAllFolderSections();
+    } catch(error) {
+        console.error("Не удалось создать папку",error);
+        alert("Не удалось создать папку. Проверьте Create API Rule и поля archive_folders.\n"+(error?.data?.message||error?.message||""));
+    }
+}
+async function renameSharedFolder(id) {
+    const folder=sharedFolders.find(f=>f.id===id); if(!folder)return;
+    const name=prompt("Новое название папки:",folder.name||"");
+    if(!name || !name.trim() || name.trim()===folder.name)return;
+    try {
+        const saved=await pb.collection("archive_folders").update(id,{name:name.trim()});
+        sharedFolders=sharedFolders.map(f=>f.id===id?saved:f); renderAllFolderSections();
+    } catch(error) {
+        console.error("Не удалось переименовать папку",error);
+        alert("Не удалось переименовать папку. Проверьте Update API Rule.\n"+(error?.data?.message||error?.message||""));
+    }
+}
+async function deleteSharedFolder(id) {
+    if(!isAdmin()){alert("Удалять папки может только пользователь с ролью admin.");return;}
+    const folder=sharedFolders.find(f=>f.id===id);if(!folder)return;
+    const count=sharedFolderItems.filter(x=>x.folderId===id).length;
+    if(count){alert(`В папке ещё ${count} записей. Сначала переместите их в другие папки или уберите из папки.`);return;}
+    if(!confirm(`Удалить папку «${folder.name}»? Записи раздела не будут удалены.`))return;
+    try {
+        await pb.collection("archive_folders").delete(id);
+        sharedFolders=sharedFolders.filter(f=>f.id!==id); if(folderView[folder.section]===id)folderView[folder.section]="";
+        renderAllFolderSections();
+    } catch(error) {
+        console.error("Не удалось удалить папку",error);
+        alert("Не удалось удалить папку. Удаление разрешено только admin.\n"+(error?.data?.message||error?.message||""));
+    }
+}
+async function saveFolderAssignment(section, recordId, folderId) {
+    const existing=folderItemFor(section,recordId);
+    if(existing && !folderId) {
+        await pb.collection("archive_folder_items").delete(existing.id);
+        sharedFolderItems=sharedFolderItems.filter(x=>x.id!==existing.id);
+    } else if(existing) {
+        const saved=await pb.collection("archive_folder_items").update(existing.id,{folderId});
+        sharedFolderItems=sharedFolderItems.map(x=>x.id===existing.id?saved:x);
+    } else if(folderId) {
+        const saved=await pb.collection("archive_folder_items").create({section,recordId:String(recordId),folderId,createdById:currentAuthRecord.id});
+        sharedFolderItems.push(saved);
+    }
+}
+async function moveRecordToFolder(section, recordId, folderId) {
+    if(!FOLDER_SECTIONS[section] || !currentAuthRecord?.id)return;
+    const record=(state[section]||[]).find(r=>String(r.id)===String(recordId));
+    if(!record)return;
+    try {
+        await saveFolderAssignment(section,recordId,folderId);
+        renderAllFolderSections();
+    } catch(error) {
+        console.error("Не удалось переместить запись",error);
+        alert("Не удалось переместить запись. Проверьте Create/Update/Delete API Rules коллекции archive_folder_items.\\n"+(error?.data?.message||error?.message||""));
+    }
+}
+function renderFolderToolbar(section, host) {
+    if(!host)return;
+    const old=document.getElementById(`wa-folder-toolbar-${section}`);
+    const html=folderToolbarHTML(section);
+    if(old) old.outerHTML=html;
+    else host.insertAdjacentHTML("beforebegin",html);
+}
+document.addEventListener("change",event=>{
+    const filter=event.target.closest("[data-folder-filter]");
+    if(filter){folderView[filter.dataset.folderFilter]=filter.value;renderAllFolderSections();}
+});
+document.addEventListener("click",event=>{
+    const create=event.target.closest("[data-folder-create]");
+    if(create){createSharedFolder(create.dataset.folderCreate);return;}
+    const rename=event.target.closest("[data-folder-rename]");
+    if(rename){renameSharedFolder(rename.dataset.folderRename);return;}
+    const del=event.target.closest("[data-folder-delete]");
+    if(del){deleteSharedFolder(del.dataset.folderDelete);return;}
+    const move=event.target.closest("[data-folder-move]");
+    if(move){
+        const selector=document.querySelector(`[data-folder-target="${move.dataset.folderMove}"][data-record-id="${CSS.escape(move.dataset.recordId)}"]`);
+        moveRecordToFolder(move.dataset.folderMove,move.dataset.recordId,selector?.value||"");
+    }
+});
+
 /* =========================================
    02. AUTHORIZATION
 ========================================= */
@@ -457,6 +621,7 @@ async function login(event) {
         if ($("admin-users-button")) $("admin-users-button").hidden = !isAdmin();
         logActivity("Выполнен вход в систему");
         await loadCloudCollections();
+        await loadSharedFolders();
         await loadCharacterProfiles();
         startNotificationRefresh();
         refreshAll();
@@ -915,6 +1080,14 @@ function openEditor(collection, record = null) {
 
     });
 
+    if (FOLDER_SECTIONS[collection]) {
+        const folderField=document.createElement("div");
+        folderField.className="editor-field";
+        const selectedFolder=folderItemFor(collection,record?.id)?.folderId || "";
+        folderField.innerHTML=`<label for="record-folder-select">ПАПКА</label><select id="record-folder-select" name="__folderId"><option value="">Без папки</option>${sharedFolders.filter(f=>f.section===collection).map(f=>`<option value="${escapeHTML(f.id)}" ${selectedFolder===f.id?"selected":""}>${escapeHTML(f.name)}</option>`).join("")}</select><small>Папки видны всем участникам команды.</small>`;
+        fields.appendChild(folderField);
+    }
+
     if (collection === "archives") {
         const people = [...allHeroes(), ...allVillains()];
         const picker = document.createElement("div");
@@ -994,6 +1167,8 @@ $("editor-form").addEventListener("submit", async function(event) {
         const formData = new FormData(this);
         const data = Object.fromEntries(formData.entries());
         const collection = activeCollection;
+        const selectedFolderId = data.__folderId || "";
+        delete data.__folderId;
         if (collection === "archives") data.characters = formData.getAll("characters");
         const existing = editingRecord;
         const selectedFiles = Array.from($("record-images")?.files || []).slice(0, 4);
@@ -1039,6 +1214,7 @@ $("editor-form").addEventListener("submit", async function(event) {
         // только после успешного ответа PocketBase — иначе пользователь не теряет данные.
         const existingCloudId = existing && /^[a-z0-9]{15}$/.test(String(existing.id || "")) ? existing.id : null;
         const savedRecord = await saveCloudRecord(collection, record, existingCloudId);
+        if (FOLDER_SECTIONS[collection]) await saveFolderAssignment(collection, savedRecord.id, selectedFolderId);
         if (existing) {
             const index = state[collection].findIndex(item => item.id === existing.id);
             if (index !== -1) state[collection][index] = savedRecord;
@@ -1119,6 +1295,9 @@ $("confirm-delete").addEventListener(
         } catch (error) {
             alert("Не удалось удалить запись из PocketBase. Проверьте права удаления.\n" + (error?.message || ""));
             return;
+        }
+        if (FOLDER_SECTIONS[collection]) {
+            try { await saveFolderAssignment(collection,id,""); } catch(folderError) { console.warn("Не удалось очистить привязку папки удалённой записи",folderError); }
         }
         state[collection] = state[collection].filter(item => item.id !== id);
         save(collection);
@@ -1323,8 +1502,10 @@ function linkedArchiveText(text) {
     return linked.replace(/\\n|\n/g, "<br>");
 }
 function renderArchives() {
-    const query = ($("archive-search").value || "").toLowerCase();
-    const filtered = state.archives.filter(record =>
+    const host=$("archive-list"); if(!host)return;
+    renderFolderToolbar("archives",host);
+    const query = ($("archive-search")?.value || "").toLowerCase();
+    const filtered = folderFilteredRecords("archives",state.archives).filter(record =>
         `${record.title || ""}${record.category || ""}${record.author || ""}${record.status || ""}${record.text || ""}`.toLowerCase().includes(query)
     );
     $("archive-list").innerHTML = filtered.map(record => {
@@ -1348,6 +1529,7 @@ function renderArchives() {
                 ${currentUser && (record.author || record.createdBy) === currentUser ? `<button type="button" class="archive-addendum-button" data-archive-addendum="${escapeHTML(record.id)}">＋ ДОБАВИТЬ ДОПОЛНЕНИЕ</button>` : ""}
             </div>
             ${canManageRecord(record) ? `<div class="data-card-actions"><button type="button" data-archive-edit="${escapeHTML(record.id)}">РЕДАКТИРОВАТЬ ДЕЛО / СТАТУС</button></div>` : ""}
+            ${folderItemControl("archives",record)}
             <div class="archive-comments"><h4>ОБСУЖДЕНИЕ / КОММЕНТАРИИ (${comments.length})</h4>
                 ${comments.map(item => `<div class="archive-comment"><b>${escapeHTML(item.author)}</b><p>${linkedArchiveText(item.text)}</p><small>${escapeHTML(item.date)}</small></div>`).join("") || `<small class="muted">Комментариев пока нет.</small>`}
                 <form class="archive-comment-form" data-archive-comment="${escapeHTML(record.id)}"><textarea name="comment" rows="2" maxlength="700" required placeholder="Оставить комментарий от текущего пользователя..."></textarea><button type="submit">ОТПРАВИТЬ</button></form>
@@ -1469,12 +1651,13 @@ $("add-note").addEventListener(
 
 function renderEvidence() {
     const host = $("evidence-list"); if (!host) return;
-    const records = state.evidence || [];
+    renderFolderToolbar("evidence",host);
+    const records = folderFilteredRecords("evidence",state.evidence || []);
     const query = ($("evidence-search")?.value || "").trim().toLocaleLowerCase("ru");
     const category = $("evidence-category-filter")?.value || "";
     const filtered = records.filter(r => (!category || r.category === category) && (!query || [r.title,r.operationTitle,r.case,r.relatedCharacters,r.suspects,r.location,r.description,r.comicReference,r.status].join(" ").toLocaleLowerCase("ru").includes(query)));
     const overview = `<div class="evidence-overview"><article><small>ВСЕГО МАТЕРИАЛОВ</small><b>${records.length}</b></article><article><small>НА ЭКСПЕРТИЗЕ</small><b>${records.filter(r=>r.status==="НА ЭКСПЕРТИЗЕ").length}</b></article><article><small>ПОДТВЕРЖДЕНО</small><b>${records.filter(r=>r.status==="ПОДТВЕРЖДЕНА").length}</b></article><article><small>АРХИВИРОВАНО</small><b>${records.filter(r=>r.status==="АРХИВИРОВАНА").length}</b></article></div>`;
-    host.innerHTML = overview + filtered.map(r => `<article class="data-card evidence-card"><div class="evidence-card-art">${r.imageUrl ? `<img class="evidence-art" src="${escapeHTML(r.imageUrl)}" alt="${escapeHTML(r.title)}" loading="lazy">` : `<div class="evidence-placeholder"><span>WAYNE ARCHIVE</span><b>EVIDENCE</b><small>${escapeHTML(r.id||"WA-EVD")}</small></div>`}</div><div class="evidence-card-body"><div class="evidence-topline"><span class="tag">${escapeHTML(r.category||"ДОКАЗАТЕЛЬСТВО")}</span><span class="evidence-status">${escapeHTML(r.status||"НОВАЯ")}</span></div><small>${escapeHTML(r.id||"")}</small><h3>${escapeHTML(r.title||"Без названия")}</h3><p>${escapeHTML(r.description||"")}</p><p><b>ОПЕРАЦИЯ:</b> ${escapeHTML(r.operationTitle||r.operationId||"Не привязана")}</p><p><b>ДЕЛО:</b> ${escapeHTML(r.case||"Не указано")} · <b>МЕСТО:</b> ${escapeHTML(r.location||"Не указано")}</p><p><b>ПОДОЗРЕВАЕМЫЕ:</b> ${escapeHTML(r.suspects||"Не установлены")}</p><small class="evidence-reference">КОМИКСНАЯ ОСНОВА: ${escapeHTML(r.comicReference||"Не указана")}</small><details class="evidence-details"><summary>ЭКСПЕРТИЗА И ЦЕПОЧКА ХРАНЕНИЯ</summary><p>${escapeHTML(r.examinations||"Экспертиза не внесена")}</p><p>${escapeHTML(r.custodyChain||"Цепочка хранения не внесена")}</p></details><div class="data-card-actions"><button type="button" data-action="edit" data-collection="evidence" data-id="${escapeHTML(r.id)}">ОТКРЫТЬ ДОСЬЕ</button><button type="button" data-action="history" data-collection="evidence" data-id="${escapeHTML(r.id)}">ИСТОРИЯ</button><button type="button" class="danger-button" data-action="delete" data-collection="evidence" data-id="${escapeHTML(r.id)}">УДАЛИТЬ</button></div></div></article>`).join("") || "<p>Материалы не найдены.</p>";
+    host.innerHTML = overview + filtered.map(r => `<article class="data-card evidence-card"><div class="evidence-card-art">${r.imageUrl ? `<img class="evidence-art" src="${escapeHTML(r.imageUrl)}" alt="${escapeHTML(r.title)}" loading="lazy">` : `<div class="evidence-placeholder"><span>WAYNE ARCHIVE</span><b>EVIDENCE</b><small>${escapeHTML(r.id||"WA-EVD")}</small></div>`}</div><div class="evidence-card-body"><div class="evidence-topline"><span class="tag">${escapeHTML(r.category||"ДОКАЗАТЕЛЬСТВО")}</span><span class="evidence-status">${escapeHTML(r.status||"НОВАЯ")}</span></div><small>${escapeHTML(r.id||"")}</small><h3>${escapeHTML(r.title||"Без названия")}</h3><p>${escapeHTML(r.description||"")}</p><p><b>ОПЕРАЦИЯ:</b> ${escapeHTML(r.operationTitle||r.operationId||"Не привязана")}</p><p><b>ДЕЛО:</b> ${escapeHTML(r.case||"Не указано")} · <b>МЕСТО:</b> ${escapeHTML(r.location||"Не указано")}</p><p><b>ПОДОЗРЕВАЕМЫЕ:</b> ${escapeHTML(r.suspects||"Не установлены")}</p><small class="evidence-reference">КОМИКСНАЯ ОСНОВА: ${escapeHTML(r.comicReference||"Не указана")}</small><details class="evidence-details"><summary>ЭКСПЕРТИЗА И ЦЕПОЧКА ХРАНЕНИЯ</summary><p>${escapeHTML(r.examinations||"Экспертиза не внесена")}</p><p>${escapeHTML(r.custodyChain||"Цепочка хранения не внесена")}</p></details><div class="data-card-actions"><button type="button" data-action="edit" data-collection="evidence" data-id="${escapeHTML(r.id)}">ОТКРЫТЬ ДОСЬЕ</button><button type="button" data-action="history" data-collection="evidence" data-id="${escapeHTML(r.id)}">ИСТОРИЯ</button><button type="button" class="danger-button" data-action="delete" data-collection="evidence" data-id="${escapeHTML(r.id)}">УДАЛИТЬ</button></div>${folderItemControl("evidence",r)}</div></article>`).join("") || "<p>Материалы не найдены.</p>";
 }
 
 
@@ -1512,19 +1695,11 @@ function renderSecrets() {
 
     }
 
-    $("secret-list").innerHTML =
-        state.secrets.map(record => {
-
-            return createCard(
-                record.title,
-                record.level,
-                record.text,
-                record.author,
-                "secrets",
-                record
-            );
-
-        }).join("");
+    const host=$("secret-list");
+    renderFolderToolbar("secrets",host);
+    host.innerHTML = folderFilteredRecords("secrets",state.secrets).map(record =>
+        `<div class="wa-folder-record">${createCard(record.title,record.level,record.text,record.author,"secrets",record)}${folderItemControl("secrets",record)}</div>`
+    ).join("") || "<p>В этой папке пока нет файлов.</p>";
 
 }
 
@@ -3701,7 +3876,8 @@ function renderPatrols(){
 }
 function renderLab(){
  const host=$("lab-list");if(!host)return;
- host.innerHTML=state.lab.map(r=>createCard(r.title,r.status||"РАЗРАБОТКА",`${r.description||""}<br>Испытания: ${r.testNotes||"не проводились"}<br>Версия: ${r.version||"—"}`,`Специалист: ${r.owner||"не назначен"} · ${r.author||""}`,"lab",r)).join("")||"<p>Технических разработок пока нет.</p>";
+ renderFolderToolbar("lab",host);
+ host.innerHTML=folderFilteredRecords("lab",state.lab).map(r=>`<div class="wa-folder-record">${createCard(r.title,r.status||"РАЗРАБОТКА",`${r.description||""}<br>Испытания: ${r.testNotes||"не проводились"}<br>Версия: ${r.version||"—"}`,`Специалист: ${r.owner||"не назначен"} · ${r.author||""}`,"lab",r)}${folderItemControl("lab",r)}</div>`).join("")||"<p>Технических разработок пока нет.</p>";
 }
 function renderAllProfiles(){
  const host=$("all-profiles-list");if(!host)return;
