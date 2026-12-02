@@ -450,14 +450,34 @@ let sharedFolders = [];
 let sharedFolderItems = [];
 const folderView = {archives:"", evidence:"", secrets:"", lab:""};
 
+function normalizeFolderSection(value) {
+    const key = String(value || "").trim().toLowerCase();
+    const aliases = {
+        archive:"archives", archives:"archives", "архив":"archives", "архивные файлы":"archives",
+        evidence:"evidence", "доказательства":"evidence",
+        secret:"secrets", secrets:"secrets", "секретные файлы":"secrets",
+        lab:"lab", laboratory:"lab", "technical-lab":"lab", "техническая лаборатория":"lab"
+    };
+    return aliases[key] || key;
+}
 function folderNameFor(id) {
     return sharedFolders.find(f => f.id === id)?.name || "";
 }
 function folderItemFor(section, recordId) {
-    return sharedFolderItems.find(x => x.section === section && x.recordId === String(recordId));
+    const normalizedSection = normalizeFolderSection(section);
+    const normalizedId = String(recordId ?? "").trim();
+    const exact = sharedFolderItems.find(x =>
+        normalizeFolderSection(x.section) === normalizedSection &&
+        String(x.recordId ?? "").trim() === normalizedId
+    );
+    if (exact) return exact;
+    // Compatibility fallback for assignments created by earlier builds where
+    // section could be blank/mislabelled. A record ID is unique in PocketBase.
+    const candidates = sharedFolderItems.filter(x => String(x.recordId ?? "").trim() === normalizedId);
+    return candidates.length === 1 ? candidates[0] : null;
 }
 function folderToolbarHTML(section) {
-    const folders = sharedFolders.filter(f => f.section === section);
+    const folders = sharedFolders.filter(f => normalizeFolderSection(f.section) === section);
     const selected = folderView[section] || "";
     return `<div class="wa-folder-toolbar" id="wa-folder-toolbar-${section}">
       <div class="wa-folder-toolbar-title"><span>▰</span><div><b>ПАПКИ</b><small>ОБЩАЯ СТРУКТУРА · ВИДНА ВСЕЙ КОМАНДЕ</small></div></div>
@@ -466,14 +486,14 @@ function folderToolbarHTML(section) {
         ${folders.map(f=>`<option value="${escapeHTML(f.id)}" ${selected===f.id?"selected":""}>${escapeHTML(f.name)}</option>`).join("")}
       </select>
       <button type="button" class="primary-button" data-folder-create="${section}">＋ СОЗДАТЬ ПАПКУ</button>
-      <div class="wa-folder-chips">${folders.map(f=>`<span class="wa-folder-chip">▰ ${escapeHTML(f.name)} <small>${sharedFolderItems.filter(x=>x.folderId===f.id).length}</small>
+      <div class="wa-folder-chips">${folders.map(f=>`<span class="wa-folder-chip">▰ ${escapeHTML(f.name)} <small>${sharedFolderItems.filter(x=>x.folderId===f.id && normalizeFolderSection(x.section)===section).length}</small>
         <button type="button" title="Переименовать папку" data-folder-rename="${escapeHTML(f.id)}">✎</button>
         ${isAdmin()?`<button type="button" title="Удалить папку" class="wa-folder-delete" data-folder-delete="${escapeHTML(f.id)}">×</button>`:""}
       </span>`).join("")}</div>
     </div>`;
 }
 function folderItemControl(section, record) {
-    const folders = sharedFolders.filter(f => f.section === section);
+    const folders = sharedFolders.filter(f => normalizeFolderSection(f.section) === section);
     const current = folderItemFor(section, record.id)?.folderId || "";
     return `<div class="wa-folder-move"><select aria-label="Папка для записи" data-folder-target="${section}" data-record-id="${escapeHTML(record.id)}">
       <option value="">Без папки</option>${folders.map(f=>`<option value="${escapeHTML(f.id)}" ${current===f.id?"selected":""}>${escapeHTML(f.name)}</option>`).join("")}
@@ -492,8 +512,28 @@ async function loadSharedFolders() {
             pb.collection("archive_folders").getFullList({sort:"section,name"}),
             pb.collection("archive_folder_items").getFullList({sort:"created"})
         ]);
-        sharedFolders = folders;
-        sharedFolderItems = items;
+        sharedFolders = folders.map(folder => ({...folder, section:normalizeFolderSection(folder.section)}));
+        sharedFolderItems = items.map(item => ({...item, section:normalizeFolderSection(item.section)}));
+
+        // Repair older assignment rows whose section was omitted or stored under
+        // a legacy label. Determine the section by matching the record ID against
+        // the four source collections, then persist the corrected value.
+        for (const item of sharedFolderItems) {
+            const matches = Object.keys(FOLDER_SECTIONS).filter(section =>
+                (Array.isArray(state[section]) ? state[section] : []).some(record =>
+                    String(record.id) === String(item.recordId)
+                )
+            );
+            if (matches.length === 1 && item.section !== matches[0]) {
+                item.section = matches[0];
+                try {
+                    const saved = await pb.collection("archive_folder_items").update(item.id, {section:matches[0]});
+                    Object.assign(item, saved, {section:matches[0]});
+                } catch (repairError) {
+                    console.warn("Не удалось автоматически исправить раздел привязки папки", item.id, repairError);
+                }
+            }
+        }
         renderAllFolderSections();
     } catch (error) {
         console.error("Не удалось загрузить общие папки", error);
@@ -550,16 +590,30 @@ async function deleteSharedFolder(id) {
     }
 }
 async function saveFolderAssignment(section, recordId, folderId) {
-    const existing=folderItemFor(section,recordId);
-    if(existing && !folderId) {
+    section = normalizeFolderSection(section);
+    const recordKey = String(recordId ?? "").trim();
+    const matches = sharedFolderItems.filter(x => String(x.recordId ?? "").trim() === recordKey &&
+        (normalizeFolderSection(x.section) === section || !FOLDER_SECTIONS[normalizeFolderSection(x.section)]));
+    const existing = matches[0] || null;
+
+    // Keep exactly one folder mapping per record. This also cleans duplicate
+    // rows left behind by earlier versions of the folder feature.
+    for (const duplicate of matches.slice(1)) {
+        await pb.collection("archive_folder_items").delete(duplicate.id);
+        sharedFolderItems = sharedFolderItems.filter(x => x.id !== duplicate.id);
+    }
+
+    if (existing && !folderId) {
         await pb.collection("archive_folder_items").delete(existing.id);
-        sharedFolderItems=sharedFolderItems.filter(x=>x.id!==existing.id);
-    } else if(existing) {
-        const saved=await pb.collection("archive_folder_items").update(existing.id,{folderId});
-        sharedFolderItems=sharedFolderItems.map(x=>x.id===existing.id?saved:x);
-    } else if(folderId) {
-        const saved=await pb.collection("archive_folder_items").create({section,recordId:String(recordId),folderId,createdById:currentAuthRecord.id});
-        sharedFolderItems.push(saved);
+        sharedFolderItems = sharedFolderItems.filter(x => x.id !== existing.id);
+    } else if (existing) {
+        const saved = await pb.collection("archive_folder_items").update(existing.id,{section,folderId});
+        sharedFolderItems = sharedFolderItems.map(x => x.id === existing.id ? {...saved,section} : x);
+    } else if (folderId) {
+        const saved = await pb.collection("archive_folder_items").create({
+            section, recordId:recordKey, folderId, createdById:currentAuthRecord.id
+        });
+        sharedFolderItems.push({...saved,section});
     }
 }
 async function moveRecordToFolder(section, recordId, folderId) {
@@ -1084,7 +1138,7 @@ function openEditor(collection, record = null) {
         const folderField=document.createElement("div");
         folderField.className="editor-field";
         const selectedFolder=folderItemFor(collection,record?.id)?.folderId || "";
-        folderField.innerHTML=`<label for="record-folder-select">ПАПКА</label><select id="record-folder-select" name="__folderId"><option value="">Без папки</option>${sharedFolders.filter(f=>f.section===collection).map(f=>`<option value="${escapeHTML(f.id)}" ${selectedFolder===f.id?"selected":""}>${escapeHTML(f.name)}</option>`).join("")}</select><small>Папки видны всем участникам команды.</small>`;
+        folderField.innerHTML=`<label for="record-folder-select">ПАПКА</label><select id="record-folder-select" name="__folderId"><option value="">Без папки</option>${sharedFolders.filter(f=>normalizeFolderSection(f.section)===collection).map(f=>`<option value="${escapeHTML(f.id)}" ${selectedFolder===f.id?"selected":""}>${escapeHTML(f.name)}</option>`).join("")}</select><small>Папки видны всем участникам команды.</small>`;
         fields.appendChild(folderField);
     }
 
