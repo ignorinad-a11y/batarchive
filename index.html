@@ -180,7 +180,10 @@
 
 
             <p class="menu-heading">INTELLIGENCE</p>
-            <button class="nav-button" data-tab="character-profiles">♙ Персонажи</button>
+
+            <button class="nav-button" data-tab="character-profiles">
+                ♙ Персонажи
+            </button>
 
             <button class="nav-button" data-tab="operations">
                 ▣ Операции
@@ -575,15 +578,20 @@
 </div>
 
             </section>
-            <!-- CHARACTER PROFILES: unified PocketBase collection -->
+            <!-- UNIFIED CHARACTER PROFILES -->
             <section id="character-profiles" class="tab-content">
                 <div class="section-header">
                     <div>
                         <h2>ПЕРСОНАЖИ</h2>
                         <p>POCKETBASE // character_profiles</p>
                     </div>
+                    <button class="primary-button" id="add-character-profile" type="button">
+                        + ДОБАВИТЬ ПЕРСОНАЖА
+                    </button>
                 </div>
-                <div id="character-profiles-list" class="data-list"></div>
+                <div id="character-profiles-list" class="data-list">
+                    <p class="empty-state">Загрузка записей...</p>
+                </div>
             </section>
 
             <!-- OPERATIONS -->

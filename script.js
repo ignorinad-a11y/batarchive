@@ -591,7 +591,7 @@ function openTab(tabName) {
     if (tabName === "police") renderPoliceWave();
     if (tabName === "patrols") renderPatrols();
     if (tabName === "lab") renderLab();
-    if (tabName === "profiles") renderAllProfiles();
+    // character-profiles is intentionally empty and read-only.
 
 }
 
@@ -1340,7 +1340,7 @@ function renderArchives() {
             ${(record.relatedDocuments||"").trim()?`<p class="wa-meta-line"><b>СВЯЗАННЫЕ ДОКУМЕНТЫ:</b> ${escapeHTML(record.relatedDocuments)}</p>`:""}
             ${(record.additionalCharacters||"").trim()?`<div class="archive-cast archive-unlinked-cast"><small>ДОПОЛНИТЕЛЬНЫЕ ЛИЦА · БЕЗ ПРОФИЛЕЙ</small><p>${escapeHTML(record.additionalCharacters)}</p></div>`:""}
             <p class="archive-document-text">${linkedArchiveText(record.text || "")}</p>
-            ${(record.characters || []).length ? `<div class="archive-cast"><small>ДЕЙСТВУЮЩИЕ ЛИЦА</small><p>${record.characters.map(name => `<button type="button" class="archive-person-link" data-person-link="${escapeHTML(name)}" data-person-tab="character-profiles">${escapeHTML(name)}</button>`).join(" · ")}</p></div>` : ""}
+            ${(record.characters || []).length ? `<div class="archive-cast"><small>ДЕЙСТВУЮЩИЕ ЛИЦА</small><p>${record.characters.map(name => `<button type="button" class="archive-person-link" data-person-link="${escapeHTML(name)}" data-person-tab="${[...allHeroes()].some(p=>p.name===name)?"heroes":"villains"}">${escapeHTML(name)}</button>`).join(" · ")}</p></div>` : ""}
             ${photos ? `<div class="record-gallery">${photos}</div>` : ""}
             <small class="archive-byline">СОЗДАНО: ${escapeHTML(record.author || record.createdBy || "UNKNOWN")} · ${escapeHTML(record.date || "")}</small>
             <div class="archive-addenda"><h4>ДОПОЛНЕНИЯ К ДОСЬЕ</h4>
@@ -1547,26 +1547,10 @@ $("add-secret").addEventListener(
    15. MEDICAL RECORDS
 ========================================= */
 
-function ensureAllRosterMedicalCards(){
- [...allHeroes(),...allVillains()].forEach(person=>{
-   if(!state.medical.some(r=>r.person===person.name)){
-     state.medical.push({id:"medical-"+makeId(),person:person.name,kind:allHeroes().some(x=>x.name===person.name)?"hero":"villain",status:"НАБЛЮДЕНИЕ · ПЕРВИЧНАЯ ОЦЕНКА",anamnesis:"Постоянные медицинские сведения не подтверждены. Требуется очный осмотр и сверка с предыдущими отчётами.",illnesses:"Подтверждённых хронических состояний в текущем досье нет. Не считать это заключением об отсутствии заболеваний.",tactics:"Поведенческие особенности учитывать отдельно от медицинского анамнеза.",strengths:"Физическая подготовка и устойчивость к нагрузкам требуют индивидуальной оценки.",weaknesses:"Неизвестны. Не допускать к нагрузкам после травмы без повторного осмотра.",sourceNote:"Заметка Брюса Уэйна: данные неполные. Не делать медицинских выводов без осмотра.",author:"Брюс Уэйн"});
-   }
- });
- state.medical.forEach(record=>{
-   if(record.author==="WAYNE ARCHIVE" || /справочная запись|внешний источник/i.test([record.status,record.anamnesis,record.illnesses,record.sourceNote].join(" "))){
-     record.author="Брюс Уэйн";
-     if(/справочная запись|внешний источник/i.test(record.status||"")) record.status="НАБЛЮДЕНИЕ · ПЕРВИЧНАЯ ОЦЕНКА";
-     if(/справочная запись|внешний источник/i.test(record.anamnesis||"")) record.anamnesis="Подробный анамнез не подтверждён. Требуется очный осмотр и сверка с предыдущими отчётами.";
-     if(/справочная запись|внешний источник/i.test(record.illnesses||"")) record.illnesses="По имеющимся записям подтверждённых хронических состояний нет. Это не является заключением об отсутствии заболеваний.";
-     if(/справочная запись|внешний источник/i.test(record.sourceNote||"")) record.sourceNote="Заметка Брюса Уэйна: сведения предварительные. Не делать медицинских выводов без осмотра.";
-     if(/справочная запись|внешний источник/i.test(record.tactics||"")) record.tactics="Поведенческие особенности учитывать отдельно от медицинского анамнеза.";
-   }
- });
- save("medical");
-}
+function ensureAllRosterMedicalCards(){ /* disabled: no automatic character-derived records */ }
 function renderMedical() {
     if (!canAccessMedical()) { $("medical-list").innerHTML = '<p class="restricted-message">ACCESS DENIED. ДОСТУП К МЕДИЦИНСКИМ ДАННЫМ ОГРАНИЧЕН.</p>'; return; }
+    ensureAllRosterMedicalCards();
     const records = state.medical;
     $("medical-list").innerHTML = records.map(record => `
       <details class="medical-dossier">
@@ -2072,34 +2056,174 @@ function seedMedicalDossiers(){
  if(changed)save("medical");
 }
 const CHARACTER_PROFILES_COLLECTION = "character_profiles";
-const ORDINARY_FACES_KEY = "wayne_ordinary_faces_v1";
-let ordinaryFaces = readCustomProfiles(ORDINARY_FACES_KEY);
-async function saveCharacterProfile(item) {
-    if (!pb?.authStore?.isValid) throw new Error("Нет активной сессии PocketBase.");
-    const payload = {...item};
-    delete payload.id; delete payload.collectionId; delete payload.collectionName; delete payload.expand;
-    const saved = await pb.collection(CHARACTER_PROFILES_COLLECTION).create(payload);
-    const normalized = {...saved};
-    if (item.kind === "hero") { customHeroes.push(normalized); localStorage.setItem(CUSTOM_HEROES_KEY, JSON.stringify(customHeroes)); }
-    else if (item.kind === "villain") { customVillains.push(normalized); localStorage.setItem(CUSTOM_VILLAINS_KEY, JSON.stringify(customVillains)); }
-    else { ordinaryFaces.push(normalized); localStorage.setItem(ORDINARY_FACES_KEY, JSON.stringify(ordinaryFaces)); }
-    return normalized;
+let characterProfiles = [];
+
+function renderCharacterProfiles() {
+    const host = $("character-profiles-list");
+    if (!host) return;
+    if (!characterProfiles.length) {
+        host.innerHTML = '<p class="empty-state">В базе пока нет персонажей. Добавьте первую запись.</p>';
+        return;
+    }
+    host.innerHTML = characterProfiles.map(person => `
+        <article class="data-card character-profile-card">
+            <div class="character-profile-main">
+                ${person.portrait ? `<img class="dossier-summary-portrait" src="${escapeHTML(person.portrait)}" alt="${escapeHTML(person.name || "Персонаж")}" loading="lazy">` : ""}
+                <div>
+                    <h3>${escapeHTML(person.name || "Без имени")}</h3>
+                    <p>${escapeHTML(person.alias || person.role || person.category || "Персонаж")}</p>
+                    <p>${escapeHTML(person.description || "Описание не добавлено.")}</p>
+                    <small>${escapeHTML(({hero:"ГЕРОЙ / СОЮЗНИК",villain:"ПРОТИВНИК",ordinary:"ОБЫЧНОЕ ЛИЦО"})[person.kind] || person.kind || "ПЕРСОНАЖ")}</small>
+                </div>
+            </div>
+        </article>
+    `).join("");
 }
+
 async function loadCharacterProfiles() {
-    if (!pb?.authStore?.isValid) return;
+    const host = $("character-profiles-list");
+    if (!pb?.authStore?.isValid) {
+        if (host) host.innerHTML = '<p class="empty-state">Войдите в систему, чтобы просматривать персонажей.</p>';
+        return;
+    }
     try {
-        const rows = await pb.collection(CHARACTER_PROFILES_COLLECTION).getFullList({sort:"-created"});
-        customHeroes = rows.filter(r=>r.kind==="hero").map(({notes,...r})=>r);
-        customVillains = rows.filter(r=>r.kind==="villain").map(({caution,...r})=>r);
-        ordinaryFaces = rows.filter(r=>r.kind==="ordinary");
-        localStorage.setItem(CUSTOM_HEROES_KEY,JSON.stringify(customHeroes));
-        localStorage.setItem(CUSTOM_VILLAINS_KEY,JSON.stringify(customVillains));
-        localStorage.setItem(ORDINARY_FACES_KEY,JSON.stringify(ordinaryFaces));
-    } catch(error) {
-        console.error("PocketBase: не удалось загрузить character_profiles",error);
-        alert("Не удалось загрузить коллекцию character_profiles. Создайте её в PocketBase и проверьте List/View API Rule.");
+        characterProfiles = await pb.collection(CHARACTER_PROFILES_COLLECTION).getFullList({sort:"-created"});
+        renderCharacterProfiles();
+    } catch (error) {
+        console.error("PocketBase: не удалось загрузить character_profiles", error);
+        if (host) host.innerHTML = '<p class="empty-state">Не удалось загрузить персонажей. Проверьте коллекцию и List/View API Rules в PocketBase.</p>';
     }
 }
+
+async function saveCharacterProfile(item) {
+    if (!pb?.authStore?.isValid || !currentAuthRecord?.id) {
+        throw new Error("Сессия PocketBase истекла. Войдите заново.");
+    }
+    const payload = {
+        kind: item.kind,
+        name: item.name,
+        alias: item.alias || "",
+        role: item.role || "",
+        threat: item.threat || "",
+        type: item.type || "",
+        status: item.status || "",
+        description: item.description || "",
+        skills: item.skills || "",
+        methods: item.methods || "",
+        base: item.base || "",
+        family: item.family || "",
+        presence: item.presence || "",
+        category: item.category || "",
+        portrait: item.portrait || "",
+        submittedBy: currentUser || "",
+        createdBy: currentUser || "",
+        createdById: currentAuthRecord.id,
+        updatedAt: new Date().toISOString(),
+        updatedBy: currentUser || ""
+    };
+    const saved = await pb.collection(CHARACTER_PROFILES_COLLECTION).create(payload);
+    characterProfiles.unshift(saved);
+    renderCharacterProfiles();
+    return saved;
+}
+
+function showCharacterProfileForm() {
+    return new Promise(resolve => {
+        const overlay = document.createElement("div");
+        overlay.className = "modal show wa-custom-modal";
+        overlay.innerHTML = `
+          <div class="modal-window wa-custom-window" role="dialog" aria-modal="true" aria-labelledby="character-form-title">
+            <div class="wa-custom-heading">
+              <span class="system-label">WAYNE ARCHIVE // CHARACTER DATABASE</span>
+              <h2 id="character-form-title">НОВЫЙ ПЕРСОНАЖ</h2>
+            </div>
+            <form class="wa-custom-form" id="character-profile-form">
+              <div class="editor-field"><label for="cp-kind">КАТЕГОРИЯ</label>
+                <select id="cp-kind" name="kind" required>
+                  <option value="hero">Герой / союзник</option>
+                  <option value="villain">Противник</option>
+                  <option value="ordinary">Обычное лицо</option>
+                </select>
+              </div>
+              <div class="editor-field"><label for="cp-name">ИМЯ *</label><input id="cp-name" name="name" required maxlength="120" placeholder="Имя персонажа"></div>
+              <div class="editor-field"><label for="cp-alias">ПОЗЫВНОЙ / ПСЕВДОНИМ</label><input id="cp-alias" name="alias" maxlength="120"></div>
+              <div class="editor-field"><label for="cp-role">РОЛЬ / ТИП</label><input id="cp-role" name="role" maxlength="160"></div>
+              <div class="editor-field"><label for="cp-status">СТАТУС</label><input id="cp-status" name="status" maxlength="120"></div>
+              <div class="editor-field"><label for="cp-description">ОПИСАНИЕ</label><textarea id="cp-description" name="description" rows="4"></textarea></div>
+              <div class="editor-field"><label for="cp-skills">КОМПЕТЕНЦИИ / МЕТОДЫ</label><textarea id="cp-skills" name="skills" rows="3"></textarea></div>
+              <div class="editor-field"><label for="cp-base">БАЗА / РАЙОН</label><input id="cp-base" name="base"></div>
+              <div class="editor-field"><label for="cp-family">РОДСТВЕННЫЕ СВЯЗИ</label><textarea id="cp-family" name="family" rows="2"></textarea></div>
+              <div class="editor-field"><label for="cp-portrait">ФОТОГРАФИЯ ИЗ ФАЙЛОВ</label><input id="cp-portrait" name="portraitFile" type="file" accept="image/jpeg,image/png,image/webp"></div>
+              <div class="modal-actions">
+                <button type="button" class="secondary-button" data-character-cancel>ОТМЕНА</button>
+                <button type="submit" class="primary-button">СОХРАНИТЬ В POCKETBASE</button>
+              </div>
+            </form>
+          </div>`;
+        const done = value => { overlay.remove(); resolve(value); };
+        overlay.querySelector("[data-character-cancel]").addEventListener("click", () => done(null));
+        overlay.addEventListener("click", event => { if (event.target === overlay) done(null); });
+        overlay.querySelector("form").addEventListener("submit", async event => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            if (!form.reportValidity()) return;
+            const button = form.querySelector('button[type="submit"]');
+            button.disabled = true;
+            button.textContent = "СОХРАНЕНИЕ...";
+            const data = Object.fromEntries(new FormData(form).entries());
+            try {
+                const portrait = data.portraitFile instanceof File && data.portraitFile.size
+                    ? await compressImage(data.portraitFile)
+                    : "";
+                done({...data, portrait});
+            } catch (error) {
+                console.error("Не удалось обработать изображение:", error);
+                alert("Не удалось обработать изображение. Попробуйте другой файл.");
+                button.disabled = false;
+                button.textContent = "СОХРАНИТЬ В POCKETBASE";
+            }
+        });
+        document.body.appendChild(overlay);
+        overlay.querySelector("#cp-name")?.focus();
+    });
+}
+
+$("add-character-profile")?.addEventListener("click", async () => {
+    if (!currentUser || !pb?.authStore?.isValid) {
+        alert("Сначала войдите в систему.");
+        return;
+    }
+    const values = await showCharacterProfileForm();
+    if (!values) return;
+    const kind = values.kind;
+    const name = String(values.name || "").trim();
+    if (!name) return;
+    try {
+        const existing = characterProfiles.some(item =>
+            String(item.name || "").trim().toLocaleLowerCase() === name.toLocaleLowerCase()
+            && item.kind === kind
+        );
+        if (existing) {
+            alert("Персонаж с таким именем и категорией уже существует.");
+            return;
+        }
+        await saveCharacterProfile({
+            ...values,
+            name,
+            kind,
+            threat: kind === "villain" ? (values.threat || "СРЕДНИЙ") : "",
+            methods: kind === "villain" ? values.skills : "",
+            skills: kind === "hero" ? values.skills : "",
+            category: kind === "ordinary" ? (values.role || "Гражданское лицо") : "",
+            type: values.role || ""
+        });
+        logActivity("Добавлен персонаж: " + name);
+    } catch (error) {
+        console.error("PocketBase: не удалось сохранить персонажа", error);
+        alert("Не удалось сохранить персонажа в PocketBase. Проверьте Create API Rule коллекции character_profiles и наличие полей схемы.\n\n" + (error?.data?.message || error?.message || "Неизвестная ошибка"));
+    }
+});
+
 const CUSTOM_HEROES_KEY="wayne_custom_heroes_v1", CUSTOM_VILLAINS_KEY="wayne_custom_villains_v1";
 function readCustomProfiles(key){try{return JSON.parse(localStorage.getItem(key)||"[]")}catch(_){return []}}
 let customHeroes=readCustomProfiles(CUSTOM_HEROES_KEY), customVillains=readCustomProfiles(CUSTOM_VILLAINS_KEY);
@@ -2125,23 +2249,7 @@ function showStyledConfirm(title,message,applyLabel="ПРИМЕНИТЬ"){
  return new Promise(resolve=>{const o=document.createElement("div");o.className="modal show wa-custom-modal";o.innerHTML=`<div class="modal-window wa-custom-window" role="dialog" aria-modal="true"><div class="wa-custom-heading"><span class="system-label">WAYNE ARCHIVE // CONFIRMATION</span><h2>${escapeHTML(title)}</h2></div><p class="wa-confirm-message">${escapeHTML(message)}</p><div class="modal-actions"><button type="button" class="secondary-button" data-no>ОТМЕНА</button><button type="button" class="primary-button" data-yes>${escapeHTML(applyLabel)}</button></div></div>`;const done=v=>{o.remove();resolve(v);};o.querySelector("[data-no]").onclick=()=>done(false);o.querySelector("[data-yes]").onclick=()=>done(true);o.addEventListener("click",e=>{if(e.target===o)done(false);});document.body.appendChild(o);});
 }
 
-async function editProfile(kind,name){
- if(currentUser!=="Брюс Уэйн"){alert("Редактирование досье доступно только Брюсу Уэйну.");return;}
- const hero=kind==="hero", person=(hero?allHeroes():allVillains()).find(p=>p.name===name);if(!person)return;
- const fields=hero?[["Позывной","alias",person.alias],["Роль / специализация","role",person.role],["Статус","status",person.status],["Описание","description",person.description,"textarea"],["Компетенции","skills",person.skills,"textarea"],["База / район","base",person.base],["Родственные связи","family",person.family,"textarea"],["Статус присутствия","presence",person.presence],["Добавить / заменить фото","portraitFile","","file"]]:[["Уровень угрозы","threat",person.threat],["Тип угрозы","type",person.type],["Описание","description",person.description,"textarea"],["Известные методы","methods",person.methods,"textarea"],["Статус","status",person.status],["Родственные связи","family",person.family,"textarea"],["Статус присутствия","presence",person.presence],["Добавить / заменить фото","portraitFile","","file"]];
- const changes=await showStyledForm(`РЕДАКТИРОВАНИЕ ДОСЬЕ: ${name}`,fields);if(!changes)return;
- if(changes.portraitFile){changes.portrait=await compressImage(changes.portraitFile);delete changes.portraitFile;}
- if(person.collectionId && person.id && /^[a-z0-9]{15}$/.test(person.id)) {
-   try {
-     const saved=await pb.collection(CHARACTER_PROFILES_COLLECTION).update(person.id,{...changes,updatedAt:timestamp(),updatedBy:currentUser});
-     const target=hero?customHeroes:customVillains, idx=target.findIndex(x=>x.id===person.id); if(idx>=0)target[idx]={...target[idx],...saved};
-     localStorage.setItem(hero?CUSTOM_HEROES_KEY:CUSTOM_VILLAINS_KEY,JSON.stringify(target));
-   } catch(error) { console.error(error); alert("Не удалось обновить профиль в PocketBase."); return; }
- } else {
-   const overrides=readProfileOverrides();overrides[`${kind}:${name}`]={...(overrides[`${kind}:${name}`]||{}),...changes,updatedAt:timestamp(),updatedBy:currentUser};localStorage.setItem(PROFILE_OVERRIDES_KEY,JSON.stringify(overrides));
- }
- logActivity(`Обновлено досье ${hero?"союзника":"противника"}: ${name}`);hero?renderHeroes():renderVillains();
-}
+async function editProfile(kind,name){ alert("Раздел персонажей доступен только для чтения."); }
 document.addEventListener("click",event=>{const btn=event.target.closest("[data-edit-profile]");if(!btn)return;editProfile(btn.dataset.profileKind,btn.dataset.editProfile);});
 const externalAllies=[
  {name:"Кларк Кент",alias:"SUPERMAN",role:"Лига справедливости · Метачеловек"},
@@ -2156,7 +2264,7 @@ const externalAllies=[
  {name:"Затанна Затара",alias:"ZATANNA",role:"Магическая поддержка"},
  {name:"Джеймс Гордон",alias:"COMMISSIONER GORDON",role:"Комиссар GCPD · Связь с полицией Готэма"}
 ];
-// Character dossier seeding disabled: character_profiles starts empty.
+// seedMedicalDossiers(); // disabled: do not auto-create character-related records
 function renderExternalAllies(){ /* Внешние союзники отображаются в общем списке */ }
 async function addProfile(kind){
  if(!currentUser){alert("Сначала войдите в систему.");return}
@@ -2172,6 +2280,8 @@ async function addProfile(kind){
  if(hero){if(!state.medical.some(r=>r.person===item.name)){state.medical.push({id:"medical-"+makeId(),person:item.name,status:"Карта создана · осмотр не внесён",date:"НЕ УКАЗАНО",description:"Автоматически созданная медицинская карта. Медицинские данные не внесены; требуется осмотр.",author:"SYSTEM"});save("medical");}renderHeroes();}else renderVillains();
  logActivity((hero?"Добавлен союзник: ":"Добавлен противник: ")+item.name);
 }
+$("add-hero-profile")?.addEventListener("click",()=>addProfile("hero"));
+$("add-villain-profile")?.addEventListener("click",()=>addProfile("villain"));
 
 const heroPortraits = {
  "Брюс Уэйн":"https://static.dc.com/dc/files/default_images/Char_Thumb_Batman_20190116_5c3fc4b40fae42.85141247.jpg?w=1200",
@@ -2326,6 +2436,7 @@ async function addOrdinaryFace() {
       renderOrdinaryFaces(); logActivity("Добавлено обычное лицо: "+v.name);
     } catch(error) { console.error(error); alert("Не удалось сохранить лицо в PocketBase. Проверьте коллекцию character_profiles и её Create API Rule."); }
 }
+$("add-ordinary-face")?.addEventListener("click",addOrdinaryFace);
 
 /* =========================================
    24. PROTOCOLS
@@ -2451,9 +2562,12 @@ function refreshAll() {
 
     renderEquipment();
 
+
+
+
     renderProtocols();
     renderContactDirectory();
-    renderInvestigations(); renderPoliceWave(); renderPatrols(); renderLab(); renderAllProfiles();
+    renderInvestigations(); renderPoliceWave(); renderPatrols(); renderLab();
 
 }
 
@@ -3484,7 +3598,10 @@ document.addEventListener("DOMContentLoaded",()=>{
 
 document.addEventListener("click",event=>{
  const link=event.target.closest("[data-person-link]");if(!link)return;
- openTab("character-profiles");
+ const tab=link.dataset.personTab,name=link.dataset.personLink;openTab(tab);
+ const records=tab==="heroes"?allHeroes():allVillains(),idx=records.findIndex(x=>x.name===name);
+ const cards=document.querySelectorAll(`#${tab}-list .dossier-card`);
+ if(idx>=0&&cards[idx]){cards[idx].open=true;cards[idx].scrollIntoView({behavior:"smooth",block:"center"});}
 });
 
 /* V10: district selector map + per-character medical cards + approval inbox */
@@ -3499,26 +3616,8 @@ function initTrackingDistrictMap(){
    });
  });
 }
-function ensureMedicalCards(){
- const roster=[...allHeroes().map(x=>({...x,kind:"hero"})),...allVillains().map(x=>({...x,kind:"villain"}))];
- roster.forEach(person=>{
-   let record=state.medical.find(r=>r.person===person.name);
-   if(!record){
-     record={id:"med-"+makeId(),person:person.name,kind:person.kind,status:"КАРТА СОЗДАНА",author:"SYSTEM"};
-     state.medical.push(record);
-   }
-   record.kind=person.kind;
-   record.illnesses=record.illnesses||"Не указано / данные не подтверждены";
-   record.anamnesis=record.anamnesis||(person.kind==="villain"?"Анамнез требует документальной проверки":"Не применимо");
-   record.tactics=record.tactics||(person.kind==="villain"?"См. тактическое досье противника":"Не применимо");
-   record.strengths=record.strengths||"См. основное досье";
-   record.weaknesses=record.weaknesses||"См. основное досье";
- });
- save("medical");
-}
+function ensureMedicalCards(){ /* disabled: character sections are retired */ }
 document.addEventListener("DOMContentLoaded",()=>{initTrackingDistrictMap();});
-
-// Automatic character medical-card generation disabled.
 
 /* GOTHAM CCTV: clickable schematic camera markers and synthetic, non-live feed */
 const GOTHAM_CAMERAS = [
@@ -3596,42 +3695,43 @@ function renderLab(){
  host.innerHTML=state.lab.map(r=>createCard(r.title,r.status||"РАЗРАБОТКА",`${r.description||""}<br>Испытания: ${r.testNotes||"не проводились"}<br>Версия: ${r.version||"—"}`,`Специалист: ${r.owner||"не назначен"} · ${r.author||""}`,"lab",r)).join("")||"<p>Технических разработок пока нет.</p>";
 }
 function renderAllProfiles(){
-  const host=$("all-profiles-list");
-  if(host) host.innerHTML="";
- }
+ const host=$("all-profiles-list");if(!host)return;
+ const roster=[...allHeroes().map(p=>({...p,kind:"СОЮЗНИК"})),...allVillains().map(p=>({...p,kind:"ПРОТИВНИК"}))];
+ const query=($("profile-search")?.value||"").toLowerCase();
+ host.innerHTML=roster.filter(p=>(p.name+" "+(p.alias||"")+" "+p.kind).toLowerCase().includes(query)).map(p=>`<article class="profile-index-card"><div><span class="tag">${p.kind}</span><h3>${escapeHTML(p.name)}</h3><p>${escapeHTML(p.alias||p.role||"")}</p></div><div class="data-card-actions"><button type="button" data-profile-open="${escapeHTML(p.name)}" data-profile-kind="${p.kind}">ОТКРЫТЬ ДОСЬЕ</button><button type="button" data-medical-open="${escapeHTML(p.name)}">МЕДКАРТА</button></div></article>`).join("")||"<p>Совпадений нет.</p>";
+}
 document.addEventListener("click",event=>{
-  const laneToggle=event.target.closest("[data-toggle-case-lane]");
-  if(laneToggle){
-   const key="wayne_caseboard_collapsed_v1";let prefs={};
-   try{prefs=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch(_){prefs={};}
-   const lane=laneToggle.dataset.toggleCaseLane;prefs[lane]=!prefs[lane];
-   try{localStorage.setItem(key,JSON.stringify(prefs));}catch(_){}
-   renderInvestigations();return;
-  }
-  const respond=event.target.closest("[data-case-respond]");
-  if(respond){
-   if(!currentUser){alert("Войдите в систему, чтобы откликнуться на дело.");return;}
-   const rec=state.investigations.find(x=>x.id===respond.dataset.caseRespond);if(!rec)return;
-   rec.responders=Array.isArray(rec.responders)?rec.responders:[];
-   if(rec.responders.some(x=>(typeof x==="string"?x:x.name)===currentUser)){alert("Ваш отклик уже внесён в дело.");return;}
-   rec.responders.push({name:currentUser,date:timestamp()});rec.updatedAt=timestamp();
-   rec.history=[...(rec.history||[]),`Отклик на дело: ${currentUser} · ${timestamp()}`];
-   save("investigations");logActivity(`${currentUser} откликнулся на расследование: ${rec.title}`);renderInvestigations();return;
-  }
-  const dispatch=event.target.closest("[data-dispatch-investigation]");
-  if(dispatch){const source=state.policeWave.find(x=>x.id===dispatch.dataset.dispatchInvestigation);if(!source)return;
-   const rec={id:makeId(),title:"По сигналу GCPD: "+source.title,status:"НОВОЕ",lead:currentUser,links:source.area||"",hypothesis:source.description,nextStep:"Проверить место происшествия",author:currentUser,date:timestamp(),updatedAt:timestamp()};
-   state.investigations.unshift(rec);save("investigations");logActivity("Создано расследование по сигналу GCPD");renderInvestigations();openTab("investigations");}
-  const medical=event.target.closest("[data-medical-open]");
-  if(medical){openTab("medical");const target=[...document.querySelectorAll("#medical-list details")].find(x=>x.textContent.includes(medical.dataset.medicalOpen));if(target){target.open=true;target.scrollIntoView({behavior:"smooth",block:"center"});}}
- });
+ const laneToggle=event.target.closest("[data-toggle-case-lane]");
+ if(laneToggle){
+  const key="wayne_caseboard_collapsed_v1";let prefs={};
+  try{prefs=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch(_){prefs={};}
+  const lane=laneToggle.dataset.toggleCaseLane;prefs[lane]=!prefs[lane];
+  try{localStorage.setItem(key,JSON.stringify(prefs));}catch(_){}
+  renderInvestigations();return;
+ }
+ const respond=event.target.closest("[data-case-respond]");
+ if(respond){
+  if(!currentUser){alert("Войдите в систему, чтобы откликнуться на дело.");return;}
+  const rec=state.investigations.find(x=>x.id===respond.dataset.caseRespond);if(!rec)return;
+  rec.responders=Array.isArray(rec.responders)?rec.responders:[];
+  if(rec.responders.some(x=>(typeof x==="string"?x:x.name)===currentUser)){alert("Ваш отклик уже внесён в дело.");return;}
+  rec.responders.push({name:currentUser,date:timestamp()});rec.updatedAt=timestamp();
+  rec.history=[...(rec.history||[]),`Отклик на дело: ${currentUser} · ${timestamp()}`];
+  save("investigations");logActivity(`${currentUser} откликнулся на расследование: ${rec.title}`);renderInvestigations();return;
+ }
+ const dispatch=event.target.closest("[data-dispatch-investigation]");
+ if(dispatch){const source=state.policeWave.find(x=>x.id===dispatch.dataset.dispatchInvestigation);if(!source)return;
+  const rec={id:makeId(),title:"По сигналу GCPD: "+source.title,status:"НОВОЕ",lead:currentUser,links:source.area||"",hypothesis:source.description,nextStep:"Проверить место происшествия",author:currentUser,date:timestamp(),updatedAt:timestamp()};
+  state.investigations.unshift(rec);save("investigations");logActivity("Создано расследование по сигналу GCPD");renderInvestigations();openTab("investigations");}
+ const medical=event.target.closest("[data-medical-open]");
+ if(medical){openTab("medical");const target=[...document.querySelectorAll("#medical-list details")].find(x=>x.textContent.includes(medical.dataset.medicalOpen));if(target){target.open=true;target.scrollIntoView({behavior:"smooth",block:"center"});}}
+});
 document.addEventListener("DOMContentLoaded",()=>{
- $("profile-search")?.addEventListener("input",renderAllProfiles);
  $("add-investigation")?.addEventListener("click",()=>openEditor("investigations"));
  $("add-dispatch")?.addEventListener("click",()=>openEditor("policeWave"));
  $("add-patrol")?.addEventListener("click",()=>openEditor("patrols"));
  $("add-lab-item")?.addEventListener("click",()=>openEditor("lab"));
- ensureInitialInvestigationCases();renderInvestigations();renderPoliceWave();renderPatrols();renderLab();renderAllProfiles();
+ ensureInitialInvestigationCases();renderInvestigations();renderPoliceWave();renderPatrols();renderLab();
 });
 
 
