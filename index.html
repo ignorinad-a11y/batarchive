@@ -180,15 +180,7 @@
 
 
             <p class="menu-heading">INTELLIGENCE</p>
-
-            <button class="nav-button" data-tab="heroes">
-                ♙ Герои и союзники
-            </button>
-
-            <button class="nav-button" data-tab="villains">
-                ⚠ Противники
-            </button>
-            <button class="nav-button" data-tab="ordinary-faces">♙ Обычные лица</button>
+            <button class="nav-button" data-tab="character-profiles">♙ Персонажи</button>
 
             <button class="nav-button" data-tab="operations">
                 ▣ Операции
@@ -583,47 +575,15 @@
 </div>
 
             </section>
-
-            <!-- HEROES -->
-
-            <section id="heroes" class="tab-content">
-
+            <!-- CHARACTER PROFILES: unified PocketBase collection -->
+            <section id="character-profiles" class="tab-content">
                 <div class="section-header">
                     <div>
-                        <h2>ГЕРОИ И СОЮЗНИКИ</h2>
-                        <p>PERSONNEL DATABASE</p>
+                        <h2>ПЕРСОНАЖИ</h2>
+                        <p>POCKETBASE // character_profiles</p>
                     </div>
                 </div>
-
-                <button class="primary-button" id="add-hero-profile" type="button">＋ ДОБАВИТЬ СОЮЗНИКА</button>
-                <div id="heroes-list" class="data-list"></div>
-
-            </section>
-
-
-            <!-- VILLAINS -->
-
-            <section id="villains" class="tab-content">
-
-                <div class="section-header">
-                    <div>
-                        <h2>БАЗА ДАННЫХ ПРОТИВНИКОВ</h2>
-                        <p>THREAT ASSESSMENT</p>
-                    </div>
-                </div>
-
-                <button class="primary-button" id="add-villain-profile" type="button">＋ ДОБАВИТЬ ПРОТИВНИКА</button>
-                <div id="villains-list" class="data-list"></div>
-
-            </section>
-
-
-            <!-- ORDINARY FACES -->
-            <section id="ordinary-faces" class="tab-content">
-                <div class="section-header"><div><h2>ОБЫЧНЫЕ ЛИЦА</h2><p>CIVILIAN / NEUTRAL CONTACTS</p></div></div>
-                <p class="section-description">Гражданские лица, свидетели, контакты и персонажи без классификации как союзники или противники.</p>
-                <button class="primary-button" id="add-ordinary-face" type="button">＋ ДОБАВИТЬ ЛИЦО</button>
-                <div id="ordinary-faces-list" class="data-list"></div>
+                <div id="character-profiles-list" class="data-list"></div>
             </section>
 
             <!-- OPERATIONS -->

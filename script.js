@@ -1340,7 +1340,7 @@ function renderArchives() {
             ${(record.relatedDocuments||"").trim()?`<p class="wa-meta-line"><b>СВЯЗАННЫЕ ДОКУМЕНТЫ:</b> ${escapeHTML(record.relatedDocuments)}</p>`:""}
             ${(record.additionalCharacters||"").trim()?`<div class="archive-cast archive-unlinked-cast"><small>ДОПОЛНИТЕЛЬНЫЕ ЛИЦА · БЕЗ ПРОФИЛЕЙ</small><p>${escapeHTML(record.additionalCharacters)}</p></div>`:""}
             <p class="archive-document-text">${linkedArchiveText(record.text || "")}</p>
-            ${(record.characters || []).length ? `<div class="archive-cast"><small>ДЕЙСТВУЮЩИЕ ЛИЦА</small><p>${record.characters.map(name => `<button type="button" class="archive-person-link" data-person-link="${escapeHTML(name)}" data-person-tab="${[...allHeroes()].some(p=>p.name===name)?"heroes":"villains"}">${escapeHTML(name)}</button>`).join(" · ")}</p></div>` : ""}
+            ${(record.characters || []).length ? `<div class="archive-cast"><small>ДЕЙСТВУЮЩИЕ ЛИЦА</small><p>${record.characters.map(name => `<button type="button" class="archive-person-link" data-person-link="${escapeHTML(name)}" data-person-tab="character-profiles">${escapeHTML(name)}</button>`).join(" · ")}</p></div>` : ""}
             ${photos ? `<div class="record-gallery">${photos}</div>` : ""}
             <small class="archive-byline">СОЗДАНО: ${escapeHTML(record.author || record.createdBy || "UNKNOWN")} · ${escapeHTML(record.date || "")}</small>
             <div class="archive-addenda"><h4>ДОПОЛНЕНИЯ К ДОСЬЕ</h4>
@@ -1567,7 +1567,6 @@ function ensureAllRosterMedicalCards(){
 }
 function renderMedical() {
     if (!canAccessMedical()) { $("medical-list").innerHTML = '<p class="restricted-message">ACCESS DENIED. ДОСТУП К МЕДИЦИНСКИМ ДАННЫМ ОГРАНИЧЕН.</p>'; return; }
-    ensureAllRosterMedicalCards();
     const records = state.medical;
     $("medical-list").innerHTML = records.map(record => `
       <details class="medical-dossier">
@@ -2157,7 +2156,7 @@ const externalAllies=[
  {name:"Затанна Затара",alias:"ZATANNA",role:"Магическая поддержка"},
  {name:"Джеймс Гордон",alias:"COMMISSIONER GORDON",role:"Комиссар GCPD · Связь с полицией Готэма"}
 ];
-seedMedicalDossiers();
+// Character dossier seeding disabled: character_profiles starts empty.
 function renderExternalAllies(){ /* Внешние союзники отображаются в общем списке */ }
 async function addProfile(kind){
  if(!currentUser){alert("Сначала войдите в систему.");return}
@@ -2173,8 +2172,6 @@ async function addProfile(kind){
  if(hero){if(!state.medical.some(r=>r.person===item.name)){state.medical.push({id:"medical-"+makeId(),person:item.name,status:"Карта создана · осмотр не внесён",date:"НЕ УКАЗАНО",description:"Автоматически созданная медицинская карта. Медицинские данные не внесены; требуется осмотр.",author:"SYSTEM"});save("medical");}renderHeroes();}else renderVillains();
  logActivity((hero?"Добавлен союзник: ":"Добавлен противник: ")+item.name);
 }
-$("add-hero-profile")?.addEventListener("click",()=>addProfile("hero"));
-$("add-villain-profile")?.addEventListener("click",()=>addProfile("villain"));
 
 const heroPortraits = {
  "Брюс Уэйн":"https://static.dc.com/dc/files/default_images/Char_Thumb_Batman_20190116_5c3fc4b40fae42.85141247.jpg?w=1200",
@@ -2329,7 +2326,6 @@ async function addOrdinaryFace() {
       renderOrdinaryFaces(); logActivity("Добавлено обычное лицо: "+v.name);
     } catch(error) { console.error(error); alert("Не удалось сохранить лицо в PocketBase. Проверьте коллекцию character_profiles и её Create API Rule."); }
 }
-$("add-ordinary-face")?.addEventListener("click",addOrdinaryFace);
 
 /* =========================================
    24. PROTOCOLS
@@ -2454,13 +2450,6 @@ function refreshAll() {
     renderTracking();
 
     renderEquipment();
-
-    renderHeroes();
-
-    renderExternalAllies();
-
-    renderVillains();
-    renderOrdinaryFaces();
 
     renderProtocols();
     renderContactDirectory();
@@ -3495,10 +3484,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 
 document.addEventListener("click",event=>{
  const link=event.target.closest("[data-person-link]");if(!link)return;
- const tab=link.dataset.personTab,name=link.dataset.personLink;openTab(tab);
- const records=tab==="heroes"?allHeroes():allVillains(),idx=records.findIndex(x=>x.name===name);
- const cards=document.querySelectorAll(`#${tab}-list .dossier-card`);
- if(idx>=0&&cards[idx]){cards[idx].open=true;cards[idx].scrollIntoView({behavior:"smooth",block:"center"});}
+ openTab("character-profiles");
 });
 
 /* V10: district selector map + per-character medical cards + approval inbox */
@@ -3530,9 +3516,9 @@ function ensureMedicalCards(){
  });
  save("medical");
 }
-document.addEventListener("DOMContentLoaded",()=>{ensureMedicalCards();initTrackingDistrictMap();});
+document.addEventListener("DOMContentLoaded",()=>{initTrackingDistrictMap();});
 
-document.addEventListener("DOMContentLoaded",()=>{ensureAllRosterMedicalCards();});
+// Automatic character medical-card generation disabled.
 
 /* GOTHAM CCTV: clickable schematic camera markers and synthetic, non-live feed */
 const GOTHAM_CAMERAS = [
@@ -3610,39 +3596,35 @@ function renderLab(){
  host.innerHTML=state.lab.map(r=>createCard(r.title,r.status||"РАЗРАБОТКА",`${r.description||""}<br>Испытания: ${r.testNotes||"не проводились"}<br>Версия: ${r.version||"—"}`,`Специалист: ${r.owner||"не назначен"} · ${r.author||""}`,"lab",r)).join("")||"<p>Технических разработок пока нет.</p>";
 }
 function renderAllProfiles(){
- const host=$("all-profiles-list");if(!host)return;
- const roster=[...allHeroes().map(p=>({...p,kind:"СОЮЗНИК"})),...allVillains().map(p=>({...p,kind:"ПРОТИВНИК"}))];
- const query=($("profile-search")?.value||"").toLowerCase();
- host.innerHTML=roster.filter(p=>(p.name+" "+(p.alias||"")+" "+p.kind).toLowerCase().includes(query)).map(p=>`<article class="profile-index-card"><div><span class="tag">${p.kind}</span><h3>${escapeHTML(p.name)}</h3><p>${escapeHTML(p.alias||p.role||"")}</p></div><div class="data-card-actions"><button type="button" data-profile-open="${escapeHTML(p.name)}" data-profile-kind="${p.kind}">ОТКРЫТЬ ДОСЬЕ</button><button type="button" data-medical-open="${escapeHTML(p.name)}">МЕДКАРТА</button></div></article>`).join("")||"<p>Совпадений нет.</p>";
-}
+  const host=$("all-profiles-list");
+  if(host) host.innerHTML="";
+ }
 document.addEventListener("click",event=>{
- const laneToggle=event.target.closest("[data-toggle-case-lane]");
- if(laneToggle){
-  const key="wayne_caseboard_collapsed_v1";let prefs={};
-  try{prefs=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch(_){prefs={};}
-  const lane=laneToggle.dataset.toggleCaseLane;prefs[lane]=!prefs[lane];
-  try{localStorage.setItem(key,JSON.stringify(prefs));}catch(_){}
-  renderInvestigations();return;
- }
- const respond=event.target.closest("[data-case-respond]");
- if(respond){
-  if(!currentUser){alert("Войдите в систему, чтобы откликнуться на дело.");return;}
-  const rec=state.investigations.find(x=>x.id===respond.dataset.caseRespond);if(!rec)return;
-  rec.responders=Array.isArray(rec.responders)?rec.responders:[];
-  if(rec.responders.some(x=>(typeof x==="string"?x:x.name)===currentUser)){alert("Ваш отклик уже внесён в дело.");return;}
-  rec.responders.push({name:currentUser,date:timestamp()});rec.updatedAt=timestamp();
-  rec.history=[...(rec.history||[]),`Отклик на дело: ${currentUser} · ${timestamp()}`];
-  save("investigations");logActivity(`${currentUser} откликнулся на расследование: ${rec.title}`);renderInvestigations();return;
- }
- const dispatch=event.target.closest("[data-dispatch-investigation]");
- if(dispatch){const source=state.policeWave.find(x=>x.id===dispatch.dataset.dispatchInvestigation);if(!source)return;
-  const rec={id:makeId(),title:"По сигналу GCPD: "+source.title,status:"НОВОЕ",lead:currentUser,links:source.area||"",hypothesis:source.description,nextStep:"Проверить место происшествия",author:currentUser,date:timestamp(),updatedAt:timestamp()};
-  state.investigations.unshift(rec);save("investigations");logActivity("Создано расследование по сигналу GCPD");renderInvestigations();openTab("investigations");}
- const profile=event.target.closest("[data-profile-open]");
- if(profile){openTab(profile.dataset.profileKind==="СОЮЗНИК"?"heroes":"villains");const cards=document.querySelectorAll(profile.dataset.profileKind==="СОЮЗНИК"?"#heroes-list details":"#villains-list details");const target=[...cards].find(x=>x.textContent.includes(profile.dataset.profileOpen));if(target){target.open=true;target.scrollIntoView({behavior:"smooth",block:"center"});}}
- const medical=event.target.closest("[data-medical-open]");
- if(medical){openTab("medical");const target=[...document.querySelectorAll("#medical-list details")].find(x=>x.textContent.includes(medical.dataset.medicalOpen));if(target){target.open=true;target.scrollIntoView({behavior:"smooth",block:"center"});}}
-});
+  const laneToggle=event.target.closest("[data-toggle-case-lane]");
+  if(laneToggle){
+   const key="wayne_caseboard_collapsed_v1";let prefs={};
+   try{prefs=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch(_){prefs={};}
+   const lane=laneToggle.dataset.toggleCaseLane;prefs[lane]=!prefs[lane];
+   try{localStorage.setItem(key,JSON.stringify(prefs));}catch(_){}
+   renderInvestigations();return;
+  }
+  const respond=event.target.closest("[data-case-respond]");
+  if(respond){
+   if(!currentUser){alert("Войдите в систему, чтобы откликнуться на дело.");return;}
+   const rec=state.investigations.find(x=>x.id===respond.dataset.caseRespond);if(!rec)return;
+   rec.responders=Array.isArray(rec.responders)?rec.responders:[];
+   if(rec.responders.some(x=>(typeof x==="string"?x:x.name)===currentUser)){alert("Ваш отклик уже внесён в дело.");return;}
+   rec.responders.push({name:currentUser,date:timestamp()});rec.updatedAt=timestamp();
+   rec.history=[...(rec.history||[]),`Отклик на дело: ${currentUser} · ${timestamp()}`];
+   save("investigations");logActivity(`${currentUser} откликнулся на расследование: ${rec.title}`);renderInvestigations();return;
+  }
+  const dispatch=event.target.closest("[data-dispatch-investigation]");
+  if(dispatch){const source=state.policeWave.find(x=>x.id===dispatch.dataset.dispatchInvestigation);if(!source)return;
+   const rec={id:makeId(),title:"По сигналу GCPD: "+source.title,status:"НОВОЕ",lead:currentUser,links:source.area||"",hypothesis:source.description,nextStep:"Проверить место происшествия",author:currentUser,date:timestamp(),updatedAt:timestamp()};
+   state.investigations.unshift(rec);save("investigations");logActivity("Создано расследование по сигналу GCPD");renderInvestigations();openTab("investigations");}
+  const medical=event.target.closest("[data-medical-open]");
+  if(medical){openTab("medical");const target=[...document.querySelectorAll("#medical-list details")].find(x=>x.textContent.includes(medical.dataset.medicalOpen));if(target){target.open=true;target.scrollIntoView({behavior:"smooth",block:"center"});}}
+ });
 document.addEventListener("DOMContentLoaded",()=>{
  $("profile-search")?.addEventListener("input",renderAllProfiles);
  $("add-investigation")?.addEventListener("click",()=>openEditor("investigations"));
