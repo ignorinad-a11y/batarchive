@@ -126,7 +126,6 @@ function renderNotifications() {
 const STORAGE = {
     archives: "wayne_archives_v2",
     operations: "wayne_operations_v2",
-    notes: "wayne_notes_v2",
     evidence: "wayne_evidence_v2",
     secrets: "wayne_secrets_v2",
     medical: "wayne_medical_v2",
@@ -279,7 +278,7 @@ async function syncCollectionToCloud(key) {
 
 
 const PB_COLLECTIONS = {
-    archives:"archives", operations:"operations", notes:"notes", evidence:"evidence",
+    archives:"archives", operations:"operations", evidence:"evidence",
     secrets:"secrets", medical:"medical", alerts:"alerts", investigations:"investigations",
     policeWave:"policeWave", patrols:"patrols", lab:"lab", activity:"activity", locations:"locations"
 };
@@ -458,6 +457,7 @@ async function login(event) {
         if ($("admin-users-button")) $("admin-users-button").hidden = !isAdmin();
         logActivity("Выполнен вход в систему");
         await loadCloudCollections();
+        await loadCharacterProfiles();
         startNotificationRefresh();
         refreshAll();
     } catch (error) {
@@ -724,6 +724,7 @@ function openEditor(collection, record = null) {
             ["Категория", "category"],
             ["Статус дела", "status"],
             ["Теги (через запятую)", "tags"],
+            ["Дополнительные лица (без ссылки на профиль)", "additionalCharacters", "textarea"],
             ["Связанные документы / ID", "relatedDocuments", "textarea"],
             ["Текст документа", "text", "textarea"]
         ],
@@ -732,6 +733,7 @@ function openEditor(collection, record = null) {
             ["Название миссии", "title"],
             ["Ответственный командир", "lead"],
             ["Участники миссии (имена через запятую)", "team"],
+            ["Дополнительные лица (без ссылки на профиль)", "additionalCharacters", "textarea"],
             ["Распределение ролей (имя: роль)", "roles", "textarea"],
             ["Район проведения", "area"],
             ["Маршрут / контрольные точки", "route", "textarea"],
@@ -760,7 +762,7 @@ function openEditor(collection, record = null) {
         evidence: [
             ["Название улики", "title"], ["Категория", "category"], ["Статус", "status"],
             ["Связанная операция", "operationTitle"], ["ID операции", "operationId"], ["Связанное дело / ID", "case"],
-            ["Персонажи", "relatedCharacters", "textarea"], ["Подозреваемые", "suspects", "textarea"],
+            ["Персонажи", "relatedCharacters", "textarea"], ["Дополнительные лица (без ссылки на профиль)", "additionalCharacters", "textarea"], ["Подозреваемые", "suspects", "textarea"],
             ["Место обнаружения", "location"], ["Дата / период", "foundDate"], ["Комиксная основа", "comicReference"],
             ["Ссылка на изображение (URL)", "imageUrl"], ["Описание", "description", "textarea"],
             ["Экспертизы / результаты", "examinations", "textarea"], ["Цепочка хранения", "custodyChain", "textarea"]
@@ -791,14 +793,14 @@ function openEditor(collection, record = null) {
         investigations: [
             ["Название расследования","title"],["Статус","status"],["Приоритет","priority"],["Район / место","area"],
             ["Ответственный","lead"],["Срок следующего действия","dueDate","date"],
-            ["Связанные лица / улики / архивы","links","textarea"],["Персонажи (имена через запятую)","relatedCharacters","textarea"],["ID связанных дел","relatedCases","textarea"],["ID связанных улик","relatedEvidence","textarea"],["Рабочая гипотеза","hypothesis","textarea"],
+            ["Связанные лица / улики / архивы","links","textarea"],["Персонажи (имена через запятую)","relatedCharacters","textarea"],["Дополнительные лица (без ссылки на профиль)","additionalCharacters","textarea"],["ID связанных дел","relatedCases","textarea"],["ID связанных улик","relatedEvidence","textarea"],["Рабочая гипотеза","hypothesis","textarea"],
             ["Следующий шаг","nextStep","textarea"],["Хронология / заметки","caseNotes","textarea"]
         ],
         policeWave: [
-            ["Сообщение диспетчерской","title"],["Уровень угрозы","level"],["Район","area"],["Описание / радиопереговоры","description","textarea"]
+            ["Сообщение диспетчерской","title"],["Уровень угрозы","level"],["Район","area"],["Дополнительные лица (без ссылки на профиль)","additionalCharacters","textarea"],["Описание / радиопереговоры","description","textarea"]
         ],
         patrols: [
-            ["Название патруля","title"],["Участники","members"],["Район / маршрут","route"],
+            ["Название патруля","title"],["Участники","members"],["Дополнительные лица (без ссылки на профиль)","additionalCharacters","textarea"],["Район / маршрут","route"],
             ["Время выхода","startTime"],["Время возвращения","endTime"],["Статус","status"],["Отчёт","report","textarea"]
         ],
         lab: [
@@ -917,7 +919,7 @@ function openEditor(collection, record = null) {
         const people = [...allHeroes(), ...allVillains()];
         const picker = document.createElement("div");
         picker.className = "editor-field archive-people-picker";
-        picker.innerHTML = `<label for="archive-people-search">ДЕЙСТВУЮЩИЕ ЛИЦА</label><input id="archive-people-search" type="search" placeholder="Найти персонажа..."><div class="archive-people-options">${people.map(person => `<label><input type="checkbox" name="characters" value="${escapeHTML(person.name)}"> ${escapeHTML(person.name)}</label>`).join("")}</div>`;
+        picker.innerHTML = `<label for="archive-people-search">ДЕЙСТВУЮЩИЕ ЛИЦА ИЗ БАЗЫ</label><input id="archive-people-search" type="search" placeholder="Найти персонажа..."><small>Выберите существующие профили. Для остальных используйте поле «Дополнительные лица» — они будут указаны без ссылки на профиль.</small><div class="archive-people-options">${people.map(person => `<label><input type="checkbox" name="characters" value="${escapeHTML(person.name)}" ${(record?.characters || []).includes(person.name) ? "checked" : ""}> ${escapeHTML(person.name)}</label>`).join("")}</div>`;
         fields.appendChild(picker);
         picker.querySelector("#archive-people-search").addEventListener("input", e => {
             picker.querySelectorAll(".archive-people-options label").forEach(label => label.hidden = !label.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
@@ -968,12 +970,12 @@ function compressImage(file) {
         reader.onerror = reject;
         reader.onload = () => {
             image.onload = () => {
-                const scale = Math.min(1, 1400 / Math.max(image.width, image.height));
+                const scale = Math.min(1, 900 / Math.max(image.width, image.height));
                 const canvas = document.createElement("canvas");
                 canvas.width = Math.max(1, Math.round(image.width * scale));
                 canvas.height = Math.max(1, Math.round(image.height * scale));
                 canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
-                resolve(canvas.toDataURL("image/jpeg", 0.78));
+                resolve(canvas.toDataURL("image/jpeg", 0.68));
             };
             image.onerror = reject;
             image.src = reader.result;
@@ -1336,6 +1338,7 @@ function renderArchives() {
             <h3>${escapeHTML(record.title || "Без названия")}</h3>
             ${(record.tags||"").trim()?`<p class="wa-meta-line"><b>ТЕГИ:</b> ${escapeHTML(record.tags)}</p>`:""}
             ${(record.relatedDocuments||"").trim()?`<p class="wa-meta-line"><b>СВЯЗАННЫЕ ДОКУМЕНТЫ:</b> ${escapeHTML(record.relatedDocuments)}</p>`:""}
+            ${(record.additionalCharacters||"").trim()?`<div class="archive-cast archive-unlinked-cast"><small>ДОПОЛНИТЕЛЬНЫЕ ЛИЦА · БЕЗ ПРОФИЛЕЙ</small><p>${escapeHTML(record.additionalCharacters)}</p></div>`:""}
             <p class="archive-document-text">${linkedArchiveText(record.text || "")}</p>
             ${(record.characters || []).length ? `<div class="archive-cast"><small>ДЕЙСТВУЮЩИЕ ЛИЦА</small><p>${record.characters.map(name => `<button type="button" class="archive-person-link" data-person-link="${escapeHTML(name)}" data-person-tab="${[...allHeroes()].some(p=>p.name===name)?"heroes":"villains"}">${escapeHTML(name)}</button>`).join(" · ")}</p></div>` : ""}
             ${photos ? `<div class="record-gallery">${photos}</div>` : ""}
@@ -1404,6 +1407,7 @@ function renderOperations() {
                 <div><small>ДЕДЛАЙН</small><b class="${isLate?"late-text":""}">${short(r.deadline || r.endTime, "Не задан")}${isLate?" · ПРОСРОЧЕНО":""}</b></div>
             </div>
             <p><b>УЧАСТНИКИ (${members.length}):</b> ${short(r.team)}</p>
+            ${(r.additionalCharacters||"").trim()?`<p class="wa-meta-line"><b>ДОПОЛНИТЕЛЬНЫЕ ЛИЦА · БЕЗ ПРОФИЛЕЙ:</b> ${short(r.additionalCharacters)}</p>`:""}
             <p><b>МАРШРУТ:</b> ${short(r.route || r.area)}</p>
             <p><b>СНАРЯЖЕНИЕ:</b> ${short(r.equipment)}</p>
             <p><b>ЗАДАЧИ:</b> ${short(r.tasks)}</p>
@@ -1886,22 +1890,22 @@ function renderEquipment() {
 ========================================= */
 
 const heroes = [
-    { name: "Брюс Уэйн", alias: "BATMAN", role: "Основатель Бэт-семьи · Детектив · Стратег", status: "Активен", description: "Главный координатор операций Готэма. Известен аналитическим мышлением, подготовкой в боевых искусствах и многоуровневым планированием.", skills: "Детективная работа, тактика, инженерия, рукопашный бой, управление ресурсами.", base: "Бэт-пещера", notes: "Приоритетный контакт для стратегических решений." },
-    { name: "Тим Дрейк", alias: "RED ROBIN", role: "Аналитик · Технологический специалист", status: "Активен", description: "Один из лучших детективных умов команды. Специализируется на анализе данных, цифровых следах и координации расследований.", skills: "Криптоанализ, программирование, дедукция, тактическое планирование.", base: "Бэт-пещера / Готэм", notes: "Ведёт технические расследования и анализ связей." },
-    { name: "Дэмиан Уэйн", alias: "ROBIN", role: "Полевой оперативник", status: "Активен", description: "Сын Брюса Уэйна, воспитан Лигой Теней. Обладает исключительной дисциплиной и подготовкой, иногда действует импульсивно.", skills: "Боевые искусства, скрытность, холодное оружие, выслеживание.", base: "Бэт-пещера", notes: "Назначать задачи с чёткими рамками и протоколом связи." },
-    { name: "Дик Грейсон", alias: "NIGHTWING", role: "Полевой лидер · Акробат", status: "Активен", description: "Бывший первый Робин. Работает в Блэдхейвене и Готэме, поддерживает команду как опытный лидер и посредник.", skills: "Акробатика, рукопашный бой, лидерство, расследования.", base: "Блэдхейвен / Готэм", notes: "Связной между независимыми командами." },
-    { name: "Джейсон Тодд", alias: "RED HOOD", role: "Оперативник · Тактик", status: "Активен", description: "Бывший Робин, предпочитает автономный стиль работы. Имеет сложную историю отношений с Бэтменом, но остаётся важным союзником.", skills: "Тактика, рукопашный бой, наблюдение, криминальные сети.", base: "Готэм", notes: "Согласовывать правила применения силы до операции." },
-    { name: "Барбара Гордон", alias: "ORACLE / BATGIRL", role: "Разведка · Кибербезопасность", status: "Активен", description: "Ключевой информационный центр команды. Организует защищённую связь, анализирует городские камеры и координирует полевые группы.", skills: "Хакерская экспертиза, OSINT, координация, расследования.", base: "Часовая башня", notes: "Основной канал дистанционной поддержки." },
-    { name: "Альфред Пенниуорт", alias: "ALFRED", role: "Медицинская поддержка · Логистика", status: "Активен", description: "Многолетний доверенный человек семьи Уэйнов. Поддерживает инфраструктуру пещеры, оказывает первую помощь и обеспечивает команду.", skills: "Медицина, логистика, безопасность, кризисная поддержка.", base: "Бэт-пещера / Поместье Уэйнов", notes: "Контакт для медицинских и бытовых чрезвычайных ситуаций." },
-    { name: "Стефани Браун", alias: "SPOILER", role: "Разведка · Полевой оперативник", status: "Активна", description: "Героиня, известная находчивостью и настойчивостью. Работала под несколькими именами и неоднократно помогала Бэт-семье.", skills: "Скрытность, наблюдение, импровизация, расследования.", base: "Готэм", notes: "Эффективна в операциях по сбору информации." },
-    { name: "Кассандра Кейн", alias: "ORPHAN / BATGIRL", role: "Элитный боец · Скрытное проникновение", status: "Активна", description: "Воспитана как оружие и обучена читать движения тела. Со временем стала одним из самых надёжных защитников Готэма.", skills: "Рукопашный бой, чтение языка тела, скрытность, перехват.", base: "Готэм / Бэт-пещера", notes: "Предпочитает краткую и точную коммуникацию." },
-    { name: "Дюк Томас", alias: "THE SIGNAL", role: "Дневной патруль · Метачеловек", status: "Активен", description: "Оперативник, действующий преимущественно днём. Его способности связаны с восприятием света и визуальной информации.", skills: "Патрулирование, расследование, тактика, особое зрительное восприятие.", base: "Готэм", notes: "Полезен для дневных операций и наблюдения." },
-    { name: "Кейт Кейн", alias: "BATWOMAN", role: "Независимый союзник · Тактическая подготовка", status: "Активна", description: "Опытный боец с военной подготовкой. Действует самостоятельно, но может сотрудничать с Бэт-семьёй в общих делах.", skills: "Военная тактика, рукопашный бой, разведка, планирование.", base: "Готэм", notes: "Согласовывать зоны ответственности заранее." },
-    { name: "Люк Фокс", alias: "BATWING", role: "Инженер · Полевой оперативник", status: "Активен", description: "Специалист Wayne Enterprises, использующий высокотехнологичную броню и оборудование. Совмещает инженерные навыки с полевой работой.", skills: "Инженерия, пилотирование, диагностика систем, тактика.", base: "Готэм / Wayne Enterprises", notes: "Контакт по вопросам высокотехнологичного оснащения." },
-    { name: "Люциус Фокс", alias: "WAYNE ENTERPRISES", role: "Научный консультант · Управление технологиями", status: "Активен", description: "Руководитель и ключевой технологический партнёр Wayne Enterprises. Обеспечивает разработку и обслуживание оборудования.", skills: "Инженерия, управление разработками, корпоративная безопасность.", base: "Wayne Enterprises", notes: "Доступ к техническим проектам согласовывается отдельно." },
-    { name: "Селина Кайл", alias: "CATWOMAN", role: "Союзник переменного статуса · Инфильтрация", status: "Независимый союзник", description: "Опытная воровка и информатор, чьи интересы часто пересекаются с защитой Готэма. Доверие зависит от конкретной операции.", skills: "Акробатика, скрытность, проникновение, работа с криминальными контактами.", base: "Готэм", notes: "Проверять актуальность договорённостей перед совместными действиями." },
-    { name: "Лесли Томпкинс", alias: "MEDICAL SUPPORT", role: "Врач · Гуманитарная поддержка", status: "Союзник", description: "Врач, оказывающая помощь жителям Готэма и людям, оказавшимся вне официальной системы поддержки.", skills: "Медицина, травматология, кризисная помощь, социальная поддержка.", base: "Клиника в Готэме", notes: "Медицинские сведения передавать только по необходимости." },
-    { name: "Харпер Роу", alias: "BLUEBIRD", role: "Технический специалист · Электроника", status: "Союзник", description: "Изобретательница и технарь, способная быстро адаптировать оборудование и создавать нестандартные решения.", skills: "Электроника, ремонт, инженерные импровизации, работа с гаджетами.", base: "Готэм", notes: "Привлекать к нестандартным техническим задачам." }
+    { name: "Брюс Уэйн", alias: "BATMAN", role: "Основатель Бэт-семьи · Детектив · Стратег", status: "Активен", description: "Главный координатор операций Готэма. Известен аналитическим мышлением, подготовкой в боевых искусствах и многоуровневым планированием.", skills: "Детективная работа, тактика, инженерия, рукопашный бой, управление ресурсами.", base: "Бэт-пещера" },
+    { name: "Тим Дрейк", alias: "RED ROBIN", role: "Аналитик · Технологический специалист", status: "Активен", description: "Один из лучших детективных умов команды. Специализируется на анализе данных, цифровых следах и координации расследований.", skills: "Криптоанализ, программирование, дедукция, тактическое планирование.", base: "Бэт-пещера / Готэм" },
+    { name: "Дэмиан Уэйн", alias: "ROBIN", role: "Полевой оперативник", status: "Активен", description: "Сын Брюса Уэйна, воспитан Лигой Теней. Обладает исключительной дисциплиной и подготовкой, иногда действует импульсивно.", skills: "Боевые искусства, скрытность, холодное оружие, выслеживание.", base: "Бэт-пещера" },
+    { name: "Дик Грейсон", alias: "NIGHTWING", role: "Полевой лидер · Акробат", status: "Активен", description: "Бывший первый Робин. Работает в Блэдхейвене и Готэме, поддерживает команду как опытный лидер и посредник.", skills: "Акробатика, рукопашный бой, лидерство, расследования.", base: "Блэдхейвен / Готэм" },
+    { name: "Джейсон Тодд", alias: "RED HOOD", role: "Оперативник · Тактик", status: "Активен", description: "Бывший Робин, предпочитает автономный стиль работы. Имеет сложную историю отношений с Бэтменом, но остаётся важным союзником.", skills: "Тактика, рукопашный бой, наблюдение, криминальные сети.", base: "Готэм" },
+    { name: "Барбара Гордон", alias: "ORACLE / BATGIRL", role: "Разведка · Кибербезопасность", status: "Активен", description: "Ключевой информационный центр команды. Организует защищённую связь, анализирует городские камеры и координирует полевые группы.", skills: "Хакерская экспертиза, OSINT, координация, расследования.", base: "Часовая башня" },
+    { name: "Альфред Пенниуорт", alias: "ALFRED", role: "Медицинская поддержка · Логистика", status: "Активен", description: "Многолетний доверенный человек семьи Уэйнов. Поддерживает инфраструктуру пещеры, оказывает первую помощь и обеспечивает команду.", skills: "Медицина, логистика, безопасность, кризисная поддержка.", base: "Бэт-пещера / Поместье Уэйнов" },
+    { name: "Стефани Браун", alias: "SPOILER", role: "Разведка · Полевой оперативник", status: "Активна", description: "Героиня, известная находчивостью и настойчивостью. Работала под несколькими именами и неоднократно помогала Бэт-семье.", skills: "Скрытность, наблюдение, импровизация, расследования.", base: "Готэм" },
+    { name: "Кассандра Кейн", alias: "ORPHAN / BATGIRL", role: "Элитный боец · Скрытное проникновение", status: "Активна", description: "Воспитана как оружие и обучена читать движения тела. Со временем стала одним из самых надёжных защитников Готэма.", skills: "Рукопашный бой, чтение языка тела, скрытность, перехват.", base: "Готэм / Бэт-пещера" },
+    { name: "Дюк Томас", alias: "THE SIGNAL", role: "Дневной патруль · Метачеловек", status: "Активен", description: "Оперативник, действующий преимущественно днём. Его способности связаны с восприятием света и визуальной информации.", skills: "Патрулирование, расследование, тактика, особое зрительное восприятие.", base: "Готэм" },
+    { name: "Кейт Кейн", alias: "BATWOMAN", role: "Независимый союзник · Тактическая подготовка", status: "Активна", description: "Опытный боец с военной подготовкой. Действует самостоятельно, но может сотрудничать с Бэт-семьёй в общих делах.", skills: "Военная тактика, рукопашный бой, разведка, планирование.", base: "Готэм" },
+    { name: "Люк Фокс", alias: "BATWING", role: "Инженер · Полевой оперативник", status: "Активен", description: "Специалист Wayne Enterprises, использующий высокотехнологичную броню и оборудование. Совмещает инженерные навыки с полевой работой.", skills: "Инженерия, пилотирование, диагностика систем, тактика.", base: "Готэм / Wayne Enterprises" },
+    { name: "Люциус Фокс", alias: "WAYNE ENTERPRISES", role: "Научный консультант · Управление технологиями", status: "Активен", description: "Руководитель и ключевой технологический партнёр Wayne Enterprises. Обеспечивает разработку и обслуживание оборудования.", skills: "Инженерия, управление разработками, корпоративная безопасность.", base: "Wayne Enterprises" },
+    { name: "Селина Кайл", alias: "CATWOMAN", role: "Союзник переменного статуса · Инфильтрация", status: "Независимый союзник", description: "Опытная воровка и информатор, чьи интересы часто пересекаются с защитой Готэма. Доверие зависит от конкретной операции.", skills: "Акробатика, скрытность, проникновение, работа с криминальными контактами.", base: "Готэм" },
+    { name: "Лесли Томпкинс", alias: "MEDICAL SUPPORT", role: "Врач · Гуманитарная поддержка", status: "Союзник", description: "Врач, оказывающая помощь жителям Готэма и людям, оказавшимся вне официальной системы поддержки.", skills: "Медицина, травматология, кризисная помощь, социальная поддержка.", base: "Клиника в Готэме" },
+    { name: "Харпер Роу", alias: "BLUEBIRD", role: "Технический специалист · Электроника", status: "Союзник", description: "Изобретательница и технарь, способная быстро адаптировать оборудование и создавать нестандартные решения.", skills: "Электроника, ремонт, инженерные импровизации, работа с гаджетами.", base: "Готэм" }
 ];
 
 /* Внутренние медицинские досье WAYNE ARCHIVE.
@@ -2068,13 +2072,42 @@ function seedMedicalDossiers(){
  });
  if(changed)save("medical");
 }
+const CHARACTER_PROFILES_COLLECTION = "character_profiles";
+const ORDINARY_FACES_KEY = "wayne_ordinary_faces_v1";
+let ordinaryFaces = readCustomProfiles(ORDINARY_FACES_KEY);
+async function saveCharacterProfile(item) {
+    if (!pb?.authStore?.isValid) throw new Error("Нет активной сессии PocketBase.");
+    const payload = {...item};
+    delete payload.id; delete payload.collectionId; delete payload.collectionName; delete payload.expand;
+    const saved = await pb.collection(CHARACTER_PROFILES_COLLECTION).create(payload);
+    const normalized = {...saved};
+    if (item.kind === "hero") { customHeroes.push(normalized); localStorage.setItem(CUSTOM_HEROES_KEY, JSON.stringify(customHeroes)); }
+    else if (item.kind === "villain") { customVillains.push(normalized); localStorage.setItem(CUSTOM_VILLAINS_KEY, JSON.stringify(customVillains)); }
+    else { ordinaryFaces.push(normalized); localStorage.setItem(ORDINARY_FACES_KEY, JSON.stringify(ordinaryFaces)); }
+    return normalized;
+}
+async function loadCharacterProfiles() {
+    if (!pb?.authStore?.isValid) return;
+    try {
+        const rows = await pb.collection(CHARACTER_PROFILES_COLLECTION).getFullList({sort:"-created"});
+        customHeroes = rows.filter(r=>r.kind==="hero").map(({notes,...r})=>r);
+        customVillains = rows.filter(r=>r.kind==="villain").map(({caution,...r})=>r);
+        ordinaryFaces = rows.filter(r=>r.kind==="ordinary");
+        localStorage.setItem(CUSTOM_HEROES_KEY,JSON.stringify(customHeroes));
+        localStorage.setItem(CUSTOM_VILLAINS_KEY,JSON.stringify(customVillains));
+        localStorage.setItem(ORDINARY_FACES_KEY,JSON.stringify(ordinaryFaces));
+    } catch(error) {
+        console.error("PocketBase: не удалось загрузить character_profiles",error);
+        alert("Не удалось загрузить коллекцию character_profiles. Создайте её в PocketBase и проверьте List/View API Rule.");
+    }
+}
 const CUSTOM_HEROES_KEY="wayne_custom_heroes_v1", CUSTOM_VILLAINS_KEY="wayne_custom_villains_v1";
 function readCustomProfiles(key){try{return JSON.parse(localStorage.getItem(key)||"[]")}catch(_){return []}}
 let customHeroes=readCustomProfiles(CUSTOM_HEROES_KEY), customVillains=readCustomProfiles(CUSTOM_VILLAINS_KEY);
 const PROFILE_OVERRIDES_KEY="wayne_profile_overrides_v1";
 function readProfileOverrides(){try{return JSON.parse(localStorage.getItem(PROFILE_OVERRIDES_KEY)||"{}")}catch(_){return {}}}
 function applyProfileOverrides(list,kind){const overrides=readProfileOverrides();return list.map(person=>({...person,...(overrides[`${kind}:${person.name}`]||{})}));}
-function allHeroes(){return applyProfileOverrides([...heroes,...externalAllies.map(a=>({...a,status:"Внешний союзник",description:"Союзный контакт. Архивная учётная запись не предоставлена.",skills:"Совместные операции и обмен информацией по согласованию.",base:"Вне Готэма",notes:"NO ARCHIVE ACCESS",portrait:a.portrait||heroPortraits[a.name]})),...customHeroes],"hero")}
+function allHeroes(){return applyProfileOverrides([...heroes,...externalAllies.map(a=>({...a,status:"Внешний союзник",description:"Союзный контакт. Архивная учётная запись не предоставлена.",skills:"Совместные операции и обмен информацией по согласованию.",base:"Вне Готэма",portrait:a.portrait||heroPortraits[a.name]})),...customHeroes],"hero")}
 function allVillains(){return applyProfileOverrides([...villains,...customVillains],"villain")}
 
 /* Единые фирменные окна редактирования WAYNE ARCHIVE */
@@ -2083,9 +2116,9 @@ function showStyledForm(title, fields, options = {}) {
   const overlay=document.createElement("div"); overlay.className="modal show wa-custom-modal";
   overlay.innerHTML=`<div class="modal-window wa-custom-window" role="dialog" aria-modal="true"><div class="wa-custom-heading"><span class="system-label">WAYNE ARCHIVE // DATA EDITOR</span><h2>${escapeHTML(title)}</h2></div><form class="wa-custom-form"><div class="wa-custom-fields"></div><div class="modal-actions"><button type="button" class="secondary-button wa-custom-cancel">ОТМЕНА</button><button type="submit" class="primary-button">ПРИМЕНИТЬ</button></div></form></div>`;
   const host=overlay.querySelector(".wa-custom-fields");
-  fields.forEach(([label,name,value="",type="text",placeholder=""],i)=>{const wrap=document.createElement("div");wrap.className="editor-field";const id=`wa-field-${i}`;const lab=document.createElement("label");lab.htmlFor=id;lab.textContent=label;wrap.appendChild(lab);const c=type==="textarea"?document.createElement("textarea"):document.createElement("input");if(type!=="textarea")c.type=type;c.id=id;c.name=name;c.value=value??"";c.placeholder=placeholder;if(options.requiredFirst&&i===0)c.required=true;wrap.appendChild(c);host.appendChild(wrap);});
+  fields.forEach(([label,name,value="",type="text",placeholder=""],i)=>{const wrap=document.createElement("div");wrap.className="editor-field";const id=`wa-field-${i}`;const lab=document.createElement("label");lab.htmlFor=id;lab.textContent=label;wrap.appendChild(lab);const c=type==="textarea"?document.createElement("textarea"):document.createElement("input");if(type!=="textarea")c.type=type;c.id=id;c.name=name;if(type!=="file")c.value=value??"";else c.accept="image/*";c.placeholder=placeholder;if(options.requiredFirst&&i===0)c.required=true;wrap.appendChild(c);host.appendChild(wrap);});
   const done=v=>{overlay.remove();resolve(v);};overlay.querySelector(".wa-custom-cancel").onclick=()=>done(null);overlay.addEventListener("click",e=>{if(e.target===overlay)done(null);});
-  overlay.querySelector("form").onsubmit=e=>{e.preventDefault();const d={};new FormData(e.currentTarget).forEach((v,k)=>d[k]=String(v).trim());if(options.requiredFirst&&!d[fields[0][1]]){e.currentTarget.elements[fields[0][1]].focus();return;}done(d);};
+  overlay.querySelector("form").onsubmit=e=>{e.preventDefault();const d={};new FormData(e.currentTarget).forEach((v,k)=>{if(v instanceof File){if(v.size)d[k]=v;}else d[k]=String(v).trim();});if(options.requiredFirst&&!d[fields[0][1]]){e.currentTarget.elements[fields[0][1]].focus();return;}done(d);};
   document.body.appendChild(overlay);overlay.querySelector("input,textarea")?.focus();
  });
 }
@@ -2096,9 +2129,18 @@ function showStyledConfirm(title,message,applyLabel="ПРИМЕНИТЬ"){
 async function editProfile(kind,name){
  if(currentUser!=="Брюс Уэйн"){alert("Редактирование досье доступно только Брюсу Уэйну.");return;}
  const hero=kind==="hero", person=(hero?allHeroes():allVillains()).find(p=>p.name===name);if(!person)return;
- const fields=hero?[["Позывной","alias",person.alias],["Роль / специализация","role",person.role],["Статус","status",person.status],["Описание","description",person.description,"textarea"],["Компетенции","skills",person.skills,"textarea"],["База / район","base",person.base],["Примечание","notes",person.notes,"textarea"],["Родственные связи","family",person.family,"textarea"],["Статус присутствия","presence",person.presence],["URL портрета","portrait",person.portrait]]:[["Уровень угрозы","threat",person.threat],["Тип угрозы","type",person.type],["Описание","description",person.description,"textarea"],["Известные методы","methods",person.methods,"textarea"],["Статус","status",person.status],["Протокол осторожности","caution",person.caution,"textarea"],["Родственные связи","family",person.family,"textarea"],["Статус присутствия","presence",person.presence],["URL портрета","portrait",person.portrait]];
+ const fields=hero?[["Позывной","alias",person.alias],["Роль / специализация","role",person.role],["Статус","status",person.status],["Описание","description",person.description,"textarea"],["Компетенции","skills",person.skills,"textarea"],["База / район","base",person.base],["Родственные связи","family",person.family,"textarea"],["Статус присутствия","presence",person.presence],["Добавить / заменить фото","portraitFile","","file"]]:[["Уровень угрозы","threat",person.threat],["Тип угрозы","type",person.type],["Описание","description",person.description,"textarea"],["Известные методы","methods",person.methods,"textarea"],["Статус","status",person.status],["Родственные связи","family",person.family,"textarea"],["Статус присутствия","presence",person.presence],["Добавить / заменить фото","portraitFile","","file"]];
  const changes=await showStyledForm(`РЕДАКТИРОВАНИЕ ДОСЬЕ: ${name}`,fields);if(!changes)return;
- const overrides=readProfileOverrides();overrides[`${kind}:${name}`]={...(overrides[`${kind}:${name}`]||{}),...changes,updatedAt:timestamp(),updatedBy:currentUser};localStorage.setItem(PROFILE_OVERRIDES_KEY,JSON.stringify(overrides));
+ if(changes.portraitFile){changes.portrait=await compressImage(changes.portraitFile);delete changes.portraitFile;}
+ if(person.collectionId && person.id && /^[a-z0-9]{15}$/.test(person.id)) {
+   try {
+     const saved=await pb.collection(CHARACTER_PROFILES_COLLECTION).update(person.id,{...changes,updatedAt:timestamp(),updatedBy:currentUser});
+     const target=hero?customHeroes:customVillains, idx=target.findIndex(x=>x.id===person.id); if(idx>=0)target[idx]={...target[idx],...saved};
+     localStorage.setItem(hero?CUSTOM_HEROES_KEY:CUSTOM_VILLAINS_KEY,JSON.stringify(target));
+   } catch(error) { console.error(error); alert("Не удалось обновить профиль в PocketBase."); return; }
+ } else {
+   const overrides=readProfileOverrides();overrides[`${kind}:${name}`]={...(overrides[`${kind}:${name}`]||{}),...changes,updatedAt:timestamp(),updatedBy:currentUser};localStorage.setItem(PROFILE_OVERRIDES_KEY,JSON.stringify(overrides));
+ }
  logActivity(`Обновлено досье ${hero?"союзника":"противника"}: ${name}`);hero?renderHeroes():renderVillains();
 }
 document.addEventListener("click",event=>{const btn=event.target.closest("[data-edit-profile]");if(!btn)return;editProfile(btn.dataset.profileKind,btn.dataset.editProfile);});
@@ -2112,21 +2154,22 @@ const externalAllies=[
  {name:"Оливер Куин",alias:"GREEN ARROW",role:"Старсити · Стрелок и стратег"},
  {name:"Артур Карри",alias:"AQUAMAN",role:"Атлантида · Лига справедливости"},
  {name:"Джон Джонс",alias:"MARTIAN MANHUNTER",role:"Лига справедливости · Марсианский телепат"},
- {name:"Затанна Затара",alias:"ZATANNA",role:"Магическая поддержка"}
+ {name:"Затанна Затара",alias:"ZATANNA",role:"Магическая поддержка"},
+ {name:"Джеймс Гордон",alias:"COMMISSIONER GORDON",role:"Комиссар GCPD · Связь с полицией Готэма"}
 ];
 seedMedicalDossiers();
 function renderExternalAllies(){ /* Внешние союзники отображаются в общем списке */ }
 async function addProfile(kind){
  if(!currentUser){alert("Сначала войдите в систему.");return}
  const hero=kind==="hero";
- const fields=[["Имя","name","","text"],["Позывной / псевдоним","alias","UNKNOWN"],[hero?"Роль / специализация":"Тип угрозы","role","Не классифицировано"],["Краткое описание","description","","textarea"],[hero?"Компетенции":"Известные методы","extra1","Неизвестно","textarea"],[hero?"База / район":"Статус","extra2","Неизвестно"],[hero?"Примечание":"Протокол осторожности","extra3","","textarea"],["Родственные связи","family","","textarea"],["Статус присутствия","presence","Неизвестно"],["URL портрета","portrait",""]];
+ const fields=[["Имя","name","","text"],["Позывной / псевдоним","alias","UNKNOWN"],[hero?"Роль / специализация":"Тип угрозы","role","Не классифицировано"],["Краткое описание","description","","textarea"],[hero?"Компетенции":"Известные методы","extra1","Неизвестно","textarea"],[hero?"База / район":"Статус","extra2","Неизвестно"],["Родственные связи","family","","textarea"],["Статус присутствия","presence","Неизвестно"],["ФОТО ПРОФИЛЯ (ЗАГРУЗИТЬ ФАЙЛ)","portraitFile","","file"]];
  const v=await showStyledForm(hero?"НОВЫЙ СОЮЗНИК":"НОВЫЙ ПРОТИВНИК",fields,{requiredFirst:true});if(!v)return;
- const {name,alias,role,description,extra1,extra2,extra3,family,presence,portrait}=v;
- const item=hero?{id:makeId(),name:name.trim(),alias:alias||"UNKNOWN",role:role||"Не классифицировано",status:"Активен",description,skills:extra1,base:extra2,notes:extra3,family,presence,portrait}:{id:makeId(),name:name.trim(),threat:"СРЕДНИЙ",type:role||"Не классифицировано",description,methods:extra1,status:extra2,caution:extra3,family,presence,portrait};
+ const {name,alias,role,description,extra1,extra2,family,presence,portraitFile}=v;
+ const portrait=portraitFile?await compressImage(portraitFile):"";
+ const item=hero?{id:makeId(),name:name.trim(),alias:alias||"UNKNOWN",role:role||"Не классифицировано",status:"Активен",description,skills:extra1,base:extra2,family,presence,portrait}:{id:makeId(),name:name.trim(),threat:"СРЕДНИЙ",type:role||"Не классифицировано",description,methods:extra1,status:extra2,family,presence,portrait};
  const list=hero?customHeroes:customVillains;if(list.concat(hero?heroes:villains).some(x=>x.name.toLowerCase()===item.name.toLowerCase())){alert("Такой профиль уже существует.");return}
- item.approvalStatus=currentUser==="Брюс Уэйн"?"approved":"pending";item.submittedBy=currentUser;
- if(item.approvalStatus==="approved"){list.push(item);localStorage.setItem(hero?CUSTOM_HEROES_KEY:CUSTOM_VILLAINS_KEY,JSON.stringify(list));}
- else{const queue=readCustomProfiles("wayne_profile_approval_queue_v1");queue.unshift({...item,kind:hero?"hero":"villain"});localStorage.setItem("wayne_profile_approval_queue_v1",JSON.stringify(queue));alert("Заявка отправлена Брюсу Уэйну на согласование. Профиль появится после одобрения.");return;}
+ item.kind=hero?"hero":"villain";item.submittedBy=currentUser;item.createdById=currentAuthRecord?.id||"";
+ try { await saveCharacterProfile(item); } catch(error) { console.error(error); alert("Не удалось сохранить профиль в PocketBase. Проверьте коллекцию character_profiles и её Create API Rule."); return; }
  if(hero){if(!state.medical.some(r=>r.person===item.name)){state.medical.push({id:"medical-"+makeId(),person:item.name,status:"Карта создана · осмотр не внесён",date:"НЕ УКАЗАНО",description:"Автоматически созданная медицинская карта. Медицинские данные не внесены; требуется осмотр.",author:"SYSTEM"});save("medical");}renderHeroes();}else renderVillains();
  logActivity((hero?"Добавлен союзник: ":"Добавлен противник: ")+item.name);
 }
@@ -2163,7 +2206,8 @@ Object.assign(heroPortraits, {
  "Оливер Куин":"https://wallpaper.forfun.com/fetch/14/14644ff2b115600d7e9bb7bf39d33af5.jpeg",
  "Артур Карри":"https://flash.comiccruncher.com/images/characters/689e2166.jpg",
  "Затанна Затара":"https://i.pinimg.com/originals/db/a4/cb/dba4cb55ee6e15fb2edce5ed5a1b178b.jpg",
- "Джон Джонс":"https://s3.amazonaws.com/comicgeeks/characters/avatars/541.jpg"
+ "Джон Джонс":"https://s3.amazonaws.com/comicgeeks/characters/avatars/541.jpg",
+ "Джеймс Гордон":"https://static.dc.com/dc/files/default_images/Char_Thumb_JamesGordon_5c489d36ad5348.63590617.jpg?w=384"
 });
 const villainPortraits = {
  "Джокер":"https://s3.amazonaws.com/comicgeeks/characters/avatars/137558.jpg",
@@ -2178,7 +2222,7 @@ const villainPortraits = {
  "Ра'с аль Гул":"https://vignette.wikia.nocookie.net/batman/images/6/66/R_s_al_ghul_by_mikemahle-d5fojis.jpg/revision/latest?cb=20150207031425&path-prefix=es",
  "Календарник":"https://static.dc.com/dc/files/default_images/Char_Thumb_CalendarMan_60d39942591b97.30732712.jpg",
  "Глиноликий":"https://s3.amazonaws.com/comicgeeks/characters/avatars/1160.jpg?t=1771872763",
- "Чёрная Маска":"https://vignette.wikia.nocookie.net/dc-and-marvel/images/2/2a/Black_mask_by_phil_cho.png/revision/latest?cb=20190204062220",
+ "Чёрная Маска":"https://uniwersumdccomics.com.pl/wp-content/uploads/2020/02/roman-sionis-black-mask.jpg",
  "Суд Сов":"https://www.syfy.com/sites/syfy/files/styles/scale_862/public/court_of_owls_cover_slice_2.png"
 };
 const portraitPlaceholder = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 420"><rect width="320" height="420" fill="#0b2034"/><circle cx="160" cy="155" r="58" fill="none" stroke="#59c9ee" stroke-width="5"/><path d="M55 390Q65 260 160 260Q255 260 265 390" fill="none" stroke="#59c9ee" stroke-width="5"/><text x="160" y="410" fill="#a4eaff" font-size="12" text-anchor="middle">IMAGE UNAVAILABLE</text></svg>');
@@ -2206,7 +2250,6 @@ function renderHeroes() {
                     <div><small>СТАТУС ПРИСУТСТВИЯ</small><span>${escapeHTML(hero.presence || hero.status || "Неизвестен")}</span></div>
                     <div><small>КОМПЕТЕНЦИИ</small><span>${escapeHTML(hero.skills)}</span></div>
                     <div><small>БАЗА / РАЙОН</small><span>${escapeHTML(hero.base)}</span></div>
-                    <div><small>ПРИМЕЧАНИЕ</small><span>${escapeHTML(hero.notes)}</span></div>
                 </div>
             </div>
         </details>
@@ -2219,20 +2262,20 @@ function renderHeroes() {
 ========================================= */
 
 const villains = [
-    { name: "Джокер", threat: "КРИТИЧЕСКИЙ", type: "Психологический терроризм", description: "Непредсказуемый преступник, использующий хаос, провокации и психологические манипуляции. Его действия часто направлены не только на физический ущерб, но и на разрушение доверия.", methods: "Манипуляции, ловушки, токсичные вещества, массовые угрозы.", status: "Высокая активность", caution: "Не вступать в переговоры без подготовленного плана; проверять все сообщения и предметы." },
-    { name: "Харли Квинн", threat: "ВЫСОКИЙ", type: "Непредсказуемый криминальный фактор", description: "Бывший психиатр, обладающая акробатической подготовкой и нестандартной тактикой. В разные периоды выступала как противник и как независимый союзник.", methods: "Акробатика, импровизированное оружие, психологические игры.", status: "Переменный", caution: "Не считать её поведение полностью предсказуемым; оценивать контекст." },
-    { name: "Пингвин", threat: "ВЫСОКИЙ", type: "Организованная преступность", description: "Освальд Кобблпот — влиятельный криминальный посредник, использующий бизнес, связи и сеть подчинённых для контроля над районами.", methods: "Контрабанда, коррупция, оружейные сделки, криминальные связи.", status: "Сеть влияния активна", caution: "Отслеживать финансовые потоки и посредников." },
-    { name: "Загадочник", threat: "ВЫСОКИЙ", type: "Интеллектуальные преступления", description: "Эдвард Нигма оставляет головоломки и шифры, превращая расследование в публичную игру. Часто заранее планирует несколько ходов.", methods: "Шифры, загадки, цифровые ловушки, сложные сценарии.", status: "Требует наблюдения", caution: "Проверять найденные подсказки на ложные следы и вторичные угрозы." },
-    { name: "Двуликий", threat: "ВЫСОКИЙ", type: "Криминальная сеть", description: "Харви Дент — бывший окружной прокурор, чья личность и решения связаны с идеей случайности и двойственности.", methods: "Вооружённые группы, ограбления, принятие решений по жребию.", status: "Переменная активность", caution: "Не полагаться на случайные договорённости." },
-    { name: "Бэйн", threat: "КРИТИЧЕСКИЙ", type: "Стратегическая и физическая угроза", description: "Сочетает исключительную физическую силу с аналитическим мышлением. Способен изучать привычки противника и использовать его слабости.", methods: "Тактическое планирование, силовое давление, организованные группы.", status: "Высокий риск", caution: "Не вступать в прямое противостояние без командной поддержки." },
-    { name: "Пугало", threat: "ВЫСОКИЙ", type: "Химическая и психологическая угроза", description: "Джонатан Крейн применяет страх как инструмент контроля, используя токсикологические разработки и психологические эксперименты.", methods: "Токсины страха, аэрозоли, психологическое воздействие.", status: "Требует контроля", caution: "Использовать средства защиты и немедленно сообщать о возможном контакте с токсинами." },
-    { name: "Мистер Фриз", threat: "ВЫСОКИЙ", type: "Криогенные технологии", description: "Виктор Фрайс использует специализированные криогенные устройства. Его мотивы часто связаны с поиском способа спасти Нору.", methods: "Криогенное оборудование, замораживание, технологические атаки.", status: "Локализованная угроза", caution: "Учитывать экстремально низкие температуры и риск повреждения инфраструктуры." },
-    { name: "Ядовитый Плющ", threat: "КРИТИЧЕСКИЙ", type: "Биологическая угроза", description: "Памела Айсли управляет растительными организмами и использует биологические соединения. Её мотивы связаны с защитой природы, но методы могут угрожать людям.", methods: "Токсичные споры, растения, биохимические вещества.", status: "Переменный", caution: "Избегать контакта с неизвестной флорой и аэрозолями." },
-    { name: "Ра'с аль Гул", threat: "КРИТИЧЕСКИЙ", type: "Транснациональная организация", description: "Лидер Лиги Теней, обладающий многовековым влиянием, ресурсами и сетью подготовленных последователей.", methods: "Скрытые сети, стратегическое планирование, элитные бойцы.", status: "Глобальная угроза", caution: "Считать любые локальные инциденты потенциально связанными с более крупным планом." },
-    { name: "Календарник", threat: "СРЕДНИЙ", type: "Серийные преступления", description: "Джулиан Дэй использует даты, праздники и календарные символы как основу преступных сценариев.", methods: "Символические послания, заранее выбранные даты, постановочные сцены.", status: "Наблюдение", caution: "Сопоставлять инциденты с календарными событиями." },
-    { name: "Глиноликий", threat: "ВЫСОКИЙ", type: "Мимикрия и инфильтрация", description: "Способен изменять внешность и форму тела, что делает визуальную идентификацию ненадёжной.", methods: "Мимикрия, проникновение, физическая трансформация.", status: "Не подтверждён", caution: "Использовать многофакторную проверку личности." },
-    { name: "Чёрная Маска", threat: "ВЫСОКИЙ", type: "Криминальный синдикат", description: "Роман Сионис использует страх, деньги и организованное насилие для укрепления криминальной власти.", methods: "Наёмники, шантаж, подпольные сделки, коррупция.", status: "Сеть активна", caution: "Проверять связи между легальными компаниями и подставными структурами." },
-    { name: "Суд Сов", threat: "КРИТИЧЕСКИЙ", type: "Тайное общество", description: "Скрытая организация, веками влияющая на элиты Готэма. Использует сеть агентов и легендарных убийц — Талонов.", methods: "Наблюдение, политическое влияние, тайные операции.", status: "Существование подтверждено", caution: "Не считать отсутствие прямых следов доказательством отсутствия угрозы." }
+    { name: "Джокер", threat: "КРИТИЧЕСКИЙ", type: "Психологический терроризм", description: "Непредсказуемый преступник, использующий хаос, провокации и психологические манипуляции. Его действия часто направлены не только на физический ущерб, но и на разрушение доверия.", methods: "Манипуляции, ловушки, токсичные вещества, массовые угрозы.", status: "Высокая активность" },
+    { name: "Харли Квинн", threat: "ВЫСОКИЙ", type: "Непредсказуемый криминальный фактор", description: "Бывший психиатр, обладающая акробатической подготовкой и нестандартной тактикой. В разные периоды выступала как противник и как независимый союзник.", methods: "Акробатика, импровизированное оружие, психологические игры.", status: "Переменный" },
+    { name: "Пингвин", threat: "ВЫСОКИЙ", type: "Организованная преступность", description: "Освальд Кобблпот — влиятельный криминальный посредник, использующий бизнес, связи и сеть подчинённых для контроля над районами.", methods: "Контрабанда, коррупция, оружейные сделки, криминальные связи.", status: "Сеть влияния активна" },
+    { name: "Загадочник", threat: "ВЫСОКИЙ", type: "Интеллектуальные преступления", description: "Эдвард Нигма оставляет головоломки и шифры, превращая расследование в публичную игру. Часто заранее планирует несколько ходов.", methods: "Шифры, загадки, цифровые ловушки, сложные сценарии.", status: "Требует наблюдения" },
+    { name: "Двуликий", threat: "ВЫСОКИЙ", type: "Криминальная сеть", description: "Харви Дент — бывший окружной прокурор, чья личность и решения связаны с идеей случайности и двойственности.", methods: "Вооружённые группы, ограбления, принятие решений по жребию.", status: "Переменная активность" },
+    { name: "Бэйн", threat: "КРИТИЧЕСКИЙ", type: "Стратегическая и физическая угроза", description: "Сочетает исключительную физическую силу с аналитическим мышлением. Способен изучать привычки противника и использовать его слабости.", methods: "Тактическое планирование, силовое давление, организованные группы.", status: "Высокий риск" },
+    { name: "Пугало", threat: "ВЫСОКИЙ", type: "Химическая и психологическая угроза", description: "Джонатан Крейн применяет страх как инструмент контроля, используя токсикологические разработки и психологические эксперименты.", methods: "Токсины страха, аэрозоли, психологическое воздействие.", status: "Требует контроля" },
+    { name: "Мистер Фриз", threat: "ВЫСОКИЙ", type: "Криогенные технологии", description: "Виктор Фрайс использует специализированные криогенные устройства. Его мотивы часто связаны с поиском способа спасти Нору.", methods: "Криогенное оборудование, замораживание, технологические атаки.", status: "Локализованная угроза" },
+    { name: "Ядовитый Плющ", threat: "КРИТИЧЕСКИЙ", type: "Биологическая угроза", description: "Памела Айсли управляет растительными организмами и использует биологические соединения. Её мотивы связаны с защитой природы, но методы могут угрожать людям.", methods: "Токсичные споры, растения, биохимические вещества.", status: "Переменный" },
+    { name: "Ра'с аль Гул", threat: "КРИТИЧЕСКИЙ", type: "Транснациональная организация", description: "Лидер Лиги Теней, обладающий многовековым влиянием, ресурсами и сетью подготовленных последователей.", methods: "Скрытые сети, стратегическое планирование, элитные бойцы.", status: "Глобальная угроза" },
+    { name: "Календарник", threat: "СРЕДНИЙ", type: "Серийные преступления", description: "Джулиан Дэй использует даты, праздники и календарные символы как основу преступных сценариев.", methods: "Символические послания, заранее выбранные даты, постановочные сцены.", status: "Наблюдение" },
+    { name: "Глиноликий", threat: "ВЫСОКИЙ", type: "Мимикрия и инфильтрация", description: "Способен изменять внешность и форму тела, что делает визуальную идентификацию ненадёжной.", methods: "Мимикрия, проникновение, физическая трансформация.", status: "Не подтверждён" },
+    { name: "Чёрная Маска", threat: "ВЫСОКИЙ", type: "Криминальный синдикат", description: "Роман Сионис использует страх, деньги и организованное насилие для укрепления криминальной власти.", methods: "Наёмники, шантаж, подпольные сделки, коррупция.", status: "Сеть активна" },
+    { name: "Суд Сов", threat: "КРИТИЧЕСКИЙ", type: "Тайное общество", description: "Скрытая организация, веками влияющая на элиты Готэма. Использует сеть агентов и легендарных убийц — Талонов.", methods: "Наблюдение, политическое влияние, тайные операции.", status: "Существование подтверждено" }
 ];
 
 function renderVillains() {
@@ -2255,13 +2298,38 @@ function renderVillains() {
                 <div class="dossier-facts">
                     <div><small>ИЗВЕСТНЫЕ МЕТОДЫ</small><span>${escapeHTML(villain.methods)}</span></div>
                     <div><small>СТАТУС</small><span>${escapeHTML(villain.status)}</span></div>
-                    <div><small>ПРОТОКОЛ ОСТОРОЖНОСТИ</small><span>${escapeHTML(villain.caution)}</span></div>
                 </div>
             </div>
         </details>
     `).join("");
 }
 
+
+function renderOrdinaryFaces() {
+    const host=$("ordinary-faces-list"); if(!host)return;
+    host.innerHTML=ordinaryFaces.map(person=>`
+      <article class="data-card">
+        ${person.portrait?`<img class="dossier-portrait" src="${escapeHTML(person.portrait)}" alt="${escapeHTML(person.name)}">`:""}
+        <h3>${escapeHTML(person.name)}</h3>
+        <p>${escapeHTML(person.description||"Описание не добавлено.")}</p>
+        <p><b>Категория:</b> ${escapeHTML(person.category||"Не указана")}</p>
+        <p><b>Контакт / статус:</b> ${escapeHTML(person.status||"Не указан")}</p>
+      </article>`).join("") || "<p>Обычные лица пока не добавлены.</p>";
+}
+async function addOrdinaryFace() {
+    const v=await showStyledForm("НОВОЕ ЛИЦО",[
+      ["Имя","name","","text"],["Категория / отношение","category","Гражданское лицо"],
+      ["Описание","description","","textarea"],["Контакт / статус","status","Не указан"],
+      ["ФОТОГРАФИЯ (ВЫБРАТЬ ФАЙЛ)","portraitFile","","file"]
+    ],{requiredFirst:true});
+    if(!v)return;
+    try {
+      const portrait=v.portraitFile?await compressImage(v.portraitFile):"";
+      await saveCharacterProfile({id:makeId(),kind:"ordinary",name:v.name,category:v.category,description:v.description,status:v.status,portrait,createdBy:currentUser,createdById:currentAuthRecord?.id||""});
+      renderOrdinaryFaces(); logActivity("Добавлено обычное лицо: "+v.name);
+    } catch(error) { console.error(error); alert("Не удалось сохранить лицо в PocketBase. Проверьте коллекцию character_profiles и её Create API Rule."); }
+}
+$("add-ordinary-face")?.addEventListener("click",addOrdinaryFace);
 
 /* =========================================
    24. PROTOCOLS
@@ -2392,7 +2460,7 @@ function refreshAll() {
     renderExternalAllies();
 
     renderVillains();
-    renderProfileApprovalInbox();
+    renderOrdinaryFaces();
 
     renderProtocols();
     renderContactDirectory();
@@ -2404,7 +2472,7 @@ function refreshAll() {
 
 /* WAYNE ARCHIVE V14 // GLOBAL SEARCH, ENTITY LINKS, OPERATION PLANNER & AUDIT */
 const WA_SEARCH_COLLECTIONS = ["archives","operations","notes","evidence","secrets","medical","alerts","investigations","policeWave","patrols","lab"];
-const WA_COLLECTION_LABELS = {archives:"АРХИВ",operations:"ОПЕРАЦИЯ",notes:"ЗАМЕТКА",evidence:"УЛИКА",secrets:"СЕКРЕТНЫЙ ФАЙЛ",medical:"МЕДКАРТА",alerts:"ПРЕДУПРЕЖДЕНИЕ",investigations:"РАССЛЕДОВАНИЕ",policeWave:"GCPD",patrols:"ПАТРУЛЬ",lab:"ЛАБОРАТОРИЯ"};
+const WA_COLLECTION_LABELS = {archives:"АРХИВ",operations:"ОПЕРАЦИЯ",evidence:"УЛИКА",secrets:"СЕКРЕТНЫЙ ФАЙЛ",medical:"МЕДКАРТА",alerts:"ПРЕДУПРЕЖДЕНИЕ",investigations:"РАССЛЕДОВАНИЕ",policeWave:"GCPD",patrols:"ПАТРУЛЬ",lab:"ЛАБОРАТОРИЯ"};
 function waRecordText(record){return Object.entries(record||{}).filter(([k,v])=>!["attachments","historyEntries"].includes(k)&&v!=null).map(([k,v])=>typeof v==="object"?JSON.stringify(v):String(v)).join(" ").toLocaleLowerCase("ru");}
 function renderGlobalSearch(){
  const input=$("global-search-input"), host=$("global-search-results"), meta=$("global-search-meta"); if(!input||!host)return;
@@ -3462,28 +3530,7 @@ function ensureMedicalCards(){
  });
  save("medical");
 }
-function renderProfileApprovalInbox(){
- if(currentUser!=="Брюс Уэйн")return;
- let host=$("profile-approval-inbox");
- if(!host){
-   const section=$("heroes");
-   host=document.createElement("div");host.id="profile-approval-inbox";host.className="approval-inbox";
-   section?.insertBefore(host,$("heroes-list"));
- }
- const queue=readCustomProfiles("wayne_profile_approval_queue_v1");
- const container=$("profile-approval-inbox");
- if(container)container.innerHTML=queue.length?`<h3>ЗАЯВКИ НА СОГЛАСОВАНИЕ</h3>`+queue.map(item=>`<article><b>${escapeHTML(item.name)}</b><span>${item.kind==="hero"?"Союзник":"Противник"} · ${escapeHTML(item.submittedBy||"")}</span><button data-approve-profile="${escapeHTML(item.id)}">ОДОБРИТЬ</button></article>`).join(""):"";
-}
-document.addEventListener("click",event=>{
- const button=event.target.closest("[data-approve-profile]");if(!button||currentUser!=="Брюс Уэйн")return;
- const id=button.dataset.approveProfile, queue=readCustomProfiles("wayne_profile_approval_queue_v1");
- const index=queue.findIndex(x=>x.id===id);if(index<0)return;
- const [item]=queue.splice(index,1);const hero=item.kind==="hero";delete item.kind;item.approvalStatus="approved";
- const key=hero?CUSTOM_HEROES_KEY:CUSTOM_VILLAINS_KEY,list=readCustomProfiles(key);list.push(item);localStorage.setItem(key,JSON.stringify(list));
- localStorage.setItem("wayne_profile_approval_queue_v1",JSON.stringify(queue));
- ensureMedicalCards();renderHeroes();renderVillains();renderProfileApprovalInbox();logActivity("Одобрена заявка профиля: "+item.name);
-});
-document.addEventListener("DOMContentLoaded",()=>{ensureMedicalCards();initTrackingDistrictMap();renderProfileApprovalInbox();});
+document.addEventListener("DOMContentLoaded",()=>{ensureMedicalCards();initTrackingDistrictMap();});
 
 document.addEventListener("DOMContentLoaded",()=>{ensureAllRosterMedicalCards();});
 
