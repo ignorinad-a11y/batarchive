@@ -146,11 +146,80 @@ function load(key, fallback) {
     }
 }
 
+// Local cache + queued PocketBase synchronization.
+// Cloud reads never trigger writes; user mutations are synchronized in the background.
+let cloudLoadInProgress = false;
+const cloudSyncQueues = new Map();
+const cloudSyncRunning = new Set();
+const cloudSyncBaseline = new Map();
+function cloudRecordKey(record) { return String(record?.id || ""); }
+function cloudSnapshot(record) {
+    try { return JSON.stringify(record); } catch (_) { return ""; }
+}
+
 function save(key) {
-    localStorage.setItem(
-        STORAGE[key],
-        JSON.stringify(state[key])
-    );
+    localStorage.setItem(STORAGE[key], JSON.stringify(state[key]));
+    if (!cloudLoadInProgress && pb?.authStore?.isValid && currentAuthRecord?.id && PB_COLLECTIONS[key]) {
+        queueCloudSync(key);
+    }
+}
+
+function queueCloudSync(key) {
+    cloudSyncQueues.set(key, true);
+    if (!cloudSyncRunning.has(key)) {
+        syncCollectionToCloud(key).catch(error => {
+            console.error(`PocketBase: синхронизация ${key} не удалась`, error);
+            const message = error?.data?.message || error?.message || "Неизвестная ошибка";
+            if (!window.__wayneCloudSyncErrorShown) {
+                window.__wayneCloudSyncErrorShown = true;
+                alert(`Не удалось синхронизировать раздел «${key}» с общей базой. Изменения сохранены в этом браузере, но пока не видны другим пользователям.\\n\\n${message}`);
+            }
+        });
+    }
+}
+
+async function syncCollectionToCloud(key) {
+    if (cloudSyncRunning.has(key)) return;
+    cloudSyncRunning.add(key);
+    try {
+        while (cloudSyncQueues.get(key)) {
+            cloudSyncQueues.delete(key);
+            if (!pb?.authStore?.isValid || !currentAuthRecord?.id) break;
+            const source = state[key];
+            const records = key === "locations"
+                ? Object.values(source || {})
+                : (Array.isArray(source) ? source.slice() : []);
+            const baseline = cloudSyncBaseline.get(key) || new Map();
+            for (const record of records) {
+                if (!record || typeof record !== "object") continue;
+                const recordKey = cloudRecordKey(record);
+                const snapshot = cloudSnapshot(record);
+                if (recordKey && baseline.get(recordKey) === snapshot) continue;
+                // Records already loaded from PocketBase retain their server ID.
+                const serverId = /^[a-z0-9]{15}$/.test(String(record.id || "")) ? record.id : null;
+                const saved = await saveCloudRecord(key, record, serverId);
+                if (!serverId && saved?.id) {
+                    // Replace the temporary browser ID with PocketBase's permanent ID.
+                    if (key === "locations") {
+                        const entry = Object.entries(state.locations || {}).find(([, value]) => value === record);
+                        if (entry) state.locations[entry[0]] = {...saved};
+                    } else {
+                        const index = state[key].findIndex(item => item === record || item.id === record.id);
+                        if (index >= 0) state[key][index] = saved;
+                    }
+                    localStorage.setItem(STORAGE[key], JSON.stringify(state[key]));
+                }
+                const finalRecord = key === "locations"
+                    ? Object.values(state.locations || {}).find(item => item.id === saved.id)
+                    : state[key].find(item => item.id === saved.id);
+                if (finalRecord?.id) baseline.set(cloudRecordKey(finalRecord), cloudSnapshot(finalRecord));
+            }
+            cloudSyncBaseline.set(key, baseline);
+        }
+    } finally {
+        cloudSyncRunning.delete(key);
+        if (cloudSyncQueues.get(key)) queueCloudSync(key);
+    }
 }
 
 
@@ -183,6 +252,7 @@ function cloudPayload(collection, record) {
 }
 async function loadCloudCollections() {
     if (!pb?.authStore?.isValid) throw new Error("Нет активной сессии PocketBase.");
+    cloudLoadInProgress = true;
     const failed = [];
     for (const key of CLOUD_COLLECTION_KEYS) {
         if (key === "secrets" && !canAccessSecrets()) { state.secrets=[]; continue; }
@@ -196,6 +266,10 @@ async function loadCloudCollections() {
                 state[key] = rows.map(row => normalizeCloudRecord(key,row));
             }
             save(key);
+            const loadedRecords = key === "locations"
+                ? Object.values(state.locations || {})
+                : state[key];
+            cloudSyncBaseline.set(key, new Map(loadedRecords.map(item => [cloudRecordKey(item), cloudSnapshot(item)])));
         } catch (error) {
             console.error(`PocketBase: загрузка ${key} не удалась`, error);
             failed.push(key);
@@ -203,6 +277,7 @@ async function loadCloudCollections() {
             else state[key] = [];
         }
     }
+    cloudLoadInProgress = false;
     if (failed.length) {
         console.warn("Не загружены коллекции PocketBase:", failed.join(", "));
         setTimeout(() => alert("ВНИМАНИЕ: не удалось загрузить разделы: " + failed.join(", ") + ". Проверьте, что коллекции созданы и их List/View API Rules разрешают доступ текущему пользователю."), 0);
@@ -2784,14 +2859,22 @@ document.addEventListener("click", async event => {
     if (!form || !form.text) return;
     const text = form.text;
     if (!Array.isArray(record.addenda)) record.addenda = [];
+    const previous = JSON.parse(JSON.stringify(record));
     record.addenda.push({ id: makeId(), text: text.trim(), author: currentUser, date: timestamp() });
     record.history = [...(record.history || []), `ДОПОЛНЕНИЕ-${String(record.addenda.length).padStart(2,"0")} внесено ${currentUser} · ${timestamp()}`];
-    save("archives");
-    logActivity(`Добавлено дополнение к архиву: ${record.title}`);
-    renderArchives();
+    try {
+        const saved = await saveCloudRecord("archives", record, record.id);
+        Object.assign(record, saved);
+        save("archives");
+        logActivity(`Добавлено дополнение к архиву: ${record.title}`);
+        renderArchives();
+    } catch (error) {
+        Object.assign(record, previous);
+        alert("Не удалось сохранить дополнение в общей базе.\\n" + (error?.data?.message || error?.message || ""));
+    }
 });
 
-document.addEventListener("submit", event => {
+document.addEventListener("submit", async event => {
     const form = event.target.closest("[data-archive-comment]");
     if (!form) return;
     event.preventDefault();
@@ -2800,11 +2883,19 @@ document.addEventListener("submit", event => {
     const input = form.elements.comment;
     const text = input.value.trim();
     if (!record || !text) return;
+    const previous = JSON.parse(JSON.stringify(record));
     if (!Array.isArray(record.comments)) record.comments = [];
     record.comments.push({ id: makeId(), author: currentUser, text, date: timestamp() });
-    save("archives");
-    logActivity(`Комментарий к архивному файлу: ${record.title}`);
-    renderArchives();
+    try {
+        const saved = await saveCloudRecord("archives", record, record.id);
+        Object.assign(record, saved);
+        save("archives");
+        logActivity(`Комментарий к архивному файлу: ${record.title}`);
+        renderArchives();
+    } catch (error) {
+        Object.assign(record, previous);
+        alert("Не удалось сохранить комментарий в общей базе.\\n" + (error?.data?.message || error?.message || ""));
+    }
 });
 
 /* =========================================
