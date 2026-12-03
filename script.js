@@ -139,18 +139,42 @@ async function markNotificationRead(id) {
     }
 }
 async function clearAllNotifications() {
-    const rows = readNotifications().slice();
-    if (!rows.length) return;
-    if (!await showStyledConfirm("ОЧИСТИТЬ УВЕДОМЛЕНИЯ", "Удалить все ваши уведомления? Это действие нельзя отменить.", "ОЧИСТИТЬ ВСЁ")) return;
-    for (const row of rows) {
-        try { await pb.collection("notifications").delete(row.id); }
-        catch (error) {
-            console.error("Не удалось удалить уведомление", row.id, error);
-            alert("Не удалось полностью очистить уведомления. Проверьте Delete API Rule коллекции notifications.");
-            break;
-        }
+    if (!pb?.authStore?.isValid || !currentAuthRecord?.id) {
+        alert("Сначала войдите в систему.");
+        return;
     }
-    await loadNotifications();
+    const localRows = readNotifications().slice();
+    if (!localRows.length) return;
+    if (!await showStyledConfirm("ОЧИСТИТЬ УВЕДОМЛЕНИЯ", "Удалить все ваши уведомления? Это действие нельзя отменить.", "ОЧИСТИТЬ ВСЁ")) return;
+
+    try {
+        // Always query PocketBase for the authoritative recipient-owned records.
+        // Do not trust a potentially stale local cache when deleting.
+        const serverRows = await pb.collection("notifications").getFullList({
+            filter: `recipient = "${currentAuthRecord.id}"`,
+            fields: "id,recipient"
+        });
+        for (const row of serverRows) {
+            await pb.collection("notifications").delete(row.id);
+        }
+        waNotificationKnownIds = new Set();
+        writeNotifications([]);
+        // Verify server-side emptiness after deletion.
+        const remaining = await pb.collection("notifications").getFullList({
+            filter: `recipient = "${currentAuthRecord.id}"`,
+            fields: "id"
+        });
+        if (remaining.length) {
+            await loadNotifications();
+            alert(`Удалены не все уведомления: осталось ${remaining.length}. Проверьте Delete API Rule коллекции notifications.`);
+            return;
+        }
+    } catch (error) {
+        console.error("Не удалось полностью очистить уведомления в PocketBase:", error, error?.data);
+        await loadNotifications().catch(() => {});
+        const details = error?.data?.message || error?.response?.message || error?.message || "Неизвестная ошибка";
+        alert(`PocketBase не позволил полностью очистить уведомления.\\n\\nПодробности: ${details}\\nКод: ${error?.status || error?.response?.status || "неизвестен"}\\n\\nПроверьте Delete API Rule и recipient у проблемной записи.`);
+    }
 }
 window.addWayneNotification = addNotification;
 function renderNotifications() {
