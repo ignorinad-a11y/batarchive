@@ -3060,3 +3060,9 @@ a{color:#ddc27c}
  color:#fff;
 }
 .character-profile-card[id]{scroll-margin-top:100px}
+
+
+/* Collaboration improvements: live chat + notification actions */
+#notification-clear{color:#ffb5a8;border:1px solid rgba(255,130,110,.4);background:rgba(70,20,20,.25);padding:7px 10px;cursor:pointer;font-size:9px;letter-spacing:.7px}
+#notification-clear:hover{border-color:#ff8a78;background:rgba(100,30,25,.4)}
+.chat-current-title{position:sticky;top:0;z-index:2}

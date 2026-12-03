@@ -24,6 +24,33 @@ let notificationLoadPromise = null;
 function readNotifications() {
     return Array.isArray(notificationItems) ? notificationItems : [];
 }
+let waNotificationKnownIds = null;
+let waAudioContext = null;
+function unlockWayneAudio() {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!waAudioContext) waAudioContext = new AudioCtx();
+        if (waAudioContext.state === "suspended") waAudioContext.resume();
+    } catch (_) {}
+}
+function playWayneNotificationSound() {
+    try {
+        unlockWayneAudio();
+        if (!waAudioContext) return;
+        const now = waAudioContext.currentTime;
+        const oscillator = waAudioContext.createOscillator();
+        const gain = waAudioContext.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(880, now);
+        oscillator.frequency.setValueAtTime(1174, now + 0.09);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.12, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+        oscillator.connect(gain); gain.connect(waAudioContext.destination);
+        oscillator.start(now); oscillator.stop(now + 0.25);
+    } catch (_) {}
+}
 function notificationFromCloud(row) {
     return {
         id: row.id,
@@ -31,6 +58,7 @@ function notificationFromCloud(row) {
         message: row.message || "",
         date: row.created ? new Date(row.created).toLocaleString("ru-RU") : "",
         read: !!row.read,
+        createdBy: row.createdBy || "",
         type: row.type || "system",
         link: row.link || ""
     };
@@ -52,6 +80,11 @@ async function loadNotifications() {
             sort: "-created"
         });
         const items = rows.map(notificationFromCloud);
+        if (waNotificationKnownIds) {
+            const incoming = items.filter(item => !waNotificationKnownIds.has(item.id) && !item.read && item.createdBy !== currentAuthRecord.id);
+            if (incoming.length) playWayneNotificationSound();
+        }
+        waNotificationKnownIds = new Set(items.map(item => item.id));
         writeNotifications(items);
         return items;
     })();
@@ -77,6 +110,23 @@ async function addNotification(title, message, options = {}) {
         return null;
     }
 }
+async function addNotificationForUser(recipientId, title, message, options = {}) {
+    if (!pb?.authStore?.isValid || !recipientId) return null;
+    try {
+        return await pb.collection("notifications").create({
+            recipient: recipientId,
+            createdBy: currentAuthRecord?.id || "",
+            title: String(title || "УВЕДОМЛЕНИЕ"),
+            message: String(message || ""),
+            read: false,
+            type: String(options.type || "system"),
+            link: String(options.link || "")
+        });
+    } catch (error) {
+        console.warn("Не удалось создать уведомление получателю", recipientId, error);
+        return null;
+    }
+}
 async function markNotificationRead(id) {
     const item = readNotifications().find(row => row.id === id);
     if (!item || item.read) return;
@@ -88,13 +138,15 @@ async function markNotificationRead(id) {
         alert("Не удалось обновить уведомление в PocketBase. Проверьте Update API Rule.");
     }
 }
-async function clearReadNotifications() {
-    const ids = readNotifications().filter(row => row.read).map(row => row.id);
-    for (const id of ids) {
-        try { await pb.collection("notifications").delete(id); }
+async function clearAllNotifications() {
+    const rows = readNotifications().slice();
+    if (!rows.length) return;
+    if (!await showStyledConfirm("ОЧИСТИТЬ УВЕДОМЛЕНИЯ", "Удалить все ваши уведомления? Это действие нельзя отменить.", "ОЧИСТИТЬ ВСЁ")) return;
+    for (const row of rows) {
+        try { await pb.collection("notifications").delete(row.id); }
         catch (error) {
-            console.error("PocketBase: не удалось удалить прочитанное уведомление", id, error);
-            alert("Не удалось удалить одно или несколько прочитанных уведомлений. Проверьте Delete API Rule.");
+            console.error("Не удалось удалить уведомление", row.id, error);
+            alert("Не удалось полностью очистить уведомления. Проверьте Delete API Rule коллекции notifications.");
             break;
         }
     }
@@ -126,6 +178,7 @@ function renderNotifications() {
 const STORAGE = {
     archives: "wayne_archives_v2",
     operations: "wayne_operations_v2",
+    notes: "wayne_notes_v1",
     evidence: "wayne_evidence_v2",
     secrets: "wayne_secrets_v2",
     medical: "wayne_medical_v2",
@@ -278,7 +331,7 @@ async function syncCollectionToCloud(key) {
 
 
 const PB_COLLECTIONS = {
-    archives:"archives", operations:"operations", evidence:"evidence",
+    archives:"archives", operations:"operations", notes:"notes", evidence:"evidence",
     secrets:"secrets", medical:"medical", alerts:"alerts", investigations:"investigations",
     policeWave:"policeWave", patrols:"patrols", lab:"lab", activity:"activity", locations:"locations"
 };
@@ -308,6 +361,10 @@ function cloudPayload(collection, record) {
     if (collection === "archives") {
         payload.authorName = record.author || currentUser;
         payload.author = record.authorId || currentAuthRecord?.id;
+    }
+    if (collection === "locations") {
+        payload.user = currentAuthRecord?.id || record.user || record.userId || "";
+        payload.userId = currentAuthRecord?.id || record.userId || record.user || "";
     }
     return payload;
 }
@@ -705,6 +762,24 @@ async function login(event) {
         if ($("admin-users-button")) $("admin-users-button").hidden = !isAdmin();
         logActivity("Выполнен вход в систему");
         await loadCloudCollections();
+        await loadRegisteredUsers();
+        // Re-key legacy location rows by PocketBase user ID so every member sees
+        // the same location regardless of their displayed callsign.
+        let locationKeysMigrated = false;
+        for (const user of registeredUsers) {
+            if (!state.locations[user.id]) {
+                const legacyKey = [user.username, user.name, user.email].find(value => value && state.locations[value]);
+                if (legacyKey) {
+                    const oldLocation = state.locations[legacyKey];
+                    state.locations[user.id] = {...oldLocation, user:user.id, userId:user.id};
+                    locationKeysMigrated = true;
+                }
+            }
+        }
+        if (locationKeysMigrated) {
+            localStorage.setItem(STORAGE.locations, JSON.stringify(state.locations));
+            queueCloudSync("locations");
+        }
         await loadSharedFolders();
         await loadCharacterProfiles();
         await setupCharacterProfilesRealtime();
@@ -1282,7 +1357,11 @@ $("editor-form").addEventListener("submit", async function(event) {
                 authorId: currentAuthRecord?.id || "", updatedBy: currentUser
             };
         }
-        if (collection === "notes") record.author = currentUser;
+        if (collection === "notes") {
+            record.author = currentUser;
+            record.createdById = existing?.createdById || currentAuthRecord?.id;
+            record.createdBy = existing?.createdBy || currentUser;
+        }
         if (collection === "evidence") { record.author = currentUser; record.date = today(); }
         if (collection === "archives") {
             record.author = existing
@@ -1895,100 +1974,49 @@ function renderActivity() {
 ========================================= */
 
 function renderTracking() {
-
     const list = $("tracking-list");
-
     const map = $("tracking-map-markers") || $("tracking-map");
-
-    const names = USERS;
-
+    if (!list) return;
     list.innerHTML = "";
-
     if (map) map.innerHTML = "";
-
-    names.forEach(name => {
-
-        const location = state.locations[name];
-
+    const users = registeredUsers.length ? registeredUsers : (currentAuthRecord ? [currentAuthRecord] : []);
+    users.forEach(user => {
+        const userId = user.id;
+        const name = userLabel(user);
+        const location = state.locations[userId] || state.locations[name];
         const card = document.createElement("article");
-
         card.className = "data-card";
-
         if (!location) {
-
-            card.innerHTML = `
-                <h3>${escapeHTML(name)}</h3>
-                <p>Местоположение не указано.</p>
-            `;
-
+            card.innerHTML = `<h3>${escapeHTML(name)}</h3><p>Местоположение не указано.</p>`;
         } else {
-
-            card.innerHTML = `
-                <h3>${escapeHTML(name)}</h3>
-
-                <p>
-                    ${escapeHTML(location.district)}
-                </p>
-
-                <small>
-                    ${escapeHTML(location.note)}
-                    · ${escapeHTML(location.date)}
-                </small>
-
-                ${
-                    name === currentUser
-                    ? `<div class="data-card-actions">
-                        <button
-                            type="button"
-                            id="remove-location"
-                            class="danger-button"
-                        >
-                            УДАЛИТЬ МОЮ ОТМЕТКУ
-                        </button>
-                    </div>`
-                    : ""
-                }
-            `;
-
+            card.innerHTML = `<h3>${escapeHTML(name)}</h3><p>${escapeHTML(location.district || "Район не указан")}</p>
+                <small>${escapeHTML(location.note || "")} · ${escapeHTML(location.date || "")}</small>
+                ${userId === currentAuthRecord?.id ? `<div class="data-card-actions"><button type="button" id="remove-location" class="danger-button">УДАЛИТЬ МОЮ ОТМЕТКУ</button></div>` : ""}`;
         }
-
         list.appendChild(card);
-
         if (map && location && location.x != null && location.y != null) {
-
             const pin = document.createElementNS("http://www.w3.org/2000/svg", "circle");
             const districtPoints = {"Бэт-пещера":[205,155],"Норт-Энд":[310,155],"Ист-Энд":[160,300],"Даунтаун":[490,330],"Олд-Готэм":[690,160],"Парк-Роу":[340,430],"Файнэшл-дистрикт":[720,365],"Робинсон-парк":[530,480],"Остров Трикорнер":[125,455],"За пределами Готэма":[845,510]};
             const point = districtPoints[location.district] || [450,280];
-            pin.setAttribute("cx", point[0]); pin.setAttribute("cy", point[1]);
-            pin.setAttribute("r", "7"); pin.setAttribute("class", "tracking-live-pin");
-            pin.setAttribute("tabindex", "0"); pin.setAttribute("aria-label", name + " — " + location.district);
-            const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
-            title.textContent = name + " — " + location.district; pin.appendChild(title); map.appendChild(pin);
-
+            pin.setAttribute("cx",point[0]); pin.setAttribute("cy",point[1]); pin.setAttribute("r","7");
+            pin.setAttribute("class","tracking-live-pin"); pin.setAttribute("tabindex","0");
+            pin.setAttribute("aria-label",name+" — "+location.district);
+            const title = document.createElementNS("http://www.w3.org/2000/svg","title");
+            title.textContent=name+" — "+location.district; pin.appendChild(title); map.appendChild(pin);
         }
-
     });
-
     const removeButton = $("remove-location");
-
-    if (removeButton) {
-
-        removeButton.addEventListener("click", async () => {
-
-            if (!await showStyledConfirm("УДАЛЕНИЕ МЕТКИ","Удалить свою отметку местоположения?","УДАЛИТЬ")) return;
-
-            delete state.locations[currentUser];
-
-            save("locations");
-
-            logActivity("Удалена отметка местоположения");
-
-            renderTracking();
-
-        });
-
-    }
-
+    if (removeButton) removeButton.addEventListener("click", async () => {
+        if (!await showStyledConfirm("УДАЛЕНИЕ МЕТКИ","Удалить свою отметку местоположения?","УДАЛИТЬ")) return;
+        const ownLocation = state.locations[currentAuthRecord.id] || state.locations[currentUser];
+        if (ownLocation?.id && /^[a-z0-9]{15}$/.test(String(ownLocation.id))) {
+            try { await pb.collection("locations").delete(ownLocation.id); }
+            catch (error) { console.error("Не удалось удалить местоположение в PocketBase:", error); alert("Не удалось удалить отметку на сервере. Проверьте Delete API Rule коллекции locations."); return; }
+        }
+        delete state.locations[currentAuthRecord.id];
+        delete state.locations[currentUser];
+        save("locations"); logActivity("Удалена отметка местоположения"); renderTracking();
+    });
 }
 
 $("save-location").addEventListener(
@@ -2009,7 +2037,11 @@ $("save-location").addEventListener(
             date: timestamp()
         };
 
-        state.locations[currentUser] = location;
+        location.user = currentAuthRecord?.id;
+        location.userId = currentAuthRecord?.id;
+        location.createdById = currentAuthRecord?.id;
+        location.createdBy = currentUser;
+        state.locations[currentAuthRecord?.id || currentUser] = location;
 
         save("locations");
 
@@ -3532,6 +3564,8 @@ function renderContactGroups(){
     let messages = [];
     let roomUsers = [];
     let busy = false;
+    let chatRefreshTimer = null;
+    let lastRoomMessageIds = new Set();
 
     function dmRoomKey(otherUserId){
         return "dm:" + [currentAuthRecord?.id, otherUserId].sort().join(":");
@@ -3598,21 +3632,23 @@ function renderContactGroups(){
             document.querySelector(`#${tabs[ref.collection]} ${selector}`)?.scrollIntoView({behavior:"smooth",block:"center"});
         }
     }
-    async function loadRoomMessages(){
+    async function loadRoomMessages(silent = false){
         const list=$("chat-messages");
         if(!list)return;
         if(!currentAuthRecord || !activeRoom || !canRead(activeRoom)){
             list.innerHTML=`<div class="chat-empty">ВЫБЕРИТЕ ДОСТУПНЫЙ ДИАЛОГ</div>`;
             return;
         }
-        list.innerHTML=`<div class="chat-empty">ЗАГРУЗКА СООБЩЕНИЙ…</div>`;
+        if (!silent) list.innerHTML=`<div class="chat-empty">ЗАГРУЗКА СООБЩЕНИЙ…</div>`;
         try{
             const filter = isGroupRoom(activeRoom)
                 ? `group = '${escapeFilterValue(activeRoom.slice(6))}'`
                 : `room_key = '${escapeFilterValue(activeRoom)}'`;
-            messages = await pb.collection(CHAT_MESSAGES_COLLECTION).getFullList({
+            const freshMessages = await pb.collection(CHAT_MESSAGES_COLLECTION).getFullList({
                 filter, sort:"created", expand:"sender"
             });
+            messages = freshMessages;
+            lastRoomMessageIds = new Set(messages.map(message => message.id));
             renderMessages();
         }catch(error){
             console.error("Ошибка загрузки сообщений:",error);
@@ -3623,6 +3659,8 @@ function renderContactGroups(){
         const list=$("chat-messages");
         if(!list)return;
         const visible=messages;
+        const previousScrollTop = list.scrollTop;
+        const wasNearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 90;
         list.innerHTML=`<div class="chat-current-title"><span>${escapeHTML(roomTitle(activeRoom))}</span><button type="button" class="chat-delete-room" data-delete-room="${escapeHTML(activeRoom||"")}">УДАЛИТЬ ЧАТ</button></div>`+
             (visible.map(message=>{
                 const author=message.expand?.sender ? userLabel(message.expand.sender) :
@@ -3639,7 +3677,8 @@ function renderContactGroups(){
                     <small>${escapeHTML(message.sent_at||message.created||"")}</small>
                 </article>`;
             }).join("")||`<div class="chat-empty">КАНАЛ ОЖИДАЕТ СООБЩЕНИЙ</div>`);
-        list.scrollTop=list.scrollHeight;
+        if (wasNearBottom || !previousScrollTop) list.scrollTop=list.scrollHeight;
+        else list.scrollTop=previousScrollTop;
     }
     async function chooseRoom(room){
         activeRoom=room;
@@ -3659,8 +3698,18 @@ function renderContactGroups(){
         }
         if(activeRoom) await loadRoomMessages();
         else $("chat-messages").innerHTML=`<div class="chat-empty">ПОКА НЕТ ДРУГИХ УЧАСТНИКОВ. ПОЗЖЕ ВЕРНИТЕСЬ К ЭТОМУ РАЗДЕЛУ.</div>`;
+        if (chatRefreshTimer) clearInterval(chatRefreshTimer);
+        chatRefreshTimer = setInterval(() => {
+            if (!panel.hidden && activeRoom && pb?.authStore?.isValid) {
+                loadRoomMessages(true).catch(error => console.warn("Обновление чата не удалось:", error));
+            }
+        }, 3000);
     }
-    function closeChat(){panel.hidden=true;panel.classList.remove("is-open");launcher.classList.remove("is-active");}
+    function closeChat(){
+        if (chatRefreshTimer) clearInterval(chatRefreshTimer);
+        chatRefreshTimer = null;
+        panel.hidden=true;panel.classList.remove("is-open");launcher.classList.remove("is-active");
+    }
     launcher.addEventListener("click",()=>panel.hidden?openChat():closeChat());
     $("chat-close")?.addEventListener("click",closeChat);
     $("chat-minimize")?.addEventListener("click",closeChat);
@@ -3697,6 +3746,13 @@ function renderContactGroups(){
                 data.recipient=activeRoom.slice(3).split(":").find(id=>id!==currentAuthRecord.id);
             }
             await pb.collection(CHAT_MESSAGES_COLLECTION).create(data);
+            const preview = String(text || (files.length ? "Вложение" : "Новое сообщение")).slice(0,120);
+            const recipients = isGroupRoom(activeRoom)
+                ? (groupForRoom(activeRoom)?.members || []).filter(id => id !== currentAuthRecord.id)
+                : [data.recipient].filter(Boolean);
+            for (const recipientId of recipients) {
+                await addNotificationForUser(recipientId, "НОВОЕ СООБЩЕНИЕ", `${userLabel(currentAuthRecord)}: ${preview}`, {type:"chat", link:activeRoom});
+            }
             await loadRoomMessages();
             renderRooms();
         }catch(error){
@@ -4136,7 +4192,7 @@ document.addEventListener("click", event => {
         return;
     }
     if (event.target.closest("#notification-clear")) {
-        clearReadNotifications();
+        clearAllNotifications();
         return;
     }
     if (panel && !panel.hidden && !event.target.closest("#notification-panel")) {
@@ -4172,6 +4228,8 @@ function startNotificationRefresh() {
         if (pb?.authStore?.isValid && currentAuthRecord?.id) {
             loadNotifications().catch(error => console.warn("Обновление уведомлений не удалось:", error));
         }
-    }, 30000);
+    }, 5000);
 }
+document.addEventListener("pointerdown", unlockWayneAudio, {once:true});
+document.addEventListener("keydown", unlockWayneAudio, {once:true});
 document.addEventListener("DOMContentLoaded", startNotificationRefresh);
