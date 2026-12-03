@@ -1359,6 +1359,7 @@ $("editor-form").addEventListener("submit", async function(event) {
         }
         if (collection === "notes") {
             record.author = currentUser;
+            record.authorId = existing?.authorId || currentAuthRecord?.id;
             record.createdById = existing?.createdById || currentAuthRecord?.id;
             record.createdBy = existing?.createdBy || currentUser;
         }
