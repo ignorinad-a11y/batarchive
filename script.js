@@ -289,7 +289,11 @@ function cloudSnapshot(record) {
 }
 
 function save(key) {
-    localStorage.setItem(STORAGE[key], JSON.stringify(state[key]));
+    try {
+        localStorage.setItem(STORAGE[key], JSON.stringify(state[key]));
+    } catch (error) {
+        console.warn(`Локальный кэш ${key} недоступен; продолжаем работу с PocketBase:`, error);
+    }
     if (!cloudLoadInProgress && pb?.authStore?.isValid && currentAuthRecord?.id && PB_COLLECTIONS[key]) {
         queueCloudSync(key);
     }
@@ -387,8 +391,10 @@ function cloudPayload(collection, record) {
         payload.author = record.authorId || currentAuthRecord?.id;
     }
     if (collection === "locations") {
-        payload.user = currentAuthRecord?.id || record.user || record.userId || "";
-        payload.userId = currentAuthRecord?.id || record.userId || record.user || "";
+        // A shared locations sync iterates over every user's record.
+        // Never rewrite every record as the currently signed-in user.
+        payload.user = record.user || record.userId || currentAuthRecord?.id || "";
+        payload.userId = record.userId || record.user || currentAuthRecord?.id || "";
     }
     return payload;
 }
@@ -479,6 +485,14 @@ function escapeHTML(value) {
     );
 }
 
+// Allow only safe attachment URL schemes before placing stored values in src/href.
+function safeAttachmentURL(value) {
+    const url = String(value ?? "").trim();
+    if (/^https:\/\//i.test(url)) return url;
+    if (/^data:(?:image\/(?:png|jpeg|webp|gif)|application\/pdf|text\/plain);base64,/i.test(url)) return url;
+    return "";
+}
+
 let currentUserRole = null;
 let currentAuthRecord = null;
 
@@ -503,12 +517,6 @@ function logActivity(message) {
     const entry = {id:makeId(), user:currentUser || "SYSTEM", userId:currentAuthRecord?.id || "", message, date:timestamp()};
     state.activity.unshift(entry); state.activity=state.activity.slice(0,300); save("activity");
     addNotification("СИСТЕМНОЕ СОБЫТИЕ", message, {type:"activity"});
-    if (pb?.authStore?.isValid && currentAuthRecord?.id) {
-        saveCloudRecord("activity", entry).then(saved => {
-            state.activity = [saved, ...state.activity.filter(x=>x.id!==saved.id)].slice(0,300);
-            renderActivity();
-        }).catch(error=>console.warn("Не удалось записать журнал аудита:",error));
-    }
     if (typeof renderActivity === "function") renderActivity();
     const recent=$("recent-activity");
     if(recent) recent.innerHTML=state.activity.slice(0,4).map(item=>`<div class="activity-entry"><b>${escapeHTML(item.message)}</b><small>${escapeHTML(item.date)}</small></div>`).join("");
@@ -780,7 +788,6 @@ async function login(event) {
         currentUserRole = auth.record.role || "member";
         currentUser = auth.record.name || auth.record.username || identity;
         errorBox.hidden = true; errorBox.textContent = "";
-        $("login-screen").style.display = "none";
         $("current-user").textContent = String(currentUser).toUpperCase();
         $("access-level").textContent = isAdmin() ? "ADMINISTRATOR" : (currentAuthRecord?.accessLevel || "OPERATIVE").toUpperCase();
         if ($("admin-users-button")) $("admin-users-button").hidden = !isAdmin();
@@ -809,8 +816,16 @@ async function login(event) {
         await setupCharacterProfilesRealtime();
         startNotificationRefresh();
         refreshAll();
+        $("login-screen").style.display = "none";
     } catch (error) {
-        errorBox.textContent = "ДОСТУП НЕ ПРЕДОСТАВЛЕН. ПРОВЕРЬТЕ ПОЗЫВНОЙ И ПАРОЛЬ.";
+        console.error("Не удалось завершить инициализацию WAYNE ARCHIVE:", error);
+        // Roll back a partially initialized session so the user can safely retry.
+        try { pb?.authStore?.clear(); } catch (_) {}
+        currentAuthRecord = null;
+        currentUser = null;
+        currentUserRole = null;
+        $("login-screen").style.display = "flex";
+        errorBox.textContent = "НЕ УДАЛОСЬ ЗАВЕРШИТЬ ВХОД. ПРОВЕРЬТЕ СОЕДИНЕНИЕ С БАЗОЙ И ПОВТОРИТЕ ПОПЫТКУ.";
         errorBox.hidden = false;
         $("login-password").value = "";
         $("login-password").focus();
@@ -871,7 +886,10 @@ if ($("admin-create-user-form")) $("admin-create-user-form").addEventListener("s
         currentUserRole = record.record.role || "member";
         currentUser = record.record.name || record.record.username;
         await loadCloudCollections();
+        await loadRegisteredUsers();
         await loadSharedFolders();
+        await loadCharacterProfiles();
+        await setupCharacterProfilesRealtime();
         startNotificationRefresh();
         $("login-screen").style.display = "none";
         $("current-user").textContent = String(currentUser).toUpperCase();
@@ -1569,11 +1587,14 @@ function createCard(
 
             ${(record.attachments || []).length ? `
                 <div class="record-gallery">
-                    ${(record.attachments || []).map((src, index) => `
-                        <button type="button" class="record-photo-button" data-photo="${src}" aria-label="Открыть фотографию ${index + 1}">
-                            <img src="${src}" alt="Вложение ${index + 1}" loading="lazy">
-                        </button>
-                    `).join("")}
+                    ${(record.attachments || []).map((src, index) => {
+                        const safeSrc = safeAttachmentURL(src);
+                        return safeSrc ? `
+                            <button type="button" class="record-photo-button" data-photo="${escapeHTML(safeSrc)}" aria-label="Открыть фотографию ${index + 1}">
+                                <img src="${escapeHTML(safeSrc)}" alt="Вложение ${index + 1}" loading="lazy">
+                            </button>
+                        ` : "";
+                    }).join("")}
                 </div>
             ` : ""}
 
@@ -3695,9 +3716,13 @@ function renderContactGroups(){
                 try{sharedRecord=JSON.parse(message.shared_record_json||"null");}catch(_){}
                 return `<article class="chat-message ${message.sender===currentAuthRecord?.id?"mine":""}">
                     <b>${escapeHTML(author)}</b><p>${escapeHTML(message.text||"")}</p>
-                    ${files.map(file=>file.type?.startsWith("image/")?
-                        `<a href="${file.data}" target="_blank" rel="noopener"><img class="chat-image" src="${file.data}" alt="${escapeHTML(file.name)}"></a>`:
-                        `<a class="chat-file" href="${file.data}" download="${escapeHTML(file.name)}">📎 ${escapeHTML(file.name)}</a>`).join("")}
+                    ${files.map(file => {
+                        const safeData = safeAttachmentURL(file.data);
+                        if (!safeData) return "";
+                        return file.type?.startsWith("image/")
+                            ? `<a href="${escapeHTML(safeData)}" target="_blank" rel="noopener"><img class="chat-image" src="${escapeHTML(safeData)}" alt="${escapeHTML(file.name)}"></a>`
+                            : `<a class="chat-file" href="${escapeHTML(safeData)}" download="${escapeHTML(file.name)}">📎 ${escapeHTML(file.name)}</a>`;
+                    }).join("")}
                     ${sharedRecord?`<button type="button" class="chat-shared-record" data-chat-open-shared="${escapeHTML(sharedRecord.collection)}|${escapeHTML(sharedRecord.id)}"><span>▤ ${escapeHTML(sharedRecord.label||"АРХИВНЫЙ ФАЙЛ")}</span><b>${escapeHTML(sharedRecord.title)}</b><small>ОТКРЫТЬ ЗАПИСЬ →</small></button>`:""}
                     <small>${escapeHTML(message.sent_at||message.created||"")}</small>
                 </article>`;
