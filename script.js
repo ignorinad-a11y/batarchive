@@ -2167,14 +2167,26 @@ function renderDashboard() {
     if ($("dash-overdue-count")) $("dash-overdue-count").textContent = overdue.length;
     const missionHost = $("dashboard-active-missions");
     if (missionHost) {
-        missionHost.innerHTML = active.slice(0, 4).map(item => {
+        missionHost.innerHTML = active.slice(0, 3).map((item, index) => {
             const late = item.deadline && item.deadline < todayISO;
+            const status = String(item.status || "ПЛАНИРУЕТСЯ");
+            const statusClass = /заверш|закрыт/i.test(status) ? "done" : /анализ|ожида/i.test(status) ? "review" : "progress";
             return `<article class="dashboard-mission-row ${late ? "is-late" : ""}">
-                <span class="mission-indicator"></span><div class="dashboard-mission-copy"><b>${escapeHTML(item.title || "МИССИЯ БЕЗ НАЗВАНИЯ")}</b><small>${escapeHTML(item.area || "РАЙОН НЕ УКАЗАН")} · ${escapeHTML(item.lead || "КОМАНДИР НЕ НАЗНАЧЕН")}</small></div>
-                <span class="dashboard-mission-status">${escapeHTML(item.status || "ПЛАНИРУЕТСЯ")}</span>
-                <small class="dashboard-deadline">${late ? "ПРОСРОЧЕНО" : escapeHTML(item.deadline || "БЕЗ ДЕДЛАЙНА")}</small>
+                <span class="mission-thumb mission-thumb-${index + 1}" aria-hidden="true"></span>
+                <div class="dashboard-mission-copy"><b>${escapeHTML(item.title || "МИССИЯ БЕЗ НАЗВАНИЯ")}</b><small>${escapeHTML(item.area || "РАЙОН НЕ УКАЗАН")} · ${escapeHTML(item.lead || "КОМАНДИР НЕ НАЗНАЧЕН")}</small><i class="mission-progress"><em style="width:${statusClass === "done" ? 100 : statusClass === "review" ? 42 : 52}%"></em></i></div>
+                <span class="dashboard-mission-status ${statusClass}">${escapeHTML(status)}</span>
             </article>`;
-        }).join("") || `<p class="empty-state">Активных миссий нет. Можно создать новую операцию в центре управления.</p>`;
+        }).join("") || `<p class="empty-state">Активных операций пока нет. Создайте новую операцию в центре управления.</p>`;
+    }
+    const teamHost = $("dashboard-online-team");
+    const team = Array.isArray(registeredUsers) && registeredUsers.length ? registeredUsers.slice(0, 5) : (currentAuthRecord ? [currentAuthRecord] : []);
+    if ($("dash-team-count")) $("dash-team-count").textContent = String(team.length || 0);
+    if (teamHost) {
+        teamHost.innerHTML = team.map((member, index) => {
+            const label = userLabel(member);
+            const isCurrent = member?.id && member.id === currentAuthRecord?.id;
+            return `<article class="dashboard-team-row"><img src="assets/operative-${(index % 5) + 1}.png" alt=""><div><b>${escapeHTML(label)}</b><small><i class="${isCurrent ? "team-dot online" : "team-dot"}"></i>${isCurrent ? "В сети · текущая сессия" : "Профиль в архиве"}</small></div></article>`;
+        }).join("") || `<p class="team-empty">Состав команды пока не загружен.</p>`;
     }
 }
 
@@ -4316,18 +4328,30 @@ document.addEventListener("pointerdown", unlockWayneAudio, {once:true});
 document.addEventListener("keydown", unlockWayneAudio, {once:true});
 document.addEventListener("DOMContentLoaded", startNotificationRefresh);
 
-
-/* WAYNE ARCHIVE FRONTEND REDESIGN V2 — responsive navigation only */
+/* WAYNE ARCHIVE // RESPONSIVE NAVIGATION — presentation only; no PocketBase calls. */
 document.addEventListener("DOMContentLoaded", () => {
-  const toggle = document.getElementById("mobile-nav-toggle");
-  const sidebar = document.getElementById("main-sidebar");
-  if (!toggle || !sidebar) return;
-  const closeMenu = () => { sidebar.classList.remove("is-open"); toggle.setAttribute("aria-expanded", "false"); toggle.setAttribute("aria-label", "Открыть навигацию"); };
-  toggle.addEventListener("click", () => {
-    const opened = sidebar.classList.toggle("is-open");
-    toggle.setAttribute("aria-expanded", String(opened));
-    toggle.setAttribute("aria-label", opened ? "Закрыть навигацию" : "Открыть навигацию");
-  });
-  sidebar.querySelectorAll(".nav-button").forEach(button => button.addEventListener("click", () => { if (window.matchMedia("(max-width: 980px)").matches) closeMenu(); }));
-  document.addEventListener("keydown", event => { if (event.key === "Escape") closeMenu(); });
+    const toggle = document.getElementById("sidebar-toggle");
+    const sidebar = document.getElementById("main-sidebar");
+    if (!toggle || !sidebar) return;
+    toggle.addEventListener("click", () => {
+        const open = sidebar.classList.toggle("is-open");
+        toggle.setAttribute("aria-expanded", String(open));
+        toggle.setAttribute("aria-label", open ? "Закрыть навигацию" : "Открыть навигацию");
+    });
+    sidebar.addEventListener("click", event => {
+        if (event.target.closest("[data-tab]") && window.matchMedia("(max-width: 900px)").matches) {
+            sidebar.classList.remove("is-open");
+            toggle.setAttribute("aria-expanded", "false");
+        }
+    });
+});
+
+/* Keep the header access badge in sync with the existing UI label only. */
+document.addEventListener("DOMContentLoaded", () => {
+    const source = document.getElementById("access-level");
+    const target = document.getElementById("access-level-header");
+    if (!source || !target) return;
+    const sync = () => { target.textContent = source.textContent || "GUEST"; };
+    sync();
+    new MutationObserver(sync).observe(source, {childList:true, characterData:true, subtree:true});
 });

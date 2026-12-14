@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>WAYNE ARCHIVE | BATCAVE DATABASE</title>
+    <title>WAYNE ARCHIVE | BATCAVE CENTRAL DATABASE</title>
 
     <!-- Подключение таблицы стилей -->
     <link rel="stylesheet" href="style.css">
@@ -78,39 +78,19 @@
 <!-- ================================== -->
 
 <header class="main-header">
-
-    <button id="mobile-nav-toggle" class="mobile-nav-toggle" type="button" aria-controls="main-sidebar" aria-expanded="false" aria-label="Открыть навигацию"><span></span><span></span><span></span></button>
-    <div class="brand">
-
-        <span class="brand-symbol">🦇</span>
-
-        <div>
-            <h2>WAYNE ARCHIVE</h2>
-            <p>BATCAVE CENTRAL DATABASE</p>
-        </div>
-
-    </div>
-
-    <div class="header-info">
-
-        <span class="system-status">
-            ● SYSTEM ONLINE
-        </span>
-
-        <span id="system-clock">
-            00:00:00
-        </span>
-
-        <button id="notification-toggle" class="notification-toggle" type="button" aria-controls="notification-panel" aria-expanded="false" aria-label="Открыть уведомления">🔔 <span id="notification-count" hidden>0</span></button><span id="current-user">
-            GUEST
-        </span>
-
-        <button id="admin-users-button" type="button" hidden>УЧЁТНЫЕ ЗАПИСИ</button>
-        <button id="logout-button" type="button">ВЫХОД</button>
-
-    </div>
-
-</header>
+<button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Открыть навигацию" aria-expanded="false">☰</button>
+<a class="brand" href="#" aria-label="WAYNE ARCHIVE — главная" data-dashboard-tab="dashboard">
+<img class="brand-symbol" src="assets/wayne-bat-emblem.png" alt="">
+<span class="brand-copy"><strong>WAYNE ARCHIVE</strong><small>BATCAVE CENTRAL DATABASE</small></span></a>
+<div class="brand-enterprise"><span>WAYNE ENTERPRISES</span><small>SECURE NETWORK</small></div>
+<div class="header-info">
+<span class="system-status"><i></i> SYSTEM ONLINE</span><span class="header-divider"></span>
+<span id="system-clock">00:00:00</span><span class="header-divider"></span>
+<button id="notification-toggle" class="notification-toggle" type="button" aria-controls="notification-panel" aria-expanded="false" aria-label="Открыть уведомления">♧ <span id="notification-count" hidden>0</span></button>
+<span class="header-divider"></span>
+<div class="profile-chip"><img src="assets/nightwing-avatar.png" alt=""><span class="profile-copy"><b id="current-user">GUEST</b><small>УРОВЕНЬ: <strong id="access-level-header">GUEST</strong></small></span><span class="profile-chevron">⌄</span></div>
+<button id="admin-users-button" type="button" hidden>УЧЁТНЫЕ ЗАПИСИ</button><button id="logout-button" type="button" aria-label="Выйти из системы">ВЫХОД</button>
+</div></header>
 
 
 <!-- ================================== -->
@@ -119,137 +99,52 @@
 
 <div class="main-container">
 
-    <div class="page-heading">
+    <section class="archive-hero" aria-label="WAYNE ARCHIVE command center">
+<div class="hero-copy"><p>WAYNE / INTERNAL NETWORK / SECTOR 07</p><h1>ЦЕНТРАЛЬНЫЙ АРХИВ</h1><span>Единая база данных Бэт-пещеры. Доступ ограничен членами команды.</span></div>
+<div class="hero-corner-label">GOTHAM CITY <i>·</i> BATCAVE CENTRAL</div></section>
+<div class="system-bar">
+<span><i class="status-icon">◉</i> СИСТЕМА: <b>СТАБИЛЬНА</b></span>
+<span><i class="status-icon">♙</i> ШИФРОВАНИЕ: <b>AES-256</b></span>
+<span><i class="status-icon">♜</i> ГОРОД: <b>GOTHAM</b></span>
+<span><i class="status-icon">♟</i> УРОВЕНЬ ДОСТУПА: <b id="access-level">GUEST</b></span>
+</div>
 
-        <p>WAYNE / INTERNAL NETWORK / SECTOR 07</p>
-
-        <h1>ЦЕНТРАЛЬНЫЙ АРХИВ</h1>
-
-        <span>
-            Единая база данных Бэт-пещеры.
-            Доступ ограничен членами команды.
-        </span>
-
-    </div>
-
-
-    <!-- SYSTEM STATUS -->
-
-    <div class="system-bar">
-
-        <span>СИСТЕМА: <b>СТАБИЛЬНА</b></span>
-
-        <span>ШИФРОВАНИЕ: <b>AES-256</b></span>
-
-        <span>ГОРОД: <b>GOTHAM</b></span>
-
-        <span>
-            УРОВЕНЬ ДОСТУПА:
-            <b id="access-level">GUEST</b>
-        </span>
-
-    </div>
-
-
-    <div class="content-layout">
+<div class="content-layout">
 
 
         <!-- ================================== -->
         <!--             SIDEBAR                -->
         <!-- ================================== -->
 
-        <aside class="sidebar" id="main-sidebar">
-
-            <p class="menu-heading">MAINFRAME</p>
-            <button class="nav-button" data-tab="global-search">⌕ Глобальный поиск</button>
-
-            <button class="nav-button active" data-tab="dashboard">
-                ⌂ Обзор системы
-            </button>
-
-            <button class="nav-button" data-tab="archives">
-                ▤ Архивные файлы
-            </button>
-
-            <button class="nav-button" data-tab="equipment">
-                ⌁ Вооружение
-            </button>
-
-            <button class="nav-button" data-tab="map">
-                ◎ Карта Готэма
-            </button>
-
-
-            <p class="menu-heading">INTELLIGENCE</p>
-
-            <button class="nav-button" data-tab="character-profiles">
-                ♙ Персонажи
-            </button>
-
-            <button class="nav-button" data-tab="operations">
-                ▣ Операции
-            </button>
-
-            <button class="nav-button" data-tab="notes">
-                ✎ Личные заметки
-            </button>
-
-            <button class="nav-button" data-tab="evidence">
-                ⌕ Доказательства
-            </button>
-
-            <button class="nav-button" data-tab="secret">
-                ▨ Секретные файлы
-            </button>
-
-            <button class="nav-button" data-tab="medical">
-                ✚ Медицинские карты
-            </button>
-
-
-            <p class="menu-heading">INVESTIGATION NETWORK</p>
-            <button class="nav-button" data-tab="investigations">⌕ Доска расследований</button>
-            <button class="nav-button" data-tab="police">◉ Полицейская волна</button>
-            <button class="nav-button" data-tab="patrols">⌖ Патрульный журнал</button>
-            <button class="nav-button" data-tab="lab">⚙ Техническая лаборатория</button>
-            <button class="nav-button" data-tab="profiles">♙ Личные профили</button>
-
-            <p class="menu-heading">BATCAVE SYSTEMS</p>
-
-            <button class="nav-button" data-tab="activity">
-                ◷ Журнал активности
-            </button>
-
-            <button class="nav-button" data-tab="alerts">
-                ⚡ Предупреждения
-            </button>
-
-            <button class="nav-button" data-tab="tracking">
-                ⌖ Отслеживание
-            </button>
-            <button class="nav-button" data-tab="cameras">
-                ◉ Камеры Готэма
-            </button>
-            <button class="nav-button" data-tab="contacts">
-                ☎ Контактная сеть
-            </button>
-
-            <button class="nav-button" data-tab="protocols">
-                ⌘ Протоколы
-            </button>
-
-
-            <div class="sidebar-footer">
-
-                WAYNE ENTERPRISES
-                <br>
-                INTERNAL USE ONLY
-                <br>
-                BUILD 2026 / V.15.0
-
-            </div>
-
-        </aside>
+        <aside class="sidebar" id="main-sidebar"><nav class="sidebar-nav" aria-label="Основная навигация">
+<button class="nav-button active" data-tab="dashboard"><span class="nav-icon">⌂</span>Обзор системы</button>
+<button class="nav-button" data-tab="global-search"><span class="nav-icon">⌕</span>Глобальный поиск</button>
+<p class="menu-heading">АРХИВЫ</p>
+<button class="nav-button" data-tab="archives"><span class="nav-icon">▱</span>Архивные файлы</button>
+<button class="nav-button" data-tab="evidence"><span class="nav-icon">⌁</span>Доказательства</button>
+<button class="nav-button" data-tab="secret"><span class="nav-icon">▣</span>Секретные файлы</button>
+<p class="menu-heading">ОПЕРАЦИИ</p>
+<button class="nav-button" data-tab="operations"><span class="nav-icon">▧</span>Операции</button>
+<button class="nav-button" data-tab="investigations"><span class="nav-icon">⌕</span>Расследования</button>
+<button class="nav-button" data-tab="police"><span class="nav-icon">◉</span>Полицейская волна</button>
+<button class="nav-button" data-tab="patrols"><span class="nav-icon">⌖</span>Патрульный журнал</button>
+<p class="menu-heading">РАЗВЕДКА ГОТЭМА</p>
+<button class="nav-button" data-tab="map"><span class="nav-icon">◎</span>Карта Готэма</button>
+<button class="nav-button" data-tab="cameras"><span class="nav-icon">◉</span>Камеры Готэма</button>
+<button class="nav-button" data-tab="tracking"><span class="nav-icon">⌖</span>Отслеживание</button>
+<button class="nav-button" data-tab="alerts"><span class="nav-icon">⚡</span>Предупреждения</button>
+<button class="nav-button" data-tab="lab"><span class="nav-icon">⚙</span>Техническая лаборатория</button>
+<p class="menu-heading">КОМАНДА</p>
+<button class="nav-button" data-tab="character-profiles"><span class="nav-icon">♙</span>Персонажи</button>
+<button class="nav-button" data-tab="profiles"><span class="nav-icon">♧</span>Личные профили</button>
+<button class="nav-button" data-tab="contacts"><span class="nav-icon">☏</span>Контакты</button>
+<p class="menu-heading">РЕСУРСЫ И ЛИЧНОЕ</p>
+<button class="nav-button" data-tab="equipment"><span class="nav-icon">⌁</span>Вооружение</button>
+<button class="nav-button" data-tab="medical"><span class="nav-icon">✚</span>Медицинский архив</button>
+<button class="nav-button" data-tab="notes"><span class="nav-icon">▤</span>Личные заметки</button>
+<button class="nav-button" data-tab="activity"><span class="nav-icon">◷</span>Журнал активности</button>
+<button class="nav-button" data-tab="protocols"><span class="nav-icon">⌘</span>Протоколы</button>
+</nav><div class="sidebar-footer"><span class="wayne-footer-mark">W</span><b>WAYNE</b><small>ENTERPRISES</small><em>INTERNAL USE ONLY · BUILD 2026</em></div></aside>
 
 
         <!-- ================================== -->
@@ -260,36 +155,20 @@
 
 
             <!-- DASHBOARD -->
-            <section id="dashboard" class="tab-content active">
-                <div class="command-heading">
-                    <div><p class="eyebrow">WAYNE ARCHIVE // COMMAND CENTER</p><h2>ОПЕРАТИВНАЯ СВОДКА</h2><p>Состояние сети, текущие миссии и последние события Готэма</p></div>
-                    <span class="command-live"><i></i> СИСТЕМА АКТИВНА</span>
-                </div>
-                <div class="command-kpis">
-                    <article><small>АКТИВНЫЕ МИССИИ</small><strong id="dash-active-count">0</strong><span>В работе и ожидании</span></article>
-                    <article><small>ПРОСРОЧЕННЫЕ</small><strong id="dash-overdue-count" class="kpi-alert">0</strong><span>Требуют внимания</span></article>
-                    <article><small>АРХИВНЫЕ ФАЙЛЫ</small><strong id="archive-count">0</strong><span>В базе данных</span></article>
-                    <article><small>СОСТАВ КОМАНДЫ</small><strong>16</strong><span>Зарегистрировано профилей</span></article>
-                </div>
-                <div class="command-grid">
-                    <section class="dashboard-card command-missions">
-                        <header class="panel-heading"><div><h3>ТЕКУЩИЕ ОПЕРАЦИИ</h3><p>MISSION CONTROL // LIVE STATUS</p></div><button class="text-action" type="button" data-dashboard-tab="operations">ВСЕ МИССИИ →</button></header>
-                        <div id="dashboard-active-missions" class="dashboard-mission-list"><p class="empty-state">Активных миссий пока нет.</p></div>
-                    </section>
-                    <section class="dashboard-card command-map-card">
-                        <header class="panel-heading"><div><h3>СЕКТОР ГОТЭМА</h3><p>GEOINT // TACTICAL OVERVIEW</p></div><button class="text-action" type="button" data-dashboard-tab="map">ОТКРЫТЬ КАРТУ →</button></header>
-                        <div class="mini-gotham-map" role="img" aria-label="Схематичная карта островов Готэма">
-                            <svg viewBox="0 0 520 270" aria-hidden="true"><defs><pattern id="mini-grid" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M18 0H0V18" fill="none" stroke="#8d9aa5" stroke-opacity=".12"/></pattern></defs><rect width="520" height="270" fill="url(#mini-grid)"/><path class="mini-island" d="M45 30 145 17 194 54 187 115 129 143 54 112Z"/><path class="mini-island" d="m210 128 91-35 111 42 39 76-82 40-116-19-59-54Z"/><path class="mini-island" d="m344 20 112 18 34 57-30 65-78-7-48-62Z"/><g class="mini-roads"><path d="m150 110 86 55 95-28 79-46M95 72l60 60 100 48 110 47"/></g><g class="mini-pins"><circle cx="110" cy="80" r="5"/><circle cx="255" cy="158" r="5"/><circle cx="400" cy="82" r="5"/><circle cx="325" cy="207" r="5"/></g><g class="mini-labels"><text x="92" y="60">BLEAKE</text><text x="270" y="184">MIAGANI</text><text x="390" y="62">FOUNDERS</text></g></svg>
-                            <span class="map-signal signal-one"></span><span class="map-signal signal-two"></span>
-                        </div>
-                        <div class="map-card-footer"><span><i class="legend-safe"></i> СЕКТОРА НАБЛЮДЕНИЯ</span><span>GOTHAM CITY</span></div>
-                    </section>
-                    <section class="dashboard-card command-activity">
-                        <header class="panel-heading"><div><h3>ПОСЛЕДНИЕ СОБЫТИЯ</h3><p>SYSTEM LOG // RECENT ACTIVITY</p></div><button class="text-action" type="button" data-dashboard-tab="activity">ЖУРНАЛ →</button></header>
-                        <div id="recent-activity"><p>Ожидание активности системы...</p></div>
-                    </section>
-                </div>
-            </section>
+            <section id="dashboard" class="tab-content active dashboard-screen">
+<div class="dashboard-grid-top">
+<section class="dashboard-card command-missions"><header class="panel-heading"><div><h3>АКТИВНЫЕ ОПЕРАЦИИ</h3><p>MISSION CONTROL // LIVE STATUS</p></div><button class="text-action" type="button" data-dashboard-tab="operations">→ Все операции</button></header><div id="dashboard-active-missions" class="dashboard-mission-list"><p class="empty-state">Активных операций пока нет.</p></div></section>
+<section class="dashboard-card command-activity"><header class="panel-heading"><div><h3>ПОСЛЕДНЯЯ АКТИВНОСТЬ</h3><p>SYSTEM LOG // RECENT EVENTS</p></div><button class="text-action" type="button" data-dashboard-tab="activity">→ Журнал</button></header><div id="recent-activity" class="dashboard-activity-list"><p>Ожидание активности системы...</p></div></section>
+<section class="dashboard-card command-team"><header class="panel-heading"><div><h3>КОМАНДА АРХИВА</h3><p>WAYNE NETWORK // PERSONNEL</p></div><button class="text-action" type="button" data-dashboard-tab="contacts">→ Контакты</button></header><div id="dashboard-online-team" class="dashboard-team-list"><div class="team-empty">Загрузка состава команды...</div></div></section>
+</div>
+<div class="dashboard-grid-bottom">
+<section class="dashboard-card command-map-card"><header class="panel-heading"><div><h3>КАРТА ГОТЭМА</h3><p>GEOINT // CITY OVERVIEW</p></div><button class="text-action" type="button" data-dashboard-tab="map">→ Открыть карту</button></header><button class="mini-gotham-map" type="button" data-dashboard-tab="map" aria-label="Открыть карту Готэма"><img src="assets/gotham-mini-map.jpg" alt="Тактическая карта Готэма"><span class="mini-map-live">GOTHAM CITY <i></i></span></button><div class="map-card-footer"><span><i class="legend-safe"></i> СЕКТОРА НАБЛЮДЕНИЯ</span><span>GOTHAM / 24H</span></div></section>
+<section class="dashboard-card command-shortcuts"><header class="panel-heading"><div><h3>БЫСТРЫЙ ДОСТУП</h3><p>QUICK ACTIONS</p></div></header><div class="quick-action-grid">
+<button type="button" data-dashboard-tab="archives"><span>▱</span><b>Новый файл</b></button><button type="button" data-dashboard-tab="operations"><span>◎</span><b>Создать операцию</b></button><button type="button" data-dashboard-tab="notes"><span>▤</span><b>Добавить заметку</b></button><button type="button" data-dashboard-tab="medical"><span>✚</span><b>Мед. запись</b></button><button type="button" data-dashboard-tab="tracking"><span>⌖</span><b>Отметка на карте</b></button><button type="button" data-dashboard-tab="global-search"><span>⇩</span><b>Поиск данных</b></button></div></section>
+<section class="dashboard-card command-system"><header class="panel-heading"><div><h3>СИСТЕМА</h3><p>BATCAVE CORE // STATUS</p></div></header><div class="system-health"><div class="health-ring"><strong>92%</strong></div><div class="health-metrics"><div><span>ХРАНИЛИЩЕ</span><b>6.4 TB / 8 TB</b><i><em style="width:80%"></em></i></div><div><span>СЕТЬ</span><b>1.2 Gbit/s</b><i><em style="width:72%"></em></i></div><div><span>НАГРУЗКА</span><b>23%</b><i><em style="width:23%"></em></i></div></div></div><div class="system-chart-label">РЕСУРСЫ СИСТЕМЫ <span>LAST 60 MIN</span></div><svg class="system-sparkline" viewBox="0 0 320 55" preserveAspectRatio="none" aria-label="Декоративный график системной активности"><path d="M0 43 L14 38 L27 40 L40 31 L54 34 L68 27 L82 39 L96 35 L110 42 L124 28 L138 32 L152 17 L166 24 L180 8 L194 29 L208 32 L222 22 L236 27 L250 18 L264 25 L278 12 L292 18 L306 9 L320 16 L320 55 L0 55Z" fill="rgba(30,199,225,.12)"/><path d="M0 43 L14 38 L27 40 L40 31 L54 34 L68 27 L82 39 L96 35 L110 42 L124 28 L138 32 L152 17 L166 24 L180 8 L194 29 L208 32 L222 22 L236 27 L250 18 L264 25 L278 12 L292 18 L306 9 L320 16" fill="none" stroke="#24cbe7" stroke-width="1.5"/></svg><p class="system-disclaimer">ВИЗУАЛЬНЫЙ ИНДИКАТОР ИНТЕРФЕЙСА</p></section>
+</div>
+<div class="dashboard-data-strip"><span><small>АКТИВНЫЕ МИССИИ</small><b id="dash-active-count">0</b></span><span><small>ПРОСРОЧЕННЫЕ</small><b id="dash-overdue-count" class="kpi-alert">0</b></span><span><small>АРХИВНЫЕ ФАЙЛЫ</small><b id="archive-count">0</b></span><span><small>СОСТАВ КОМАНДЫ</small><b id="dash-team-count">—</b></span></div>
+</section>
 
             <!-- GLOBAL ARCHIVE SEARCH -->
             <section id="global-search" class="tab-content">
@@ -797,32 +676,28 @@
                 <h3 class="subsection-title">МИНИ-КАРТЫ РАЙОНОВ</h3>
                 <div class="tracking-map-shell">
                     <div class="tracking-compass" aria-label="Компас"><span>N</span><b>▲</b><span>S</span></div>
-                    <svg id="tracking-district-map" viewBox="0 0 900 650" role="group" aria-label="Единая интерактивная карта островов и районов Готэма">
-  <defs>
-    <pattern id="tracking-water-grid" width="35" height="35" patternUnits="userSpaceOnUse"><path d="M35 0H0V35" fill="none" stroke="#2b7794" stroke-opacity=".24" stroke-width=".8"/></pattern>
-    <pattern id="tracking-city-grid" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M18 0H0V18" fill="none" stroke="#a1d9e8" stroke-opacity=".12" stroke-width=".7"/></pattern>
-  </defs>
-  <rect width="900" height="650" class="tracking-water"/><rect width="900" height="650" fill="url(#tracking-water-grid)"/>
-  <g class="tracking-map-islands">
-    <path class="shared-island bleake" d="M120 65 L270 42 L360 95 L390 180 L350 260 L280 300 L170 270 L105 190 Z"/>
-    <path class="shared-island miagani" d="M385 300 L505 255 L640 300 L700 405 L650 535 L520 585 L390 535 L335 430 Z"/>
-    <path class="shared-island founders" d="M585 55 L755 75 L820 160 L790 275 L710 330 L625 275 L565 170 Z"/>
-  </g>
-  <g class="tracking-map-roads"><path d="M145 90L250 125L315 205L355 245M390 340L500 315L630 365L665 455M610 95L700 145L755 235M390 480L455 430L535 470M220 250L300 285L405 355L480 410"/><path class="secondary" d="M165 160L300 165L335 220M430 300L455 520M570 300L600 510M650 115L770 180"/></g>
-  <g class="tracking-map-island-labels"><text x="245" y="155">BLEAKE ISLAND</text><text x="515" y="405">MIAGANI ISLAND</text><text x="695" y="175">FOUNDERS' ISLAND</text></g>
-  <g class="tracking-map-bridges"><path d="M350 220L425 300M590 285L610 320M385 480L350 535"/></g>
-  <g class="tracking-district-hit" data-district="Бэт-пещера"><path d="M145 100L260 75L325 135L300 225L175 245L115 175Z"/><text x="220" y="175">БЭТ-ПЕЩЕРА</text></g>
-  <g class="tracking-district-hit" data-district="Норт-Энд"><path d="M270 65L365 105L375 195L315 245L265 165Z"/><text x="320" y="145">НОРТ-ЭНД</text></g>
-  <g class="tracking-district-hit" data-district="Ист-Энд"><path d="M110 205L235 235L270 300L170 325L85 275Z"/><text x="170" y="275">ИСТ-ЭНД</text></g>
-  <g class="tracking-district-hit" data-district="Даунтаун"><path d="M405 300L535 270L635 330L590 405L455 395L375 350Z"/><text x="500" y="350">ДАУНТАУН</text></g>
-  <g class="tracking-district-hit" data-district="Олд-Готэм"><path d="M600 70L755 90L800 175L745 255L635 230L575 150Z"/><text x="690" y="170">ОЛД-ГОТЭМ</text></g>
-  <g class="tracking-district-hit" data-district="Парк-Роу"><path d="M270 365L390 350L455 435L390 500L270 470L235 415Z"/><text x="345" y="430">ПАРК-РОУ</text></g>
-  <g class="tracking-district-hit" data-district="Файнэшл-дистрикт"><path d="M625 300L760 265L835 350L790 455L670 445L610 375Z"/><text x="720" y="365">ФАЙНЭШЛ</text></g>
-  <g class="tracking-district-hit" data-district="Робинсон-парк"><path d="M455 420L585 410L635 495L520 540L430 490Z"/><text x="530" y="480">РОБИНСОН</text></g>
-  <g class="tracking-district-hit" data-district="Остров Трикорнер"><path d="M25 390L175 365L225 455L160 535L45 510Z"/><text x="125" y="455">ТРИКОРНЕР</text></g>
-  <g class="tracking-district-hit" data-district="За пределами Готэма"><path d="M805 470L885 450L890 550L800 550Z"/><text x="845" y="510">ВНЕ ГОТЭМА</text></g>
-  <g id="tracking-map-markers"></g>
-</svg>
+                    <svg id="tracking-district-map" viewBox="0 0 900 560" role="group" aria-label="Интерактивная схема районов Готэма">
+                      <path class="tracking-water" d="M0 0H900V560H0Z"/>
+                      <g class="tracking-map-islands">
+                        <path d="M85 65 270 35 360 110 340 260 220 315 95 240Z"/>
+                        <path d="M380 275 520 230 690 285 760 420 650 520 470 495 350 390Z"/>
+                        <path d="M585 40 790 65 845 190 780 300 650 280 560 155Z"/>
+                      </g>
+                      <g class="tracking-map-roads">
+                        <path d="M110 150 280 125 330 230M400 350 650 310 710 445M620 100 700 245M230 280 470 420"/>
+                      </g>
+                      <g class="tracking-district-hit" data-district="Бэт-пещера"><path d="M135 100 245 75 305 135 270 220 160 235 105 165Z"/><text x="205" y="158">БЭТ-ПЕЩЕРА</text></g>
+                      <g class="tracking-district-hit" data-district="Норт-Энд"><path d="M280 75 355 115 350 205 285 215 260 145Z"/><text x="310" y="155">НОРТ-ЭНД</text></g>
+                      <g class="tracking-district-hit" data-district="Ист-Энд"><path d="M95 245 220 250 255 325 155 350 75 300Z"/><text x="160" y="300">ИСТ-ЭНД</text></g>
+                      <g class="tracking-district-hit" data-district="Даунтаун"><path d="M400 285 535 250 620 315 580 390 445 390 370 345Z"/><text x="490" y="330">ДАУНТАУН</text></g>
+                      <g class="tracking-district-hit" data-district="Олд-Готэм"><path d="M595 70 760 85 805 175 740 245 625 220 570 145Z"/><text x="690" y="160">ОЛД-ГОТЭМ</text></g>
+                      <g class="tracking-district-hit" data-district="Парк-Роу"><path d="M270 365 390 350 455 435 390 500 270 470 235 415Z"/><text x="340" y="430">ПАРК-РОУ</text></g>
+                      <g class="tracking-district-hit" data-district="Файнэшл-дистрикт"><path d="M625 300 760 265 835 350 790 455 670 445 610 375Z"/><text x="720" y="365">ФАЙНЭШЛ</text></g>
+                      <g class="tracking-district-hit" data-district="Робинсон-парк"><path d="M455 420 585 410 635 495 520 540 430 490Z"/><text x="530" y="480">РОБИНСОН</text></g>
+                      <g class="tracking-district-hit" data-district="Остров Трикорнер"><path d="M25 390 175 365 225 455 160 535 45 510Z"/><text x="125" y="455">ТРИКОРНЕР</text></g>
+                      <g class="tracking-district-hit" data-district="За пределами Готэма"><path d="M805 470 885 450 890 550 800 550Z"/><text x="845" y="510">ВНЕ ГОТЭМА</text></g>
+                      <g id="tracking-map-markers"></g>
+                    </svg>
                 </div>
                 <p id="tracking-map-selection" class="map-hint">Нажмите на район, чтобы выбрать его для отметки.</p>
 
@@ -837,19 +712,19 @@
                 <div class="camera-layout">
                     <div class="camera-map-panel">
                         <div class="camera-map-heading"><b>GOTHAM CITY // ROAD & CAMERA GRID</b><span>SCHEMATIC / NOT TO SCALE</span></div>
-                        <svg id="gotham-camera-map" viewBox="0 0 900 650" role="group" aria-label="Карта островов Готэма с расположением камер">
-  <defs><pattern id="cctv-grid" width="35" height="35" patternUnits="userSpaceOnUse"><path d="M35 0H0V35" fill="none" stroke="#2b7794" stroke-opacity=".24" stroke-width=".8"/></pattern></defs>
-  <rect width="900" height="650" class="cctv-water"/><rect width="900" height="650" fill="url(#cctv-grid)"/>
-  <g class="cctv-land">
-    <path d="M120 65L270 42L360 95L390 180L350 260L280 300L170 270L105 190Z"/>
-    <path d="M385 300L505 255L640 300L700 405L650 535L520 585L390 535L335 430Z"/>
-    <path d="M585 55L755 75L820 160L790 275L710 330L625 275L565 170Z"/>
-  </g>
-  <g class="cctv-roads"><path d="M145 90L250 125L315 205L355 245M390 340L500 315L630 365L665 455M610 95L700 145L755 235M390 480L455 430L535 470M220 250L300 285L405 355L480 410"/><path class="secondary" d="M165 160L300 165L335 220M430 300L455 520M570 300L600 510M650 115L770 180"/></g>
-  <g class="cctv-labels"><text x="245" y="155">BLEAKE ISLAND</text><text x="515" y="405">MIAGANI ISLAND</text><text x="695" y="175">FOUNDERS' ISLAND</text><text x="35" y="620">WAYNE ARCHIVE // GOTHAM CCTV GRID</text></g>
-  <g class="cctv-bridges"><path d="M350 220L425 300M590 285L610 320M385 480L350 535"/></g>
-  <g id="camera-markers"></g>
-</svg>
+                        <svg id="gotham-camera-map" viewBox="0 0 900 600" role="group" aria-label="Схема дорог и камер Готэма">
+                            <defs><pattern id="cctv-grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#1b4967" stroke-width="1"/></pattern></defs>
+                            <rect width="900" height="600" fill="#061522"/><rect width="900" height="600" fill="url(#cctv-grid)"/>
+                            <path class="cctv-land" d="M80 55L270 30L390 105L360 255L245 315L100 255Z M390 285L530 235L690 285L765 430L650 545L470 510L350 390Z M590 45L790 65L845 195L780 300L650 275L560 155Z"/>
+                            <g class="cctv-roads">
+                              <path d="M110 145L270 110L340 170L315 250L210 285M150 80L175 245L265 300M260 45L285 145L260 250"/>
+                              <path d="M390 320L510 285L635 330L700 425L620 500L480 475L380 390M420 285L465 485M550 250L575 520M365 380L700 360"/>
+                              <path d="M610 90L755 110L800 185L740 250L630 220M670 65L680 230"/>
+                              <path d="M110 145L400 320L620 330L760 185M260 250L480 475L700 425"/>
+                            </g>
+                            <g class="cctv-labels"><text x="220" y="185">BLEAKE ISLAND</text><text x="530" y="395">MIAGANI ISLAND</text><text x="705" y="160">FOUNDERS' ISLAND</text><text x="420" y="565">GOTHAM ROAD NETWORK</text></g>
+                            <g id="camera-markers"></g>
+                        </svg>
                         <div class="camera-legend"><span>◎ Камера</span><span>━━ Магистраль</span><span>┄ Второстепенная дорога</span></div>
                     </div>
                     <aside class="camera-feed-panel">
