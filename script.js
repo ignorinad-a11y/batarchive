@@ -2078,8 +2078,17 @@ function renderTracking() {
         list.appendChild(card);
         if (map && location && location.x != null && location.y != null) {
             const pin = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-            const districtPoints = {"Бэт-пещера":[205,155],"Норт-Энд":[310,155],"Ист-Энд":[160,300],"Даунтаун":[490,330],"Олд-Готэм":[690,160],"Парк-Роу":[340,430],"Файнэшл-дистрикт":[720,365],"Робинсон-парк":[530,480],"Остров Трикорнер":[125,455],"За пределами Готэма":[845,510]};
-            const point = districtPoints[location.district] || [450,280];
+            const districtPoints = {
+                "Chinatown":[250,215],"The Cauldron":[415,245],"Panessa Studios":[245,335],
+                "Drescher":[850,195],"Otisburg":[990,250],"Port Adams":[770,365],"Ryker Heights":[860,415],"New Gotham":[980,345],
+                "Kingston":[650,475],"Grand Avenue":[630,625],"Bristol":[810,650],
+                "GCPD":[425,285],"Ace Chemicals":[70,155],"Wayne Tower":[680,495],"Clock Tower":[775,660],"Lady Gotham":[590,405],
+                /* Backward-compatible coordinates for existing saved PocketBase/local records. */
+                "Бэт-пещера":[295,200],"Норт-Энд":[415,245],"Ист-Энд":[245,335],"Даунтаун":[650,475],
+                "Олд-Готэм":[850,195],"Парк-Роу":[630,625],"Файнэшл-дистрикт":[860,415],"Робинсон-парк":[810,650],
+                "Остров Трикорнер":[250,215],"За пределами Готэма":[1110,730]
+            };
+            const point = districtPoints[location.district] || [600,400];
             pin.setAttribute("cx",point[0]); pin.setAttribute("cy",point[1]); pin.setAttribute("r","7");
             pin.setAttribute("class","tracking-live-pin"); pin.setAttribute("tabindex","0");
             pin.setAttribute("aria-label",name+" — "+location.district);
@@ -2142,13 +2151,31 @@ $("save-location").addEventListener(
 
 
 /* District selection is handled on the current SVG map, not the removed legacy #tracking-map. */
-document.addEventListener("click", event => {
-    const shape = event.target.closest("#tracking-district-map [data-district]");
+function selectTrackingMapArea(shape) {
     if (!shape) return;
     const district = shape.dataset.district;
-    if ($("tracking-district")) $("tracking-district").value = district;
-    if ($("tracking-map-selection")) $("tracking-map-selection").textContent = "ВЫБРАН РАЙОН: " + district;
+    const selector = $("tracking-district");
+    if (selector) {
+        selector.value = district;
+        if (selector.value !== district) {
+            const option = document.createElement("option");
+            option.textContent = district;
+            selector.appendChild(option);
+            selector.value = district;
+        }
+    }
+    if ($("tracking-map-selection")) $("tracking-map-selection").textContent = "ВЫБРАНО: " + district.toUpperCase();
     $("tracking-district-map")?.querySelectorAll("[data-district]").forEach(node => node.classList.toggle("selected", node === shape));
+}
+document.addEventListener("click", event => {
+    const shape = event.target.closest("#tracking-district-map [data-district]");
+    if (shape) selectTrackingMapArea(shape);
+});
+document.addEventListener("keydown", event => {
+    if ((event.key === "Enter" || event.key === " ") && event.target.matches("#tracking-district-map [data-district]")) {
+        event.preventDefault();
+        selectTrackingMapArea(event.target);
+    }
 });
 
 /* =========================================

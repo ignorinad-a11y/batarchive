@@ -518,18 +518,21 @@
                 </label>
 
                 <select id="tracking-district">
-
-                    <option>Бэт-пещера</option>
-                    <option>Норт-Энд</option>
-                    <option>Ист-Энд</option>
-                    <option>Даунтаун</option>
-                    <option>Олд-Готэм</option>
-                    <option>Парк-Роу</option>
-                    <option>Файнэшл-дистрикт</option>
-                    <option>Робинсон-парк</option>
-                    <option>Остров Трикорнер</option>
-                    <option>За пределами Готэма</option>
-
+                    <optgroup label="BLEAKE ISLAND">
+                      <option>Chinatown</option><option>The Cauldron</option><option>Panessa Studios</option>
+                    </optgroup>
+                    <optgroup label="FOUNDERS’ ISLAND">
+                      <option>Drescher</option><option>Otisburg</option><option>Port Adams</option><option>Ryker Heights</option><option>New Gotham</option>
+                    </optgroup>
+                    <optgroup label="MIAGANI ISLAND">
+                      <option>Kingston</option><option>Grand Avenue</option><option>Bristol</option>
+                    </optgroup>
+                    <optgroup label="ВАЖНЫЕ ОБЪЕКТЫ">
+                      <option>GCPD</option><option>Ace Chemicals</option><option>Wayne Tower</option><option>Clock Tower</option><option>Lady Gotham</option>
+                    </optgroup>
+                    <optgroup label="АРХИВНЫЕ НАЗВАНИЯ (СОХРАНЁННЫЕ ОТМЕТКИ)">
+                      <option>Бэт-пещера</option><option>Норт-Энд</option><option>Ист-Энд</option><option>Даунтаун</option><option>Олд-Готэм</option><option>Парк-Роу</option><option>Файнэшл-дистрикт</option><option>Робинсон-парк</option><option>Остров Трикорнер</option><option>За пределами Готэма</option>
+                    </optgroup>
                 </select>
 
                 <label for="tracking-note">
@@ -550,28 +553,50 @@
                 <h3 class="subsection-title">МИНИ-КАРТЫ РАЙОНОВ</h3>
                 <div class="tracking-map-shell">
                     <div class="tracking-compass" aria-label="Компас"><span>N</span><b>▲</b><span>S</span></div>
-                    <svg id="tracking-district-map" viewBox="0 0 900 560" role="group" aria-label="Интерактивная схема районов Готэма">
-                      <path class="tracking-water" d="M0 0H900V560H0Z"/>
-                      <g class="tracking-map-islands">
-                        <path d="M85 65 270 35 360 110 340 260 220 315 95 240Z"/>
-                        <path d="M380 275 520 230 690 285 760 420 650 520 470 495 350 390Z"/>
-                        <path d="M585 40 790 65 845 190 780 300 650 280 560 155Z"/>
-                      </g>
-                      <g class="tracking-map-roads">
-                        <path d="M110 150 280 125 330 230M400 350 650 310 710 445M620 100 700 245M230 280 470 420"/>
-                      </g>
-                      <g class="tracking-district-hit" data-district="Бэт-пещера"><path d="M135 100 245 75 305 135 270 220 160 235 105 165Z"/><text x="205" y="158">БЭТ-ПЕЩЕРА</text></g>
-                      <g class="tracking-district-hit" data-district="Норт-Энд"><path d="M280 75 355 115 350 205 285 215 260 145Z"/><text x="310" y="155">НОРТ-ЭНД</text></g>
-                      <g class="tracking-district-hit" data-district="Ист-Энд"><path d="M95 245 220 250 255 325 155 350 75 300Z"/><text x="160" y="300">ИСТ-ЭНД</text></g>
-                      <g class="tracking-district-hit" data-district="Даунтаун"><path d="M400 285 535 250 620 315 580 390 445 390 370 345Z"/><text x="490" y="330">ДАУНТАУН</text></g>
-                      <g class="tracking-district-hit" data-district="Олд-Готэм"><path d="M595 70 760 85 805 175 740 245 625 220 570 145Z"/><text x="690" y="160">ОЛД-ГОТЭМ</text></g>
-                      <g class="tracking-district-hit" data-district="Парк-Роу"><path d="M270 365 390 350 455 435 390 500 270 470 235 415Z"/><text x="340" y="430">ПАРК-РОУ</text></g>
-                      <g class="tracking-district-hit" data-district="Файнэшл-дистрикт"><path d="M625 300 760 265 835 350 790 455 670 445 610 375Z"/><text x="720" y="365">ФАЙНЭШЛ</text></g>
-                      <g class="tracking-district-hit" data-district="Робинсон-парк"><path d="M455 420 585 410 635 495 520 540 430 490Z"/><text x="530" y="480">РОБИНСОН</text></g>
-                      <g class="tracking-district-hit" data-district="Остров Трикорнер"><path d="M25 390 175 365 225 455 160 535 45 510Z"/><text x="125" y="455">ТРИКОРНЕР</text></g>
-                      <g class="tracking-district-hit" data-district="За пределами Готэма"><path d="M805 470 885 450 890 550 800 550Z"/><text x="845" y="510">ВНЕ ГОТЭМА</text></g>
-                      <g id="tracking-map-markers"></g>
-                    </svg>
+                    <svg id="tracking-district-map" viewBox="0 0 1200 800" role="group" aria-label="Интерактивная карта районов Готэма">
+<defs>
+ <pattern id="tracking-atlas-grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#17435a" stroke-width="1" opacity=".65"/></pattern>
+ <pattern id="tracking-atlas-district-grid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="#4ba9c7" stroke-width=".45" opacity=".15"/></pattern>
+</defs>
+<rect width="1200" height="800" fill="#041521"/>
+<rect width="1200" height="800" fill="url(#tracking-atlas-grid)"/>
+<g class="tracking-map-roads">
+ <path d="M470 330L545 405L590 448"/><path d="M790 345L760 405L720 455"/><path d="M490 575L550 630"/>
+ <path d="M360 260L520 420L690 500" stroke-dasharray="14 12"/>
+ <path d="M790 350L740 470L690 610" stroke-dasharray="14 12"/>
+</g>
+<g class="tracking-map-islands">
+ <path d="M120 115L360 72L505 155L530 265L470 355L315 430L150 365L92 235Z"/>
+ <path d="M735 95L990 125L1085 270L1045 420L920 505L770 430L675 275Z"/>
+ <path d="M520 430L690 365L845 420L930 570L865 730L690 785L500 710L430 565Z"/>
+</g>
+<g class="tracking-atlas-districts">
+ <g class="tracking-district-hit" data-district="Chinatown" tabindex="0" role="button"><path d="M145 145L315 115L390 185L355 265L190 285L115 225Z"/><text x="250" y="215">CHINATOWN</text></g>
+ <g class="tracking-district-hit" data-district="The Cauldron" tabindex="0" role="button"><path d="M315 115L470 165L490 270L385 325L355 265L390 185Z"/><text x="415" y="245">THE CAULDRON</text></g>
+ <g class="tracking-district-hit" data-district="Panessa Studios" tabindex="0" role="button"><path d="M115 225L190 285L355 265L385 325L315 395L150 365L92 235Z"/><text x="245" y="335">PANESSA STUDIOS</text></g>
+ <g class="tracking-district-hit" data-district="Drescher" tabindex="0" role="button"><path d="M755 140L940 155L1010 260L950 335L790 320L710 245Z"/><text x="850" y="195">DRESCHER</text></g>
+ <g class="tracking-district-hit" data-district="Otisburg" tabindex="0" role="button"><path d="M940 155L1060 275L1015 400L920 470L850 375L950 335L1010 260Z"/><text x="990" y="250">OTISBURG</text></g>
+ <g class="tracking-district-hit" data-district="Port Adams" tabindex="0" role="button"><path d="M710 245L790 320L850 375L770 430L675 275Z"/><text x="770" y="365">PORT ADAMS</text></g>
+ <g class="tracking-district-hit" data-district="Ryker Heights" tabindex="0" role="button"><path d="M790 320L950 335L920 470L850 445L770 430L850 375Z"/><text x="860" y="415">RYKER HEIGHTS</text></g>
+ <g class="tracking-district-hit" data-district="New Gotham" tabindex="0" role="button"><path d="M950 335L1010 260L1060 275L1045 420L920 505L850 445L920 470Z"/><text x="980" y="345">NEW GOTHAM</text></g>
+ <g class="tracking-district-hit" data-district="Kingston" tabindex="0" role="button"><path d="M535 455L685 395L790 440L755 535L585 550L475 520Z"/><text x="650" y="475">KINGSTON</text></g>
+ <g class="tracking-district-hit" data-district="Grand Avenue" tabindex="0" role="button"><path d="M475 520L585 550L755 535L820 620L690 690L520 650L445 575Z"/><text x="630" y="625">GRAND AVENUE</text></g>
+ <g class="tracking-district-hit" data-district="Bristol" tabindex="0" role="button"><path d="M755 535L845 445L900 570L850 700L690 760L690 690L820 620Z"/><text x="810" y="650">BRISTOL</text></g>
+</g>
+<g class="tracking-atlas-bridges">
+ <path d="M470 330L545 405L590 448"/><path d="M790 345L760 405L720 455"/>
+ <text x="485" y="380">BLEAKE BRIDGE</text><text x="770" y="390">FOUNDERS BRIDGE</text>
+</g>
+<g class="tracking-atlas-poi">
+ <g class="tracking-district-hit tracking-landmark" data-district="GCPD" tabindex="0" role="button"><circle cx="425" cy="285" r="9"/><text x="445" y="290">GCPD</text></g>
+ <g class="tracking-district-hit tracking-landmark" data-district="Ace Chemicals" tabindex="0" role="button"><circle cx="70" cy="155" r="8"/><text x="90" y="160">ACE CHEMICALS</text></g>
+ <g class="tracking-district-hit tracking-landmark" data-district="Wayne Tower" tabindex="0" role="button"><circle cx="680" cy="495" r="8"/><text x="700" y="500">WAYNE TOWER</text></g>
+ <g class="tracking-district-hit tracking-landmark" data-district="Clock Tower" tabindex="0" role="button"><circle cx="775" cy="660" r="8"/><text x="795" y="665">CLOCK TOWER</text></g>
+ <g class="tracking-district-hit tracking-landmark" data-district="Lady Gotham" tabindex="0" role="button"><circle cx="590" cy="405" r="8"/><text x="610" y="410">LADY GOTHAM</text></g>
+</g>
+<text class="tracking-atlas-footer" x="28" y="770">WAYNE ARCHIVE // TEAM POSITION GEOINT</text>
+<g id="tracking-map-markers"></g>
+</svg>
                 </div>
                 <p id="tracking-map-selection" class="map-hint">Нажмите на район, чтобы выбрать его для отметки.</p>
 
