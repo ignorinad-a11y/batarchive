@@ -3632,3 +3632,130 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
         flex-direction: column !important;
     }
 }
+
+
+/* WAYNE ARCHIVE — dashboard density, balance and interaction pass */
+.dashboard-screen {
+    width: 100%;
+    max-width: none;
+    gap: 16px;
+}
+.dashboard-grid-top {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.28fr) minmax(0, 1.05fr) minmax(250px, .82fr) !important;
+    gap: 14px !important;
+    align-items: stretch !important;
+    width: 100% !important;
+}
+.dashboard-grid-bottom {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.12fr) minmax(310px, .88fr) minmax(280px, .82fr) !important;
+    gap: 14px !important;
+    align-items: stretch !important;
+    width: 100% !important;
+}
+.dashboard-grid-top > .dashboard-card,
+.dashboard-grid-bottom > .dashboard-card {
+    grid-column: auto !important;
+    grid-row: auto !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    min-height: 258px !important;
+    height: 100% !important;
+}
+.dashboard-grid-bottom > .dashboard-card { min-height: 286px !important; }
+.dashboard-grid-top .command-team { grid-column: auto !important; }
+.dashboard-grid-bottom .command-system { grid-column: auto !important; }
+.dashboard-mission-list { min-height: 190px; }
+.dashboard-activity-list {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+    min-height: 190px;
+}
+.dashboard-team-list {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+}
+.dashboard-data-strip {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0,1fr)) !important;
+    gap: 10px !important;
+    width: 100% !important;
+}
+.dashboard-data-strip > span {
+    min-width: 0;
+    padding: 14px 16px;
+    border: 1px solid rgba(32,112,143,.55);
+    border-radius: 6px;
+    background: linear-gradient(135deg,rgba(10,36,52,.96),rgba(4,18,28,.96));
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+    transition: border-color .18s, transform .18s, background .18s;
+}
+.dashboard-data-strip > span:hover {
+    transform: translateY(-2px);
+    border-color: #28c9e8;
+    background: linear-gradient(135deg,rgba(12,54,75,.98),rgba(4,22,34,.98));
+}
+.dashboard-data-strip small { color:#80afc1; font-size:9px; letter-spacing:1.2px; }
+.dashboard-data-strip b { color:#35d4ed; font-size:24px; font-weight:700; }
+.dashboard-mission-row,
+.dashboard-team-row,
+.activity-entry {
+    transition: background .16s, border-color .16s, transform .16s;
+}
+.dashboard-mission-row[data-dashboard-tab],
+.dashboard-team-row[data-dashboard-tab] { cursor:pointer; }
+.dashboard-mission-row[data-dashboard-tab]:hover,
+.dashboard-team-row[data-dashboard-tab]:hover,
+.activity-entry[data-dashboard-tab]:hover {
+    background: rgba(17,75,99,.24);
+    transform: translateX(2px);
+}
+.dashboard-card {
+    transition: border-color .18s, box-shadow .18s;
+}
+.dashboard-card:hover {
+    border-color: rgba(45,194,225,.72);
+    box-shadow: 0 8px 26px rgba(0,0,0,.18), 0 0 18px rgba(22,169,204,.06);
+}
+.dashboard-card .panel-heading { min-width:0; }
+.dashboard-card .panel-heading > div { min-width:0; }
+.dashboard-card .panel-heading h3 { overflow:hidden; text-overflow:ellipsis; }
+.team-avatar-fallback {
+    width:43px;height:36px;flex:0 0 43px;
+    display:inline-flex;align-items:center;justify-content:center;
+    border:1px solid #23617b;border-radius:4px;
+    color:#9cecff;background:linear-gradient(145deg,#123b50,#071925);
+    font-size:12px;font-weight:800;letter-spacing:1px;
+}
+.dashboard-team-row img { flex:0 0 43px; }
+.dashboard-team-row img[hidden] { display:none !important; }
+.dashboard-team-row .team-avatar-fallback[hidden] { display:none !important; }
+.dashboard-card button:focus-visible,
+.dashboard-data-strip > span:focus-visible,
+.dashboard-mission-row:focus-visible,
+.dashboard-team-row:focus-visible {
+    outline:2px solid #5de5ff;
+    outline-offset:2px;
+}
+@media (max-width: 1250px) {
+    .dashboard-grid-top { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+    .dashboard-grid-bottom { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+    .dashboard-grid-top > .command-team,
+    .dashboard-grid-bottom > .command-system { grid-column: 1 / -1 !important; }
+}
+@media (max-width: 760px) {
+    .dashboard-grid-top,
+    .dashboard-grid-bottom { grid-template-columns: minmax(0,1fr) !important; }
+    .dashboard-grid-top > .dashboard-card,
+    .dashboard-grid-bottom > .dashboard-card { min-height: 0 !important; }
+    .dashboard-data-strip { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .dashboard-card,.dashboard-mission-row,.dashboard-team-row,.dashboard-data-strip > span { transition:none !important; }
+}

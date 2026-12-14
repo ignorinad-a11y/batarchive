@@ -2073,7 +2073,7 @@ function renderDashboard() {
             const late = item.deadline && item.deadline < todayISO;
             const status = String(item.status || "ПЛАНИРУЕТСЯ");
             const statusClass = /заверш|закрыт/i.test(status) ? "done" : /анализ|ожида/i.test(status) ? "review" : "progress";
-            return `<article class="dashboard-mission-row ${late ? "is-late" : ""}">
+            return `<article class="dashboard-mission-row ${late ? "is-late" : ""}" data-dashboard-tab="operations" tabindex="0" role="button" aria-label="Открыть операции: ${escapeHTML(item.title || "без названия")}">
                 <span class="mission-thumb mission-thumb-${index + 1}" aria-hidden="true"></span>
                 <div class="dashboard-mission-copy"><b>${escapeHTML(item.title || "МИССИЯ БЕЗ НАЗВАНИЯ")}</b><small>${escapeHTML(item.area || "РАЙОН НЕ УКАЗАН")} · ${escapeHTML(item.lead || "КОМАНДИР НЕ НАЗНАЧЕН")}</small><i class="mission-progress"><em style="width:${statusClass === "done" ? 100 : statusClass === "review" ? 42 : 52}%"></em></i></div>
                 <span class="dashboard-mission-status ${statusClass}">${escapeHTML(status)}</span>
@@ -2087,7 +2087,8 @@ function renderDashboard() {
         teamHost.innerHTML = team.map((member, index) => {
             const label = userLabel(member);
             const isCurrent = member?.id && member.id === currentAuthRecord?.id;
-            return `<article class="dashboard-team-row"><img src="assets/operative-${(index % 5) + 1}.png" alt=""><div><b>${escapeHTML(label)}</b><small><i class="${isCurrent ? "team-dot online" : "team-dot"}"></i>${isCurrent ? "В сети · текущая сессия" : "Профиль в архиве"}</small></div></article>`;
+            const initials = String(label || "WA").trim().split(/\\s+/).slice(0, 2).map(part => part[0] || "").join("").toUpperCase();
+            return `<article class="dashboard-team-row" data-dashboard-tab="contacts" tabindex="0" role="button" aria-label="Открыть контакты: ${escapeHTML(label)}"><img src="assets/operative-${(index % 5) + 1}.png" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="team-avatar-fallback" hidden>${escapeHTML(initials)}</span><div><b>${escapeHTML(label)}</b><small><i class="${isCurrent ? "team-dot online" : "team-dot"}"></i>${isCurrent ? "В сети · текущая сессия" : "Профиль в архиве"}</small></div></article>`;
         }).join("") || `<p class="team-empty">Состав команды пока не загружен.</p>`;
     }
 }
@@ -2097,6 +2098,12 @@ function renderDashboard() {
 document.addEventListener("click", event => {
     const shortcut = event.target.closest("[data-dashboard-tab]");
     if (shortcut) openTab(shortcut.dataset.dashboardTab);
+});
+document.addEventListener("keydown", event => {
+    if ((event.key === "Enter" || event.key === " ") && event.target.matches('[role="button"][data-dashboard-tab]:not(button)')) {
+        event.preventDefault();
+        openTab(event.target.dataset.dashboardTab);
+    }
 });
 
 /* =========================================
