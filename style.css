@@ -3959,3 +3959,9 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
  .wa-record-view-actions{margin:16px -16px -16px;padding:12px 16px}
  .wa-view-attachments{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Universal read-only dossier entry points */
+.wa-clickable-record{cursor:pointer;transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+.wa-clickable-record:hover,.wa-clickable-record:focus-visible{border-color:rgba(64,211,240,.85);box-shadow:0 0 0 1px rgba(64,211,240,.16),0 0 22px rgba(28,173,210,.10);outline:none}
+.wa-clickable-record:focus-visible{outline:2px solid #45d9f3;outline-offset:3px}
+.wa-clickable-record button,.wa-clickable-record a,.wa-clickable-record input,.wa-clickable-record select,.wa-clickable-record textarea,.wa-clickable-record summary{cursor:pointer}

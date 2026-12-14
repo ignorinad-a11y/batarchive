@@ -1723,7 +1723,7 @@ function createCard(
     actions.push(`<button type="button" data-action="history" data-collection="${collection}" data-id="${record.id}">ИСТОРИЯ</button>`);
 
     return `
-        <article class="data-card">
+        <article class="data-card wa-clickable-record" data-record-card="${escapeHTML(collection)}" data-record-id="${escapeHTML(record.id)}" tabindex="0" role="button" aria-label="Открыть карточку: ${escapeHTML(title)}">
 
             <h3>${escapeHTML(title)}</h3>
 
@@ -1862,7 +1862,7 @@ function renderArchives() {
         const photos = (record.attachments || []).map((src, index) =>
             `<button type="button" class="record-photo-button" data-photo="${src}" aria-label="Открыть фотографию ${index + 1}"><img src="${src}" alt="Вложение ${index + 1}" loading="lazy"></button>`
         ).join("");
-        return `<article class="data-card archive-record" data-archive-id="${escapeHTML(record.id)}">
+        return `<article class="data-card archive-record wa-clickable-record" data-archive-id="${escapeHTML(record.id)}" data-record-card="archives" data-record-id="${escapeHTML(record.id)}" tabindex="0" role="button" aria-label="Открыть архивный файл: ${escapeHTML(record.title||"Без названия")}">
             <div class="archive-record-top"><span class="tag">${escapeHTML(record.category || "ARCHIVE")}</span><span class="archive-status status-${String(record.status || "НЕ УКАЗАН").toLowerCase().replace(/[^а-яёa-z0-9]+/g,"-")}">${escapeHTML(record.status || "СТАТУС НЕ УКАЗАН")}</span><small>CASE FILE // ${escapeHTML(record.date || "")}</small></div>
             <h3>${escapeHTML(record.title || "Без названия")}</h3>
             ${(record.tags||"").trim()?`<p class="wa-meta-line"><b>ТЕГИ:</b> ${escapeHTML(record.tags)}</p>`:""}
@@ -1876,7 +1876,7 @@ function renderArchives() {
                 ${addenda.map((item, i) => `<div class="addendum-entry"><b>ДОПОЛНЕНИЕ-${String(i+1).padStart(2,"0")}</b><p>${linkedArchiveText(item.text)}</p><small>ВНЕСЕНО: ${escapeHTML(item.author)} · ${escapeHTML(item.date)}</small></div>`).join("") || `<small class="muted">Дополнений пока нет.</small>`}
                 ${currentUser && (record.author || record.createdBy) === currentUser ? `<button type="button" class="archive-addendum-button" data-archive-addendum="${escapeHTML(record.id)}">＋ ДОБАВИТЬ ДОПОЛНЕНИЕ</button>` : ""}
             </div>
-            ${canManageRecord(record) ? `<div class="data-card-actions"><button type="button" data-archive-edit="${escapeHTML(record.id)}">РЕДАКТИРОВАТЬ ДЕЛО / СТАТУС</button></div>` : ""}
+            <div class="data-card-actions"><button type="button" data-action="view" data-collection="archives" data-id="${escapeHTML(record.id)}">ОТКРЫТЬ КАРТОЧКУ</button>${canManageRecord(record) ? `<button type="button" data-archive-edit="${escapeHTML(record.id)}">РЕДАКТИРОВАТЬ ДЕЛО / СТАТУС</button>` : ""}</div>
             ${folderItemControl("archives",record)}
             <div class="archive-comments"><h4>ОБСУЖДЕНИЕ / КОММЕНТАРИИ (${comments.length})</h4>
                 ${comments.map(item => `<div class="archive-comment"><b>${escapeHTML(item.author)}</b><p>${linkedArchiveText(item.text)}</p><small>${escapeHTML(item.date)}</small></div>`).join("") || `<small class="muted">Комментариев пока нет.</small>`}
@@ -1926,7 +1926,7 @@ function renderOperations() {
         const isLate = !isDone && r.deadline && r.deadline < new Date().toISOString().slice(0,10);
         const members = String(r.team || "").split(",").map(x=>x.trim()).filter(Boolean);
         const short = (v, fallback="Не указано") => escapeHTML(v || fallback);
-        return `<article class="data-card mission-card ${isLate ? "mission-overdue" : ""}">
+        return `<article class="data-card mission-card wa-clickable-record ${isLate ? "mission-overdue" : ""}" data-record-card="operations" data-record-id="${escapeHTML(r.id)}" tabindex="0" role="button" aria-label="Открыть операцию: ${escapeHTML(r.title||"")}">
             <div class="mission-card-top"><span class="tag">${short(r.priority,"СРЕДНИЙ")}</span><span class="mission-status ${isDone?"mission-done":""}">${short(r.status,"ПЛАНИРУЕТСЯ")}</span></div>
             <h3>${short(r.title,"Без названия")}</h3>
             <p class="mission-objective"><b>ЦЕЛЬ:</b> ${short(r.objective,r.description || "Цель не внесена")}</p>
@@ -1943,7 +1943,7 @@ function renderOperations() {
             <p><b>ЗАДАЧИ:</b> ${short(r.tasks)}</p>
             <p><b>ОТЧЁТ:</b> ${short(r.report, "Ожидает итогового отчёта")}</p>
             <div class="data-card-actions">
-                <button type="button" data-action="edit" data-collection="operations" data-id="${escapeHTML(r.id)}">ОТКРЫТЬ / ИЗМЕНИТЬ</button>
+                <button type="button" data-action="view" data-collection="operations" data-id="${escapeHTML(r.id)}">ОТКРЫТЬ КАРТОЧКУ</button><button type="button" data-action="edit" data-collection="operations" data-id="${escapeHTML(r.id)}">РЕДАКТИРОВАТЬ</button>
                 <button type="button" data-action="history" data-collection="operations" data-id="${escapeHTML(r.id)}">ИСТОРИЯ</button>
                 ${!isDone ? `<button type="button" data-mission-complete="${escapeHTML(r.id)}">ЗАВЕРШИТЬ МИССИЮ</button>` : ""}
                 <button type="button" class="danger-button" data-action="delete" data-collection="operations" data-id="${escapeHTML(r.id)}">УДАЛИТЬ</button>
@@ -2005,7 +2005,7 @@ function renderEvidence() {
     const category = $("evidence-category-filter")?.value || "";
     const filtered = records.filter(r => (!category || r.category === category) && (!query || [r.title,r.operationTitle,r.case,r.relatedCharacters,r.suspects,r.location,r.description,r.comicReference,r.status].join(" ").toLocaleLowerCase("ru").includes(query)));
     const overview = `<div class="evidence-overview"><article><small>ВСЕГО МАТЕРИАЛОВ</small><b>${records.length}</b></article><article><small>НА ЭКСПЕРТИЗЕ</small><b>${records.filter(r=>r.status==="НА ЭКСПЕРТИЗЕ").length}</b></article><article><small>ПОДТВЕРЖДЕНО</small><b>${records.filter(r=>r.status==="ПОДТВЕРЖДЕНА").length}</b></article><article><small>АРХИВИРОВАНО</small><b>${records.filter(r=>r.status==="АРХИВИРОВАНА").length}</b></article></div>`;
-    host.innerHTML = overview + filtered.map(r => `<article class="data-card evidence-card"><div class="evidence-card-art">${r.imageUrl ? `<img class="evidence-art" src="${escapeHTML(r.imageUrl)}" alt="${escapeHTML(r.title)}" loading="lazy">` : `<div class="evidence-placeholder"><span>WAYNE ARCHIVE</span><b>EVIDENCE</b><small>${escapeHTML(r.id||"WA-EVD")}</small></div>`}</div><div class="evidence-card-body"><div class="evidence-topline"><span class="tag">${escapeHTML(r.category||"ДОКАЗАТЕЛЬСТВО")}</span><span class="evidence-status">${escapeHTML(r.status||"НОВАЯ")}</span></div><small>${escapeHTML(r.id||"")}</small><h3>${escapeHTML(r.title||"Без названия")}</h3><p>${escapeHTML(r.description||"")}</p><p><b>ОПЕРАЦИЯ:</b> ${escapeHTML(r.operationTitle||r.operationId||"Не привязана")}</p><p><b>ДЕЛО:</b> ${escapeHTML(r.case||"Не указано")} · <b>МЕСТО:</b> ${escapeHTML(r.location||"Не указано")}</p><p><b>ПОДОЗРЕВАЕМЫЕ:</b> ${escapeHTML(r.suspects||"Не установлены")}</p><small class="evidence-reference">КОМИКСНАЯ ОСНОВА: ${escapeHTML(r.comicReference||"Не указана")}</small><details class="evidence-details"><summary>ЭКСПЕРТИЗА И ЦЕПОЧКА ХРАНЕНИЯ</summary><p>${escapeHTML(r.examinations||"Экспертиза не внесена")}</p><p>${escapeHTML(r.custodyChain||"Цепочка хранения не внесена")}</p></details><div class="data-card-actions"><button type="button" data-action="edit" data-collection="evidence" data-id="${escapeHTML(r.id)}">ОТКРЫТЬ ДОСЬЕ</button><button type="button" data-action="history" data-collection="evidence" data-id="${escapeHTML(r.id)}">ИСТОРИЯ</button><button type="button" class="danger-button" data-action="delete" data-collection="evidence" data-id="${escapeHTML(r.id)}">УДАЛИТЬ</button></div>${folderItemControl("evidence",r)}</div></article>`).join("") || "<p>Материалы не найдены.</p>";
+    host.innerHTML = overview + filtered.map(r => `<article class="data-card evidence-card wa-clickable-record" data-record-card="evidence" data-record-id="${escapeHTML(r.id)}" tabindex="0" role="button" aria-label="Открыть улику: ${escapeHTML(r.title||"")}"><div class="evidence-card-art">${r.imageUrl ? `<img class="evidence-art" src="${escapeHTML(r.imageUrl)}" alt="${escapeHTML(r.title)}" loading="lazy">` : `<div class="evidence-placeholder"><span>WAYNE ARCHIVE</span><b>EVIDENCE</b><small>${escapeHTML(r.id||"WA-EVD")}</small></div>`}</div><div class="evidence-card-body"><div class="evidence-topline"><span class="tag">${escapeHTML(r.category||"ДОКАЗАТЕЛЬСТВО")}</span><span class="evidence-status">${escapeHTML(r.status||"НОВАЯ")}</span></div><small>${escapeHTML(r.id||"")}</small><h3>${escapeHTML(r.title||"Без названия")}</h3><p>${escapeHTML(r.description||"")}</p><p><b>ОПЕРАЦИЯ:</b> ${escapeHTML(r.operationTitle||r.operationId||"Не привязана")}</p><p><b>ДЕЛО:</b> ${escapeHTML(r.case||"Не указано")} · <b>МЕСТО:</b> ${escapeHTML(r.location||"Не указано")}</p><p><b>ПОДОЗРЕВАЕМЫЕ:</b> ${escapeHTML(r.suspects||"Не установлены")}</p><small class="evidence-reference">КОМИКСНАЯ ОСНОВА: ${escapeHTML(r.comicReference||"Не указана")}</small><details class="evidence-details"><summary>ЭКСПЕРТИЗА И ЦЕПОЧКА ХРАНЕНИЯ</summary><p>${escapeHTML(r.examinations||"Экспертиза не внесена")}</p><p>${escapeHTML(r.custodyChain||"Цепочка хранения не внесена")}</p></details><div class="data-card-actions"><button type="button" data-action="view" data-collection="evidence" data-id="${escapeHTML(r.id)}">ОТКРЫТЬ КАРТОЧКУ</button><button type="button" data-action="edit" data-collection="evidence" data-id="${escapeHTML(r.id)}">РЕДАКТИРОВАТЬ</button><button type="button" data-action="history" data-collection="evidence" data-id="${escapeHTML(r.id)}">ИСТОРИЯ</button><button type="button" class="danger-button" data-action="delete" data-collection="evidence" data-id="${escapeHTML(r.id)}">УДАЛИТЬ</button></div>${folderItemControl("evidence",r)}</div></article>`).join("") || "<p>Материалы не найдены.</p>";
 }
 
 
@@ -2076,7 +2076,7 @@ function renderMedical() {
     ensureAllRosterMedicalCards();
     const records = state.medical;
     $("medical-list").innerHTML = records.map(record => `
-      <details class="medical-dossier">
+      <details class="medical-dossier" data-record-card="medical" data-record-id="${escapeHTML(record.id)}">
         <summary><strong>${escapeHTML(record.person)}</strong><span>${escapeHTML(record.status || "МЕДКАРТА")}</span><b>＋</b></summary>
         <div class="medical-dossier-body">
           ${record.kind === "villain" ? `<div><small>АНАМНЕЗ</small><p>${escapeHTML(record.anamnesis || "Нет подтверждённых данных; требуется осмотр")}</p></div>` : ""}
@@ -2088,7 +2088,7 @@ function renderMedical() {
           <div><small>ОСМОТРЫ</small><p>${escapeHTML(record.examinations || "Записи отсутствуют")}</p></div>
           <div><small>ВОССТАНОВЛЕНИЕ</small><p>${escapeHTML(record.recovery || "Не указано")}</p></div>
           <div><small>ОГРАНИЧЕНИЯ / ДОПУСК</small><p>${escapeHTML(record.restrictions || "Не указаны; требуется индивидуальная оценка")}</p></div>
-          <button type="button" class="primary-button" data-medical-edit="${escapeHTML(record.id)}">ОБНОВИТЬ КАРТУ</button>
+          <button type="button" data-action="view" data-collection="medical" data-id="${escapeHTML(record.id)}">ОТКРЫТЬ КАРТОЧКУ</button><button type="button" class="primary-button" data-medical-edit="${escapeHTML(record.id)}">РЕДАКТИРОВАТЬ КАРТУ</button>
           <small class="medical-disclaimer">${escapeHTML(record.sourceNote || "Заметка Брюса Уэйна · предварительная оценка, не заменяет медицинский осмотр.")}</small>
         </div>
       </details>`).join("") || "<p>Медицинских карт пока нет.</p>";
@@ -3056,7 +3056,7 @@ function showRecordHistory(collection,id){
 document.addEventListener("input",e=>{if(e.target?.id==="global-search-input")renderGlobalSearch();if(e.target?.id==="operations-planner-search")renderOperations();});
 document.addEventListener("change",e=>{if(e.target?.id==="operations-planner-status")renderOperations();if(e.target?.id==="caseboard-search"||e.target?.id==="caseboard-priority-filter")renderInvestigations();});
 document.addEventListener("click",e=>{
- const open=e.target.closest("[data-global-open]");if(open){const key=open.dataset.globalOpen,rec=(state[key]||[]).find(x=>x.id===open.dataset.globalId);if(rec){openTab(key==="policeWave"?"police":key);openEditor(key,rec);}return;}
+ const open=e.target.closest("[data-global-open]");if(open){const key=open.dataset.globalOpen,rec=(state[key]||[]).find(x=>x.id===open.dataset.globalId);if(rec){openTab(key==="policeWave"?"police":key);openRecordViewer(key,rec);}return;}
  const prof=e.target.closest("[data-global-profile]");if(prof){openTab("profiles");const input=$("profile-search");if(input){input.value=prof.dataset.globalProfile;renderAllProfiles();}return;}
  const hist=e.target.closest("[data-action='history']");if(hist){showRecordHistory(hist.dataset.collection,hist.dataset.id);return;}
  if(e.target.closest("#close-history")||e.target.closest("#close-history-bottom"))$("history-modal")?.classList.remove("show");
@@ -3065,6 +3065,23 @@ document.addEventListener("DOMContentLoaded",()=>{
  $("global-search-input")?.addEventListener("keydown",e=>{if(e.key==="Escape")e.target.value="",renderGlobalSearch();});
  $("operations-planner-status")?.addEventListener("change",renderOperations);
  $("caseboard-clear-filters")?.addEventListener("click",()=>{$("caseboard-search").value="";$("caseboard-priority-filter").value="";renderInvestigations();});
+});
+
+
+/* UNIVERSAL CLICK-TO-VIEW: record cards open the read-only dossier. */
+document.addEventListener("click",event=>{
+  const card=event.target.closest("[data-record-card]");
+  if(!card||event.target.closest("button,a,input,textarea,select,summary,details,[data-photo],[data-action],[data-archive-addendum],[data-archive-comment]"))return;
+  const collection=card.dataset.recordCard,id=card.dataset.recordId;
+  const record=waResolveLinkedRecord(collection,id)||((state[collection]||[]).find(x=>String(x.id)===String(id)));
+  if(record)openRecordViewer(collection,record);
+});
+document.addEventListener("keydown",event=>{
+  if(event.key!=="Enter"&&event.key!==" ")return;
+  const card=event.target.closest("[data-record-card][tabindex='0']");if(!card)return;
+  event.preventDefault();const collection=card.dataset.recordCard,id=card.dataset.recordId;
+  const record=waResolveLinkedRecord(collection,id)||((state[collection]||[]).find(x=>String(x.id)===String(id)));
+  if(record)openRecordViewer(collection,record);
 });
 
 /* =========================================
