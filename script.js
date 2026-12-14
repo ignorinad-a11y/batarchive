@@ -443,7 +443,12 @@ async function saveCloudRecord(collection, record, existingId = null) {
     const saved = existingId
         ? await pb.collection(PB_COLLECTIONS[collection]).update(existingId, payload)
         : await pb.collection(PB_COLLECTIONS[collection]).create(payload);
-    return normalizeCloudRecord(collection, saved);
+    const normalized = normalizeCloudRecord(collection, saved);
+    // Auto-link records by explicit archive/case identifiers (e.g. BR-OBS-001).
+    // Link creation is best-effort and must never fail the underlying record save.
+    try { await waAutoLinkSavedRecord(collection, normalized); }
+    catch (linkError) { console.warn("WAYNE ARCHIVE: не удалось автоматически обновить связи", linkError); }
+    return normalized;
 }
 async function deleteCloudRecord(collection, id) {
     if (!pb?.authStore?.isValid) throw new Error("Нет активной сессии PocketBase.");
@@ -1448,7 +1453,7 @@ function openRecordViewer(collection,record,options={}){
     ${heroImage?`<img class="wa-view-hero-image" src="${escapeHTML(heroImage)}" alt="${escapeHTML(title)}">`:""}
     <div class="wa-view-fields">${fieldMarkup||'<p class="muted">Дополнительная информация отсутствует.</p>'}</div>
     ${attachmentImages.length?`<section class="wa-view-section"><h3>ВЛОЖЕННЫЕ МАТЕРИАЛЫ</h3><div class="wa-view-attachments">${attachmentImages.map((src,i)=>`<img src="${src}" alt="Вложение ${i+1}" loading="lazy">`).join("")}</div></section>`:""}
-    ${related?`<section class="wa-view-section"><h3>СВЯЗАННЫЕ ЗАПИСИ</h3><div class="wa-view-related-grid">${related}</div></section>`:""}
+    ${related?`<section class="wa-view-section"><h3>СВЯЗАННЫЕ ДОКУМЕНТЫ / ДЕЛА · АВТОСВЯЗИ ПО ID</h3><div class="wa-view-related-grid">${related}</div></section>`:""}
     ${Array.isArray(record.history)&&record.history.length?`<details class="wa-view-history"><summary>ИСТОРИЯ ЗАПИСИ (${record.history.length})</summary><ol>${record.history.map(item=>`<li>${escapeHTML(item)}</li>`).join("")}</ol></details>`:""}
     <div class="wa-view-record-footer"><span>РЕЖИМ ТОЛЬКО ДЛЯ ЧТЕНИЯ</span><span>WAYNE ARCHIVE // BATCAVE CENTRAL DATABASE</span></div>`;
   $("record-view-kicker").textContent=kicker;
@@ -4551,7 +4556,209 @@ async function loadExpansionCollections(){
     waExpansionWarnings.delete("vehicles");
   }catch(error){waVehicles=[];waExpansionWarn("vehicles",error);}
   renderRecordLinks();renderGarage();renderDiagnostics();renderCaseNetwork();
+  // Backfill associations for older records that already mention each other's archive IDs.
+  waAutoLinkAllRecords().catch(error=>console.warn("WAYNE ARCHIVE: initial auto-link scan failed",error));
 }
+
+// ---------------------------------------------------------------------------
+// Automatic cross-reference engine.
+// A human-readable archive code is used for matching; PocketBase record IDs
+// are still stored in record_links so links remain stable if titles change.
+// ---------------------------------------------------------------------------
+const WA_REFERENCE_FIELD_HINTS = /(^|_)(code|number|reference|ref|case|caseid|case_number|archive|archiveid|archive_number|document|documentid|document_number|record_code|file_number|operationid|evidenceid|identifier|designation)$/i;
+const WA_REFERENCE_SKIP_KEYS = new Set([
+  "id","collectionId","collectionName","created","updated","author","createdBy",
+  "updatedBy","createdById","authorId","userId","password","token","image",
+  "imageUrl","avatarData","session_key"
+]);
+function waCollectReferenceText(value, key="", output=[]){
+  if(value===null||value===undefined||WA_REFERENCE_SKIP_KEYS.has(key)) return output;
+  if(typeof value==="string"){
+    if(!/^data:image\\//i.test(value) && value.length < 12000) output.push(value);
+  } else if(Array.isArray(value)){
+    value.forEach(item=>waCollectReferenceText(item,key,output));
+  } else if(typeof value==="object"){
+    Object.entries(value).forEach(([childKey,child])=>waCollectReferenceText(child,childKey,output));
+  }
+  return output;
+}
+function waRecordIdentifiers(record){
+  if(!record||typeof record!=="object") return [];
+  const values=[];
+  // PocketBase usually supplies a random internal ID, but some archive records
+  // use a human-facing code (BR-OBS-001) as their actual id. Support both.
+  if(typeof record.id==="string")values.push(record.id);
+  // Search all textual values: references may be in "Связанные документы",
+  // "relations", addenda, notes, descriptions, or similar free-text fields.
+  values.push(...waCollectReferenceText(record));
+  const seen=new Set(), output=[];
+  for(const value of values){
+    const tokens=String(value).match(/\b[A-Z][A-Z0-9]{1,9}(?:-[A-Z0-9]{1,12}){1,5}\b/gi)||[];
+    for(const token of tokens){
+      const normalized=token.toUpperCase();
+      if(!seen.has(normalized)){seen.add(normalized);output.push(normalized);}
+    }
+  }
+  return output;
+}
+function waRecordMentionsIdentifier(record, identifier){
+  if(!record||!identifier)return false;
+  const escaped=identifier.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  const pattern=new RegExp(`(^|[^A-Z0-9])${escaped}($|[^A-Z0-9])`,"i");
+  return waCollectReferenceText(record).some(text=>pattern.test(text));
+}
+function waStableRecordItems(extraCollection=null,extraRecord=null){
+  const byKey=new Map();
+  for(const item of (typeof waGetLinkableItems==="function"?waGetLinkableItems():[])){
+    if(!item?.record?.id || !PB_COLLECTIONS[item.key]) continue;
+    byKey.set(`${item.key}|${item.id}`,item);
+  }
+  if(extraCollection && extraRecord?.id && PB_COLLECTIONS[extraCollection]){
+    byKey.set(`${extraCollection}|${extraRecord.id}`,{
+      key:extraCollection,id:String(extraRecord.id),title:waRecordTitle(extraRecord),
+      label:WA_LINKABLE[extraCollection]?.label||extraCollection,record:extraRecord
+    });
+  }
+  return [...byKey.values()];
+}
+async function waEnsureRecordLink(a,b,reason){
+  if(!a||!b||a.key===b.key&&a.id===b.id)return false;
+  const exists=(waRecordLinks||[]).some(link=>
+    (link.source_collection===a.key&&link.source_id===a.id&&link.target_collection===b.key&&link.target_id===b.id)||
+    (link.source_collection===b.key&&link.source_id===b.id&&link.target_collection===a.key&&link.target_id===a.id)
+  );
+  if(exists)return false;
+  const [source,target]=[`${a.key}|${a.id}`,`${b.key}|${b.id}`].sort((x,y)=>x.localeCompare(y));
+  const [source_collection,source_id]=source.split("|");
+  const [target_collection,target_id]=target.split("|");
+  try{
+    const created=await pb.collection(WA_EXPANSION_COLLECTIONS.links).create({
+      source_collection,source_id,target_collection,target_id,
+      label:reason||"АВТОМАТИЧЕСКАЯ СВЯЗЬ ПО ID",
+      created_by:currentAuthRecord.id
+    });
+    waRecordLinks.unshift(created);
+    return true;
+  }catch(error){
+    // Permission/collection errors are intentionally isolated from normal saves.
+    console.warn("WAYNE ARCHIVE: auto-link create skipped",source,target,error);
+    return false;
+  }
+}
+
+function waNormalizeRecordTitle(value){
+  return String(value||"")
+    .normalize("NFKC")
+    .toLocaleLowerCase("ru")
+    .replace(/ё/g,"е")
+    .replace(/[«»„“”"'`]/g,"")
+    .replace(/[—–−]/g,"-")
+    .replace(/[^\p{L}\p{N}]+/gu," ")
+    .trim()
+    .replace(/\s+/g," ");
+}
+function waMeaningfulRecordTitle(item){
+  const title=waNormalizeRecordTitle(item?.record?.title||item?.record?.name||
+    item?.record?.person||item?.record?.vehicleName||item?.record?.alias||item?.title);
+  if(title.length<5)return "";
+  if(["запись без названия","без названия","без имени","новая запись","архив","документ"].includes(title))return "";
+  return title;
+}
+function waTitleMatchesInRecord(record,title){
+  const normalizedTitle=waNormalizeRecordTitle(title);
+  if(!normalizedTitle)return false;
+  return waCollectReferenceText(record).some(text=>{
+    const normalizedText=waNormalizeRecordTitle(text);
+    if(!normalizedText)return false;
+    // Exact phrase match after normalizing punctuation, case, ё/е and spaces.
+    return (` ${normalizedText} `).includes(` ${normalizedTitle} `);
+  });
+}
+function waUniqueTitleTargets(items){
+  const grouped=new Map();
+  for(const item of items){
+    const title=waMeaningfulRecordTitle(item);
+    if(!title)continue;
+    if(!grouped.has(title))grouped.set(title,[]);
+    grouped.get(title).push(item);
+  }
+  // Ambiguous duplicate titles are intentionally excluded rather than linked
+  // to an arbitrary record.
+  return [...grouped.entries()].filter(([,matches])=>matches.length===1)
+    .map(([title,matches])=>({title,item:matches[0]}));
+}
+async function waAutoLinkByTitle(items,reason="АВТОСВЯЗЬ · ТОЧНОЕ НАЗВАНИЕ"){
+  let created=0;
+  const uniqueTitles=waUniqueTitleTargets(items);
+  for(const source of items){
+    const sourceTitle=waMeaningfulRecordTitle(source);
+    for(const {title,item:target} of uniqueTitles){
+      if(source===target || (source.key===target.key&&source.id===target.id))continue;
+      if(sourceTitle===title)continue;
+      if(waTitleMatchesInRecord(source.record,title)){
+        if(await waEnsureRecordLink(source,target,reason))created++;
+      }
+    }
+  }
+  return created;
+}
+
+async function waAutoLinkSavedRecord(collection,record){
+  if(!pb?.authStore?.isValid||!currentAuthRecord?.id||!record?.id||!PB_COLLECTIONS[collection])return;
+  const items=waStableRecordItems(collection,record);
+  const current=items.find(item=>item.key===collection&&item.id===String(record.id));
+  if(!current)return;
+  let changed=false;
+  const titleLinks=await waAutoLinkByTitle(items,"АВТОСВЯЗЬ · НАЗВАНИЕ УПОМЯНУТО В ЗАПИСИ");
+  changed=titleLinks>0||changed;
+  // Link references written in this record to already-existing records.
+  for(const other of items){
+    if(other===current)continue;
+    const ids=waRecordIdentifiers(other.record);
+    if(ids.some(identifier=>waRecordMentionsIdentifier(record,identifier))){
+      changed=(await waEnsureRecordLink(current,other,"АВТОСВЯЗЬ · ID УПОМЯНУТ В ЗАПИСИ"))||changed;
+    }
+  }
+  // Also create the reverse association when an older record already mentions
+  // the newly saved record's code.
+  const currentIds=waRecordIdentifiers(record);
+  if(currentIds.length){
+    for(const other of items){
+      if(other===current)continue;
+      if(currentIds.some(identifier=>waRecordMentionsIdentifier(other.record,identifier))){
+        changed=(await waEnsureRecordLink(current,other,"АВТОСВЯЗЬ · ОБРАТНОЕ УПОМИНАНИЕ ID"))||changed;
+      }
+    }
+  }
+  if(changed){
+    renderRecordLinks?.();
+    renderInvestigations?.();
+    renderCaseNetwork?.();
+    if(activeViewRecord?.record?.id===record.id)openRecordViewer(activeViewRecord.collection,activeViewRecord.record);
+  }
+}
+async function waAutoLinkAllRecords(){
+  if(!pb?.authStore?.isValid||!currentAuthRecord?.id)return;
+  const items=waStableRecordItems();
+  let created=0;
+  // Scan all currently loaded records. Only exact identifiers belonging to
+  // another loaded record can create a relation; free-form names are ignored.
+  for(const item of items){
+    for(const other of items){
+      if(item===other)continue;
+      const identifiers=waRecordIdentifiers(other.record);
+      if(identifiers.some(identifier=>waRecordMentionsIdentifier(item.record,identifier))){
+        if(await waEnsureRecordLink(item,other,"АВТОСВЯЗЬ · СОВПАДЕНИЕ ID"))created++;
+      }
+    }
+  }
+  created += await waAutoLinkByTitle(items,"АВТОСВЯЗЬ · ТОЧНОЕ НАЗВАНИЕ");
+  if(created){
+    renderRecordLinks?.();renderInvestigations?.();renderCaseNetwork?.();
+    console.info(`WAYNE ARCHIVE: создано автоматических связей: ${created}`);
+  }
+}
+
 function waRecordTitle(record){
   return record?.title||record?.name||record?.person||record?.vehicleName||record?.alias||"Запись без названия";
 }
