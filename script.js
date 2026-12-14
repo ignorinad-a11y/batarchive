@@ -510,7 +510,7 @@ function logActivity(message) {
     }
     if (typeof renderActivity === "function") renderActivity();
     const recent=$("recent-activity");
-    if(recent) recent.innerHTML=state.activity.slice(0,4).map(item=>`<div class="activity-entry"><b>${escapeHTML(item.message)}</b><small>${escapeHTML(item.date)}</small></div>`).join("");
+    if(recent) recent.innerHTML=state.activity.slice(0,5).map(item=>`<article class="recent-activity-row"><span class="recent-activity-icon" aria-hidden="true">▤</span><div><b>${escapeHTML(item.message||"Системное событие")}</b><small>${escapeHTML(item.user||"SYSTEM")} · ${escapeHTML(item.date||"")}</small></div></article>`).join("");
 }
 
 
@@ -822,6 +822,7 @@ async function login(event) {
         logActivity("Выполнен вход в систему");
         await loadCloudCollections();
         await loadRegisteredUsers();
+        startPresenceTracking();
 
         // Re-key legacy location rows by PocketBase user ID (existing client behavior).
         let locationKeysMigrated = false;
@@ -869,6 +870,7 @@ async function login(event) {
 }
 
 function logout() {
+    stopPresenceTracking();
     if (pb) pb.authStore.clear();
     currentUser = null; currentUserRole = null; currentAuthRecord = null;
     if (waNotificationRefreshTimer) clearInterval(waNotificationRefreshTimer);
@@ -923,6 +925,7 @@ if ($("admin-create-user-form")) $("admin-create-user-form").addEventListener("s
         currentUser = record.record.name || record.record.username;
         await loadCloudCollections();
         await loadRegisteredUsers();
+        startPresenceTracking();
         await loadSharedFolders();
         await loadCharacterProfiles();
         await setupCharacterProfilesRealtime();
@@ -980,6 +983,7 @@ function openTab(tabName) {
         button.classList.add("active");
     }
 
+    if (pb?.authStore?.isValid && currentAuthRecord?.id) sendPresenceHeartbeat(false);
     if (tabName === "dashboard") renderDashboard();
     if (tabName === "archives") renderArchives();
     if (tabName === "operations") renderOperations();
@@ -2028,24 +2032,25 @@ $("add-alert").addEventListener(
 ========================================= */
 
 function renderActivity() {
-
-    $("activity-list").innerHTML =
-        state.activity.map(record => {
-
-            return `
-                <article class="data-card">
-
-                    <h3>${escapeHTML(record.user)}</h3>
-
-                    <p>${escapeHTML(record.message)}</p>
-
-                    <small>${escapeHTML(record.date)}</small>
-
-                </article>
-            `;
-
-        }).join("") || "<p>Журнал пока пуст.</p>";
-
+    const host = $("activity-list");
+    if (!host) return;
+    host.innerHTML = state.activity.map(record => `
+        <article class="activity-log-row">
+            <span class="activity-log-icon" aria-hidden="true">▤</span>
+            <div class="activity-log-copy">
+                <b>${escapeHTML(record.message || "Системное событие")}</b>
+                <small>${escapeHTML(record.user || "SYSTEM")}</small>
+            </div>
+            <time>${escapeHTML(record.date || "")}</time>
+        </article>
+    `).join("") || '<p class="empty-state">Журнал пока пуст.</p>';
+    const recent = $("recent-activity");
+    if (recent) recent.innerHTML = state.activity.slice(0, 5).map(record => `
+        <article class="recent-activity-row">
+            <span class="recent-activity-icon" aria-hidden="true">▤</span>
+            <div><b>${escapeHTML(record.message || "Системное событие")}</b><small>${escapeHTML(record.user || "SYSTEM")} · ${escapeHTML(record.date || "")}</small></div>
+        </article>
+    `).join("") || '<p class="empty-state">Ожидание активности системы...</p>';
 }
 
 
@@ -2056,6 +2061,14 @@ function renderActivity() {
 /* =========================================
    20. DASHBOARD
 ========================================= */
+
+function formatPresenceAge(timestamp) {
+    const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+    if (seconds < 60) return "только что";
+    if (seconds < 3600) return `${Math.floor(seconds / 60)} мин. назад`;
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)} ч. назад`;
+    return `${Math.floor(seconds / 86400)} дн. назад`;
+}
 
 function renderDashboard() {
     const operations = state.operations || [];
@@ -2081,15 +2094,42 @@ function renderDashboard() {
         }).join("") || `<p class="empty-state">Активных операций пока нет. Создайте новую операцию в центре управления.</p>`;
     }
     const teamHost = $("dashboard-online-team");
-    const team = Array.isArray(registeredUsers) && registeredUsers.length ? registeredUsers.slice(0, 5) : (currentAuthRecord ? [currentAuthRecord] : []);
-    if ($("dash-team-count")) $("dash-team-count").textContent = String(team.length || 0);
+    const team = Array.isArray(registeredUsers) ? [...registeredUsers] : [];
+    const presenceByUser = new Map();
+    const now = Date.now();
+    for (const record of (presenceRecords || [])) {
+        const seen = new Date(record.last_seen || 0).getTime();
+        const active = record.page !== "__offline__" && Number.isFinite(seen) && (now - seen) <= PRESENCE_ONLINE_WINDOW_MS;
+        const prior = presenceByUser.get(record.user);
+        if (active && (!prior || new Date(record.last_seen) > new Date(prior.last_seen))) presenceByUser.set(record.user, record);
+        else if (!prior) presenceByUser.set(record.user, record);
+    }
+    const presencePageLabel = page => ({
+        dashboard:"Обзор системы", archives:"Архивные файлы", evidence:"Доказательства",
+        secrets:"Секретные файлы", operations:"Операции", investigations:"Расследования",
+        map:"Карта Готэма", cameras:"Камеры Готэма", contacts:"Контакты",
+        activity:"Журнал активности", notes:"Личные заметки", medical:"Медицинский архив",
+        alerts:"Предупреждения", profiles:"Профили", "character-profiles":"Досье персонажей"
+    }[page] || "В сети");
+    const getPresence = member => {
+        const record = presenceByUser.get(member?.id);
+        const seen = record ? new Date(record.last_seen).getTime() : 0;
+        const online = !!record && record.page !== "__offline__" && Number.isFinite(seen) && (now - seen) <= PRESENCE_ONLINE_WINDOW_MS;
+        return {online, record, seen};
+    };
+    team.sort((a,b) => Number(getPresence(b).online)-Number(getPresence(a).online) || getPresence(b).seen-getPresence(a).seen || userLabel(a).localeCompare(userLabel(b),"ru"));
+    const onlineCount = team.filter(member => getPresence(member).online).length;
+    if ($("dash-team-count")) $("dash-team-count").textContent = `${onlineCount}/${team.length}`;
     if (teamHost) {
         teamHost.innerHTML = team.map((member, index) => {
             const label = userLabel(member);
-            const isCurrent = member?.id && member.id === currentAuthRecord?.id;
             const initials = String(label || "WA").trim().split(/\\s+/).slice(0, 2).map(part => part[0] || "").join("").toUpperCase();
-            return `<article class="dashboard-team-row" data-dashboard-tab="contacts" tabindex="0" role="button" aria-label="Открыть контакты: ${escapeHTML(label)}"><img src="assets/operative-${(index % 5) + 1}.png" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="team-avatar-fallback" hidden>${escapeHTML(initials)}</span><div><b>${escapeHTML(label)}</b><small><i class="${isCurrent ? "team-dot online" : "team-dot"}"></i>${isCurrent ? "В сети · текущая сессия" : "Профиль в архиве"}</small></div></article>`;
-        }).join("") || `<p class="team-empty">Состав команды пока не загружен.</p>`;
+            const presence = getPresence(member);
+            const detail = presence.online
+                ? `В сети · ${escapeHTML(presencePageLabel(presence.record.page))}`
+                : presence.seen ? `Был(а) ${formatPresenceAge(presence.seen)}` : "Не в сети · ещё не входил(а)";
+            return `<article class="dashboard-team-row" data-dashboard-tab="contacts" tabindex="0" role="button" aria-label="Открыть контакты: ${escapeHTML(label)}"><span class="team-avatar-fallback">${escapeHTML(initials)}</span><div><b>${escapeHTML(label)}</b><small><i class="team-dot ${presence.online ? "online" : ""}"></i>${detail}</small></div></article>`;
+        }).join("") || `<p class="team-empty">Зарегистрированные профили не найдены.</p>`;
     }
 }
 
@@ -3471,6 +3511,99 @@ document.addEventListener("submit", async event => {
 ========================================= */
 let registeredUsers = [];
 let cloudChatGroups = [];
+
+/* REAL-TIME PRESENCE — requires PocketBase collection user_presence. */
+const PRESENCE_COLLECTION = "user_presence";
+const PRESENCE_HEARTBEAT_MS = 20000;
+const PRESENCE_POLL_MS = 12000;
+const PRESENCE_ONLINE_WINDOW_MS = 65000;
+let presenceHeartbeatTimer = null;
+let presencePollTimer = null;
+let presenceSessionKey = null;
+let presenceRecords = [];
+let presenceCollectionWarningShown = false;
+
+function getPresenceSessionKey() {
+    if (presenceSessionKey) return presenceSessionKey;
+    try {
+        presenceSessionKey = sessionStorage.getItem("wa_presence_session");
+        if (!presenceSessionKey) {
+            presenceSessionKey = (crypto?.randomUUID?.() || `wa-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+            sessionStorage.setItem("wa_presence_session", presenceSessionKey);
+        }
+    } catch (_) {
+        presenceSessionKey = `wa-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    }
+    return presenceSessionKey;
+}
+function currentPresencePage() {
+    const active = document.querySelector(".tab-content.active");
+    return active?.id || "dashboard";
+}
+function presenceFilterValue(value) {
+    return String(value || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+}
+async function sendPresenceHeartbeat(offline = false) {
+    if (!pb?.authStore?.isValid || !currentAuthRecord?.id) return;
+    const userId = currentAuthRecord.id;
+    const sessionKey = getPresenceSessionKey();
+    const payload = {
+        user: userId,
+        session_key: sessionKey,
+        last_seen: new Date().toISOString(),
+        page: offline ? "__offline__" : currentPresencePage()
+    };
+    try {
+        const filter = `user = '${presenceFilterValue(userId)}' && session_key = '${presenceFilterValue(sessionKey)}'`;
+        let existing = null;
+        try { existing = await pb.collection(PRESENCE_COLLECTION).getFirstListItem(filter); }
+        catch (error) { if (error?.status !== 404) throw error; }
+        if (existing) await pb.collection(PRESENCE_COLLECTION).update(existing.id, payload);
+        else await pb.collection(PRESENCE_COLLECTION).create(payload);
+    } catch (error) {
+        if (!presenceCollectionWarningShown) {
+            presenceCollectionWarningShown = true;
+            console.warn("Presence is unavailable. Create PocketBase collection user_presence and configure its API rules.", error);
+            showSystemNotice("Онлайн команды пока недоступен: настройте коллекцию user_presence в PocketBase.", "warning");
+        }
+    }
+}
+async function refreshPresenceRecords() {
+    if (!pb?.authStore?.isValid) return;
+    try {
+        presenceRecords = await pb.collection(PRESENCE_COLLECTION).getFullList({ sort: "-last_seen" });
+        presenceCollectionWarningShown = false;
+        renderDashboard();
+    } catch (error) {
+        if (!presenceCollectionWarningShown) {
+            presenceCollectionWarningShown = true;
+            console.warn("Не удалось обновить присутствие команды:", error);
+        }
+    }
+}
+function startPresenceTracking() {
+    if (!pb?.authStore?.isValid || !currentAuthRecord?.id) return;
+    if (presenceHeartbeatTimer) clearInterval(presenceHeartbeatTimer);
+    if (presencePollTimer) clearInterval(presencePollTimer);
+    sendPresenceHeartbeat(false);
+    refreshPresenceRecords();
+    presenceHeartbeatTimer = setInterval(() => sendPresenceHeartbeat(false), PRESENCE_HEARTBEAT_MS);
+    presencePollTimer = setInterval(refreshPresenceRecords, PRESENCE_POLL_MS);
+}
+function stopPresenceTracking() {
+    if (presenceHeartbeatTimer) clearInterval(presenceHeartbeatTimer);
+    if (presencePollTimer) clearInterval(presencePollTimer);
+    presenceHeartbeatTimer = null;
+    presencePollTimer = null;
+    sendPresenceHeartbeat(true);
+}
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) sendPresenceHeartbeat(false);
+});
+window.addEventListener("pagehide", () => {
+    // A best-effort offline marker; stale heartbeats also expire automatically.
+    sendPresenceHeartbeat(true);
+});
 const CHAT_GROUPS_COLLECTION = "chat_groups";
 const CHAT_MESSAGES_COLLECTION = "chat_messages";
 const CONTACT_META_KEY = "wayne_contact_meta_v1";
