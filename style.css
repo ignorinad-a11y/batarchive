@@ -3561,3 +3561,74 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
     #tracking-district-map { max-height: none; }
     .tracking-district-hit text { font-size: 16px; }
 }
+
+
+/* SIDEBAR NAVIGATION FIX — prevent collapsed/short active outlines and narrow labels */
+.sidebar {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 252px !important;
+    min-width: 252px !important;
+    max-width: 252px !important;
+    box-sizing: border-box !important;
+}
+.sidebar-nav {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+}
+.sidebar-nav > .nav-button {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-self: stretch !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    justify-content: flex-start !important;
+    gap: 12px !important;
+    padding: 9px 11px !important;
+    margin: 1px 0 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-align: left !important;
+    line-height: 1.35 !important;
+}
+.sidebar-nav > .nav-button .nav-icon {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 0 0 22px !important;
+    width: 22px !important;
+    min-width: 22px !important;
+}
+.sidebar .menu-heading {
+    display: block !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+@media (max-width: 900px) {
+    .sidebar {
+        width: 270px !important;
+        min-width: 270px !important;
+        max-width: 270px !important;
+    }
+    .sidebar-nav > .nav-button {
+        width: 100% !important;
+    }
+}
+@media (max-width: 560px) {
+    .sidebar {
+        display: flex !important;
+        flex-direction: column !important;
+    }
+    .sidebar-nav {
+        display: flex !important;
+        flex-direction: column !important;
+    }
+}
