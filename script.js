@@ -221,7 +221,6 @@ let currentUser = null;
 let pendingDelete = null;
 let editingRecord = null;
 let activeCollection = null;
-let pendingLocation = null;
 
 const state = {
     archives: load("archives", []),
@@ -990,7 +989,6 @@ function openTab(tabName) {
     if (tabName === "medical") renderMedical();
     if (tabName === "alerts") renderAlerts();
     if (tabName === "activity") renderActivity();
-    if (tabName === "tracking") renderTracking();
     if (tabName === "cameras") renderGothamCameras();
     if (tabName === "investigations") renderInvestigations();
     if (tabName === "police") renderPoliceWave();
@@ -2055,129 +2053,6 @@ function renderActivity() {
    18. TRACKING
 ========================================= */
 
-function renderTracking() {
-    const list = $("tracking-list");
-    const map = $("tracking-map-markers") || $("tracking-map");
-    if (!list) return;
-    list.innerHTML = "";
-    if (map) map.innerHTML = "";
-    const users = registeredUsers.length ? registeredUsers : (currentAuthRecord ? [currentAuthRecord] : []);
-    users.forEach(user => {
-        const userId = user.id;
-        const name = userLabel(user);
-        const location = state.locations[userId] || state.locations[name];
-        const card = document.createElement("article");
-        card.className = "data-card";
-        if (!location) {
-            card.innerHTML = `<h3>${escapeHTML(name)}</h3><p>Местоположение не указано.</p>`;
-        } else {
-            card.innerHTML = `<h3>${escapeHTML(name)}</h3><p>${escapeHTML(location.district || "Район не указан")}</p>
-                <small>${escapeHTML(location.note || "")} · ${escapeHTML(location.date || "")}</small>
-                ${userId === currentAuthRecord?.id ? `<div class="data-card-actions"><button type="button" id="remove-location" class="danger-button">УДАЛИТЬ МОЮ ОТМЕТКУ</button></div>` : ""}`;
-        }
-        list.appendChild(card);
-        if (map && location && location.x != null && location.y != null) {
-            const pin = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-            const districtPoints = {
-                "Chinatown":[250,215],"The Cauldron":[415,245],"Panessa Studios":[245,335],
-                "Drescher":[850,195],"Otisburg":[990,250],"Port Adams":[770,365],"Ryker Heights":[860,415],"New Gotham":[980,345],
-                "Kingston":[650,475],"Grand Avenue":[630,625],"Bristol":[810,650],
-                "GCPD":[425,285],"Ace Chemicals":[70,155],"Wayne Tower":[680,495],"Clock Tower":[775,660],"Lady Gotham":[590,405],
-                /* Backward-compatible coordinates for existing saved PocketBase/local records. */
-                "Бэт-пещера":[295,200],"Норт-Энд":[415,245],"Ист-Энд":[245,335],"Даунтаун":[650,475],
-                "Олд-Готэм":[850,195],"Парк-Роу":[630,625],"Файнэшл-дистрикт":[860,415],"Робинсон-парк":[810,650],
-                "Остров Трикорнер":[250,215],"За пределами Готэма":[1110,730]
-            };
-            const point = districtPoints[location.district] || [600,400];
-            pin.setAttribute("cx",point[0]); pin.setAttribute("cy",point[1]); pin.setAttribute("r","7");
-            pin.setAttribute("class","tracking-live-pin"); pin.setAttribute("tabindex","0");
-            pin.setAttribute("aria-label",name+" — "+location.district);
-            const title = document.createElementNS("http://www.w3.org/2000/svg","title");
-            title.textContent=name+" — "+location.district; pin.appendChild(title); map.appendChild(pin);
-        }
-    });
-    const removeButton = $("remove-location");
-    if (removeButton) removeButton.addEventListener("click", async () => {
-        if (!await showStyledConfirm("УДАЛЕНИЕ МЕТКИ","Удалить свою отметку местоположения?","УДАЛИТЬ")) return;
-        const ownLocation = state.locations[currentAuthRecord.id] || state.locations[currentUser];
-        if (ownLocation?.id && /^[a-z0-9]{15}$/.test(String(ownLocation.id))) {
-            try { await pb.collection("locations").delete(ownLocation.id); }
-            catch (error) { console.error("Не удалось удалить местоположение в PocketBase:", error); alert("Не удалось удалить отметку на сервере. Проверьте Delete API Rule коллекции locations."); return; }
-        }
-        delete state.locations[currentAuthRecord.id];
-        delete state.locations[currentUser];
-        save("locations"); logActivity("Удалена отметка местоположения"); renderTracking();
-    });
-}
-
-$("save-location").addEventListener(
-    "click",
-    function() {
-
-        if (!currentUser) return;
-
-        const district = $("tracking-district").value;
-
-        const note = $("tracking-note").value.trim();
-
-        const location = {
-            district,
-            note,
-            x: pendingLocation?.x ?? 50,
-            y: pendingLocation?.y ?? 50,
-            date: timestamp()
-        };
-
-        location.user = currentAuthRecord?.id;
-        location.userId = currentAuthRecord?.id;
-        location.createdById = currentAuthRecord?.id;
-        location.createdBy = currentUser;
-        state.locations[currentAuthRecord?.id || currentUser] = location;
-
-        save("locations");
-
-        pendingLocation = null;
-
-        logActivity(
-            "Обновлено местоположение: " + district
-        );
-
-        $("tracking-note").value = "";
-
-        renderTracking();
-
-    }
-);
-
-
-/* District selection is handled on the current SVG map, not the removed legacy #tracking-map. */
-function selectTrackingMapArea(shape) {
-    if (!shape) return;
-    const district = shape.dataset.district;
-    const selector = $("tracking-district");
-    if (selector) {
-        selector.value = district;
-        if (selector.value !== district) {
-            const option = document.createElement("option");
-            option.textContent = district;
-            selector.appendChild(option);
-            selector.value = district;
-        }
-    }
-    if ($("tracking-map-selection")) $("tracking-map-selection").textContent = "ВЫБРАНО: " + district.toUpperCase();
-    $("tracking-district-map")?.querySelectorAll("[data-district]").forEach(node => node.classList.toggle("selected", node === shape));
-}
-document.addEventListener("click", event => {
-    const shape = event.target.closest("#tracking-district-map [data-district]");
-    if (shape) selectTrackingMapArea(shape);
-});
-document.addEventListener("keydown", event => {
-    if ((event.key === "Enter" || event.key === " ") && event.target.matches("#tracking-district-map [data-district]")) {
-        event.preventDefault();
-        selectTrackingMapArea(event.target);
-    }
-});
-
 /* =========================================
    20. DASHBOARD
 ========================================= */
@@ -2982,7 +2857,6 @@ function refreshAll() {
 
     renderActivity();
 
-    renderTracking();
 
     renderEquipment();
 
@@ -4057,20 +3931,6 @@ document.addEventListener("click",event=>{
  });
 });
 
-/* V10: district selector map + per-character medical cards + approval inbox */
-function initTrackingDistrictMap(){
- const map=$("tracking-district-map"); if(!map)return;
- map.querySelectorAll("[data-district]").forEach(shape=>{
-   shape.addEventListener("click",()=>{
-     const district=shape.dataset.district;
-     $("tracking-district").value=district;
-     $("tracking-map-selection").textContent="ВЫБРАН РАЙОН: "+district;
-     map.querySelectorAll(".tracking-district-hit").forEach(x=>x.classList.toggle("selected",x===shape));
-   });
- });
-}
-function ensureMedicalCards(){ /* disabled: character sections are retired */ }
-document.addEventListener("DOMContentLoaded",()=>{initTrackingDistrictMap();});
 
 /* GOTHAM CCTV: clickable schematic camera markers and synthetic, non-live feed */
 const GOTHAM_CAMERAS = [

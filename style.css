@@ -1992,23 +1992,6 @@ body::after {
 .archive-comment-form { display:grid; gap:8px; margin-top:10px; }
 .archive-comment-form textarea { min-height:55px; }
 
-/* Gotham tracking schematic */
-#tracking-map { min-height:380px; overflow:hidden; border:1px solid #28678d; background:
- radial-gradient(ellipse at 48% 48%,rgba(28,92,125,.42),transparent 55%),
- repeating-linear-gradient(0deg,transparent 0 34px,rgba(74,164,203,.11) 35px 36px),
- repeating-linear-gradient(90deg,transparent 0 34px,rgba(74,164,203,.11) 35px 36px),
- linear-gradient(145deg,#071827,#06111e 70%); }
-#tracking-map::before { content:""; position:absolute; inset:12% 18%; border:2px solid rgba(89,201,238,.32); border-radius:42% 55% 48% 38%; transform:rotate(-18deg); box-shadow:0 0 35px rgba(89,201,238,.08),inset 0 0 30px rgba(89,201,238,.08); pointer-events:none; }
-#tracking-map::after { content:""; position:absolute; inset:22% 30%; border:1px dashed rgba(89,201,238,.22); border-radius:48% 42% 55% 35%; transform:rotate(22deg); pointer-events:none; }
-.tracking-map-title,.tracking-map-caption { position:absolute; z-index:2; left:14px; color:var(--cyan); font-size:9px; letter-spacing:2px; pointer-events:none; }
-.tracking-map-title { top:12px; }
-.tracking-map-caption { bottom:10px; color:#64869d; font-size:8px; }
-#tracking-map > div[style*="position: absolute"] { z-index:3; }
-.contact-card { min-width:0; }
-.contact-detail { display:flex; flex-direction:column; gap:2px; margin:12px 0; padding:8px; background:#061523; border-left:2px solid var(--border-light); overflow-wrap:anywhere; }
-.contact-detail small { color:var(--text-muted); font-size:8px; letter-spacing:1px; }
-.contact-detail b { color:var(--cyan-light); font-size:11px; font-weight:500; }
-
 /* BAT-COMMS floating chat */
 .chat-launcher { position:fixed; right:22px; bottom:20px; z-index:1400; padding:12px 16px; background:linear-gradient(135deg,#104364,#071b2c); border:1px solid var(--cyan); color:var(--cyan-light); box-shadow:0 0 22px rgba(52,174,220,.25); letter-spacing:1px; font-size:10px; }
 .chat-launcher i { color:var(--green); font-style:normal; margin-left:8px; }
@@ -2122,8 +2105,6 @@ body::after {
 .medical-dossier-body small{color:var(--cyan);font-size:9px;letter-spacing:1px}
 .medical-dossier-body p{margin-top:6px;color:var(--text)}
 .medical-disclaimer{grid-column:1/-1;color:var(--text-muted)}
-.tracking-map-shell{position:relative;background:#061522;border:1px solid var(--border);padding:12px;margin:18px 0;overflow:hidden}
-#tracking-district-map{display:block;width:100%;height:auto;min-height:260px}
 .tracking-water{fill:#071c2b}
 .tracking-map-islands path{fill:#102e42;stroke:#3982a5;stroke-width:3}
 .tracking-map-roads path{fill:none;stroke:#7cb5c8;stroke-width:5;stroke-opacity:.35;stroke-dasharray:12 8}
@@ -3575,67 +3556,7 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
 @media(max-width:650px){.gotham-map-frame,.camera-map-panel{padding:5px}.atlas-island-name{font-size:23px}.atlas-district-name{font-size:15px}.atlas-poi text{font-size:15px}.camera-marker text{font-size:16px}}
 
 
-/* Tracking: same Gotham three-island atlas as the Map and CCTV tabs.
-   Only the map presentation changes; location controls, stored records and markers remain. */
-#tracking-district-map {
-    width: 100%;
-    height: auto;
-    min-height: 0;
-    max-height: 72vh;
-    aspect-ratio: 3 / 2;
-    background: #041521;
-}
-.tracking-map-shell { padding: 10px; }
-.tracking-map-islands path {
-    fill: rgba(15,54,75,.72);
-    stroke: #1d9bc0;
-    stroke-width: 2.5;
-}
-.tracking-map-roads path {
-    fill: none;
-    stroke: #247e9d;
-    stroke-width: 2.5;
-    stroke-opacity: .48;
-    stroke-dasharray: 14 12;
-}
-.tracking-district-hit { cursor: pointer; outline: none; }
-.tracking-district-hit path {
-    fill: rgba(17,61,83,.40);
-    stroke: #168db1;
-    stroke-width: 1.8;
-    transition: fill .16s, stroke .16s, filter .16s;
-}
-.tracking-district-hit text {
-    fill: #a7d8e8;
-    font-size: 13px;
-    text-anchor: middle;
-    dominant-baseline: middle;
-    pointer-events: none;
-    letter-spacing: 1px;
-}
-.tracking-district-hit:hover path,
-.tracking-district-hit.selected path,
-.tracking-district-hit:focus path {
-    fill: rgba(31,142,177,.35);
-    stroke: #7de8ff;
-    stroke-width: 3;
-    filter: drop-shadow(0 0 8px rgba(37,205,238,.5));
-}
-.tracking-atlas-bridges path {
-    fill: none; stroke: #2386a5; stroke-width: 4; stroke-dasharray: 12 9; opacity: .8;
-}
-.tracking-atlas-bridges text, .tracking-atlas-footer {
-    fill: #75b2c8; font-size: 10px; letter-spacing: 1.5px;
-}
-.tracking-landmark circle {
-    fill: #f0d56a; stroke: #fff0ae; stroke-width: 2;
-    filter: drop-shadow(0 0 6px rgba(240,213,106,.55));
-}
-.tracking-landmark text { fill: #d7edf5; font-size: 12px; }
-#tracking-map-markers .tracking-live-pin {
-    fill: #ff5268; stroke: #fff; stroke-width: 2.5;
-    filter: drop-shadow(0 0 8px #ff4158);
-}
+
 @media (max-width: 700px) {
     #tracking-district-map { max-height: none; }
     .tracking-district-hit text { font-size: 16px; }

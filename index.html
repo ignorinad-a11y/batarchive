@@ -131,7 +131,6 @@
 <p class="menu-heading">РАЗВЕДКА ГОТЭМА</p>
 <button class="nav-button" data-tab="map"><span class="nav-icon">◎</span>Карта Готэма</button>
 <button class="nav-button" data-tab="cameras"><span class="nav-icon">◉</span>Камеры Готэма</button>
-<button class="nav-button" data-tab="tracking"><span class="nav-icon">⌖</span>Отслеживание</button>
 <button class="nav-button" data-tab="alerts"><span class="nav-icon">⚡</span>Предупреждения</button>
 <button class="nav-button" data-tab="lab"><span class="nav-icon">⚙</span>Техническая лаборатория</button>
 <p class="menu-heading">КОМАНДА</p>
@@ -164,7 +163,7 @@
 <div class="dashboard-grid-bottom">
 <section class="dashboard-card command-map-card"><header class="panel-heading"><div><h3>КАРТА ГОТЭМА</h3><p>GEOINT // CITY OVERVIEW</p></div><button class="text-action" type="button" data-dashboard-tab="map">→ Открыть карту</button></header><button class="mini-gotham-map" type="button" data-dashboard-tab="map" aria-label="Открыть карту Готэма"><img src="assets/gotham-mini-map.jpg" alt="Тактическая карта Готэма"><span class="mini-map-live">GOTHAM CITY <i></i></span></button><div class="map-card-footer"><span><i class="legend-safe"></i> СЕКТОРА НАБЛЮДЕНИЯ</span><span>GOTHAM / 24H</span></div></section>
 <section class="dashboard-card command-shortcuts"><header class="panel-heading"><div><h3>БЫСТРЫЙ ДОСТУП</h3><p>QUICK ACTIONS</p></div></header><div class="quick-action-grid">
-<button type="button" data-dashboard-tab="archives"><span>▱</span><b>Новый файл</b></button><button type="button" data-dashboard-tab="operations"><span>◎</span><b>Создать операцию</b></button><button type="button" data-dashboard-tab="notes"><span>▤</span><b>Добавить заметку</b></button><button type="button" data-dashboard-tab="medical"><span>✚</span><b>Мед. запись</b></button><button type="button" data-dashboard-tab="tracking"><span>⌖</span><b>Отметка на карте</b></button><button type="button" data-dashboard-tab="global-search"><span>⇩</span><b>Поиск данных</b></button></div></section>
+<button type="button" data-dashboard-tab="archives"><span>▱</span><b>Новый файл</b></button><button type="button" data-dashboard-tab="operations"><span>◎</span><b>Создать операцию</b></button><button type="button" data-dashboard-tab="notes"><span>▤</span><b>Добавить заметку</b></button><button type="button" data-dashboard-tab="medical"><span>✚</span><b>Мед. запись</b></button><button type="button" data-dashboard-tab="global-search"><span>⇩</span><b>Поиск данных</b></button></div></section>
 <section class="dashboard-card command-system"><header class="panel-heading"><div><h3>СИСТЕМА</h3><p>BATCAVE CORE // STATUS</p></div></header><div class="system-health"><div class="health-ring"><strong>92%</strong></div><div class="health-metrics"><div><span>ХРАНИЛИЩЕ</span><b>6.4 TB / 8 TB</b><i><em style="width:80%"></em></i></div><div><span>СЕТЬ</span><b>1.2 Gbit/s</b><i><em style="width:72%"></em></i></div><div><span>НАГРУЗКА</span><b>23%</b><i><em style="width:23%"></em></i></div></div></div><div class="system-chart-label">РЕСУРСЫ СИСТЕМЫ <span>LAST 60 MIN</span></div><svg class="system-sparkline" viewBox="0 0 320 55" preserveAspectRatio="none" aria-label="Декоративный график системной активности"><path d="M0 43 L14 38 L27 40 L40 31 L54 34 L68 27 L82 39 L96 35 L110 42 L124 28 L138 32 L152 17 L166 24 L180 8 L194 29 L208 32 L222 22 L236 27 L250 18 L264 25 L278 12 L292 18 L306 9 L320 16 L320 55 L0 55Z" fill="rgba(30,199,225,.12)"/><path d="M0 43 L14 38 L27 40 L40 31 L54 34 L68 27 L82 39 L96 35 L110 42 L124 28 L138 32 L152 17 L166 24 L180 8 L194 29 L208 32 L222 22 L236 27 L250 18 L264 25 L278 12 L292 18 L306 9 L320 16" fill="none" stroke="#24cbe7" stroke-width="1.5"/></svg><p class="system-disclaimer">ВИЗУАЛЬНЫЙ ИНДИКАТОР ИНТЕРФЕЙСА</p></section>
 </div>
 <div class="dashboard-data-strip"><span><small>АКТИВНЫЕ МИССИИ</small><b id="dash-active-count">0</b></span><span><small>ПРОСРОЧЕННЫЕ</small><b id="dash-overdue-count" class="kpi-alert">0</b></span><span><small>АРХИВНЫЕ ФАЙЛЫ</small><b id="archive-count">0</b></span><span><small>СОСТАВ КОМАНДЫ</small><b id="dash-team-count">—</b></span></div>
@@ -495,114 +494,6 @@
 
             </section>
 
-
-            <!-- TRACKING -->
-
-            <section id="tracking" class="tab-content">
-
-                <div class="section-header">
-                    <div>
-                        <h2>ОТСЛЕЖИВАНИЕ КОМАНДЫ</h2>
-                        <p>TEAM POSITION SYSTEM</p>
-                    </div>
-
-                </div>
-
-                <p class="section-description">
-                    Каждый участник самостоятельно отмечает
-                    своё местоположение.
-                </p>
-
-                <label for="tracking-district">
-                    ВАШ ТЕКУЩИЙ РАЙОН
-                </label>
-
-                <select id="tracking-district">
-                    <optgroup label="BLEAKE ISLAND">
-                      <option>Chinatown</option><option>The Cauldron</option><option>Panessa Studios</option>
-                    </optgroup>
-                    <optgroup label="FOUNDERS’ ISLAND">
-                      <option>Drescher</option><option>Otisburg</option><option>Port Adams</option><option>Ryker Heights</option><option>New Gotham</option>
-                    </optgroup>
-                    <optgroup label="MIAGANI ISLAND">
-                      <option>Kingston</option><option>Grand Avenue</option><option>Bristol</option>
-                    </optgroup>
-                    <optgroup label="ВАЖНЫЕ ОБЪЕКТЫ">
-                      <option>GCPD</option><option>Ace Chemicals</option><option>Wayne Tower</option><option>Clock Tower</option><option>Lady Gotham</option>
-                    </optgroup>
-                    <optgroup label="АРХИВНЫЕ НАЗВАНИЯ (СОХРАНЁННЫЕ ОТМЕТКИ)">
-                      <option>Бэт-пещера</option><option>Норт-Энд</option><option>Ист-Энд</option><option>Даунтаун</option><option>Олд-Готэм</option><option>Парк-Роу</option><option>Файнэшл-дистрикт</option><option>Робинсон-парк</option><option>Остров Трикорнер</option><option>За пределами Готэма</option>
-                    </optgroup>
-                </select>
-
-                <label for="tracking-note">
-                    ДОПОЛНИТЕЛЬНАЯ ИНФОРМАЦИЯ
-                </label>
-
-                <input
-                    type="text"
-                    id="tracking-note"
-                    placeholder="Например: крыша здания"
-                >
-
-                <button id="save-location" class="primary-button">
-                    ОТМЕТИТЬ МОЁ МЕСТОПОЛОЖЕНИЕ
-                </button>
-
-                
-                <h3 class="subsection-title">МИНИ-КАРТЫ РАЙОНОВ</h3>
-                <div class="tracking-map-shell">
-                    <div class="tracking-compass" aria-label="Компас"><span>N</span><b>▲</b><span>S</span></div>
-                    <svg id="tracking-district-map" viewBox="0 0 1200 800" role="group" aria-label="Интерактивная карта районов Готэма">
-<defs>
- <pattern id="tracking-atlas-grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#17435a" stroke-width="1" opacity=".65"/></pattern>
- <pattern id="tracking-atlas-district-grid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="#4ba9c7" stroke-width=".45" opacity=".15"/></pattern>
-</defs>
-<rect width="1200" height="800" fill="#041521"/>
-<rect width="1200" height="800" fill="url(#tracking-atlas-grid)"/>
-<g class="tracking-map-roads">
- <path d="M470 330L545 405L590 448"/><path d="M790 345L760 405L720 455"/><path d="M490 575L550 630"/>
- <path d="M360 260L520 420L690 500" stroke-dasharray="14 12"/>
- <path d="M790 350L740 470L690 610" stroke-dasharray="14 12"/>
-</g>
-<g class="tracking-map-islands">
- <path d="M120 115L360 72L505 155L530 265L470 355L315 430L150 365L92 235Z"/>
- <path d="M735 95L990 125L1085 270L1045 420L920 505L770 430L675 275Z"/>
- <path d="M520 430L690 365L845 420L930 570L865 730L690 785L500 710L430 565Z"/>
-</g>
-<g class="tracking-atlas-districts">
- <g class="tracking-district-hit" data-district="Chinatown" tabindex="0" role="button"><path d="M145 145L315 115L390 185L355 265L190 285L115 225Z"/><text x="250" y="215">CHINATOWN</text></g>
- <g class="tracking-district-hit" data-district="The Cauldron" tabindex="0" role="button"><path d="M315 115L470 165L490 270L385 325L355 265L390 185Z"/><text x="415" y="245">THE CAULDRON</text></g>
- <g class="tracking-district-hit" data-district="Panessa Studios" tabindex="0" role="button"><path d="M115 225L190 285L355 265L385 325L315 395L150 365L92 235Z"/><text x="245" y="335">PANESSA STUDIOS</text></g>
- <g class="tracking-district-hit" data-district="Drescher" tabindex="0" role="button"><path d="M755 140L940 155L1010 260L950 335L790 320L710 245Z"/><text x="850" y="195">DRESCHER</text></g>
- <g class="tracking-district-hit" data-district="Otisburg" tabindex="0" role="button"><path d="M940 155L1060 275L1015 400L920 470L850 375L950 335L1010 260Z"/><text x="990" y="250">OTISBURG</text></g>
- <g class="tracking-district-hit" data-district="Port Adams" tabindex="0" role="button"><path d="M710 245L790 320L850 375L770 430L675 275Z"/><text x="770" y="365">PORT ADAMS</text></g>
- <g class="tracking-district-hit" data-district="Ryker Heights" tabindex="0" role="button"><path d="M790 320L950 335L920 470L850 445L770 430L850 375Z"/><text x="860" y="415">RYKER HEIGHTS</text></g>
- <g class="tracking-district-hit" data-district="New Gotham" tabindex="0" role="button"><path d="M950 335L1010 260L1060 275L1045 420L920 505L850 445L920 470Z"/><text x="980" y="345">NEW GOTHAM</text></g>
- <g class="tracking-district-hit" data-district="Kingston" tabindex="0" role="button"><path d="M535 455L685 395L790 440L755 535L585 550L475 520Z"/><text x="650" y="475">KINGSTON</text></g>
- <g class="tracking-district-hit" data-district="Grand Avenue" tabindex="0" role="button"><path d="M475 520L585 550L755 535L820 620L690 690L520 650L445 575Z"/><text x="630" y="625">GRAND AVENUE</text></g>
- <g class="tracking-district-hit" data-district="Bristol" tabindex="0" role="button"><path d="M755 535L845 445L900 570L850 700L690 760L690 690L820 620Z"/><text x="810" y="650">BRISTOL</text></g>
-</g>
-<g class="tracking-atlas-bridges">
- <path d="M470 330L545 405L590 448"/><path d="M790 345L760 405L720 455"/>
- <text x="485" y="380">BLEAKE BRIDGE</text><text x="770" y="390">FOUNDERS BRIDGE</text>
-</g>
-<g class="tracking-atlas-poi">
- <g class="tracking-district-hit tracking-landmark" data-district="GCPD" tabindex="0" role="button"><circle cx="425" cy="285" r="9"/><text x="445" y="290">GCPD</text></g>
- <g class="tracking-district-hit tracking-landmark" data-district="Ace Chemicals" tabindex="0" role="button"><circle cx="70" cy="155" r="8"/><text x="90" y="160">ACE CHEMICALS</text></g>
- <g class="tracking-district-hit tracking-landmark" data-district="Wayne Tower" tabindex="0" role="button"><circle cx="680" cy="495" r="8"/><text x="700" y="500">WAYNE TOWER</text></g>
- <g class="tracking-district-hit tracking-landmark" data-district="Clock Tower" tabindex="0" role="button"><circle cx="775" cy="660" r="8"/><text x="795" y="665">CLOCK TOWER</text></g>
- <g class="tracking-district-hit tracking-landmark" data-district="Lady Gotham" tabindex="0" role="button"><circle cx="590" cy="405" r="8"/><text x="610" y="410">LADY GOTHAM</text></g>
-</g>
-<text class="tracking-atlas-footer" x="28" y="770">WAYNE ARCHIVE // TEAM POSITION GEOINT</text>
-<g id="tracking-map-markers"></g>
-</svg>
-                </div>
-                <p id="tracking-map-selection" class="map-hint">Нажмите на район, чтобы выбрать его для отметки.</p>
-
-                <div id="tracking-list" class="data-list"></div>
-
-            </section>
 
             <!-- GOTHAM CCTV NETWORK -->
             <section id="cameras" class="tab-content">
