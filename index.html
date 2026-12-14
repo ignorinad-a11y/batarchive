@@ -79,6 +79,7 @@
 
 <header class="main-header">
 
+    <button id="mobile-nav-toggle" class="mobile-nav-toggle" type="button" aria-controls="main-sidebar" aria-expanded="false" aria-label="Открыть навигацию"><span></span><span></span><span></span></button>
     <div class="brand">
 
         <span class="brand-symbol">🦇</span>
@@ -157,7 +158,7 @@
         <!--             SIDEBAR                -->
         <!-- ================================== -->
 
-        <aside class="sidebar">
+        <aside class="sidebar" id="main-sidebar">
 
             <p class="menu-heading">MAINFRAME</p>
             <button class="nav-button" data-tab="global-search">⌕ Глобальный поиск</button>
@@ -796,48 +797,32 @@
                 <h3 class="subsection-title">МИНИ-КАРТЫ РАЙОНОВ</h3>
                 <div class="tracking-map-shell">
                     <div class="tracking-compass" aria-label="Компас"><span>N</span><b>▲</b><span>S</span></div>
-                    <svg id="tracking-district-map" viewBox="0 0 900 650" role="group" aria-label="Интерактивная карта районов Готэма">
-                      <defs>
-                        <pattern id="tracking-water-grid" width="35" height="35" patternUnits="userSpaceOnUse"><path d="M35 0H0V35" fill="none" stroke="#28516a" stroke-width="1"/></pattern>
-                        <pattern id="tracking-city-grid" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M18 0H0V18" fill="none" stroke="#9bc9dc" stroke-opacity=".12"/></pattern>
-                      </defs>
-                      <rect width="900" height="650" class="tracking-water"/>
-                      <rect width="900" height="650" fill="url(#tracking-water-grid)"/>
-                      <g class="tracking-map-islands">
-                        <path d="M120 65 L270 42 L360 95 L390 180 L350 260 L280 300 L170 270 L105 190 Z"/>
-                        <path d="M385 300 L505 255 L640 300 L700 405 L650 535 L520 585 L390 535 L335 430 Z"/>
-                        <path d="M585 55 L755 75 L820 160 L790 275 L710 330 L625 275 L565 170 Z"/>
-                      </g>
-                      <g class="tracking-map-texture">
-                        <path d="M120 65 L270 42 L360 95 L390 180 L350 260 L280 300 L170 270 L105 190 Z"/>
-                        <path d="M385 300 L505 255 L640 300 L700 405 L650 535 L520 585 L390 535 L335 430 Z"/>
-                        <path d="M585 55 L755 75 L820 160 L790 275 L710 330 L625 275 L565 170 Z"/>
-                      </g>
-                      <g class="tracking-map-roads">
-                        <path d="M135 105L260 90L340 145L355 220L280 265L165 235L125 165"/>
-                        <path d="M390 335L500 290L635 330L675 415L625 505L510 550L400 510L360 420Z"/>
-                        <path d="M610 95L745 110L790 180L755 255L660 280L590 220Z"/>
-                        <path d="M160 180L275 150L330 210M420 385L535 355L635 410M650 135L700 220"/>
-                        <path d="M350 220L425 300M590 285L610 320M385 480L350 535"/>
-                      </g>
-                      <g class="tracking-island-labels">
-                        <text x="245" y="155">BLEAKE ISLAND</text>
-                        <text x="515" y="405">MIAGANI ISLAND</text>
-                        <text x="695" y="175">FOUNDERS' ISLAND</text>
-                        <text x="38" y="625">GOTHAM CITY // SECTOR GRID</text>
-                      </g>
-                      <g class="tracking-district-hit" data-district="Бэт-пещера" transform="translate(280 250)"><circle r="10"/><text x="15" y="4">БЭТ-ПЕЩЕРА</text></g>
-                      <g class="tracking-district-hit" data-district="Норт-Энд" transform="translate(235 115)"><circle r="8"/><text x="14" y="4">НОРТ-ЭНД</text></g>
-                      <g class="tracking-district-hit" data-district="Ист-Энд" transform="translate(165 225)"><circle r="8"/><text x="14" y="4">ИСТ-ЭНД</text></g>
-                      <g class="tracking-district-hit" data-district="Даунтаун" transform="translate(505 365)"><circle r="8"/><text x="14" y="4">ДАУНТАУН</text></g>
-                      <g class="tracking-district-hit" data-district="Олд-Готэм" transform="translate(700 175)"><circle r="8"/><text x="14" y="4">ОЛД-ГОТЭМ</text></g>
-                      <g class="tracking-district-hit" data-district="Парк-Роу" transform="translate(420 485)"><circle r="8"/><text x="14" y="4">ПАРК-РОУ</text></g>
-                      <g class="tracking-district-hit" data-district="Файнэшл-дистрикт" transform="translate(720 365)"><circle r="8"/><text x="14" y="4">ФАЙНЭШЛ</text></g>
-                      <g class="tracking-district-hit" data-district="Робинсон-парк" transform="translate(590 500)"><circle r="8"/><text x="14" y="4">РОБИНСОН</text></g>
-                      <g class="tracking-district-hit" data-district="Остров Трикорнер" transform="translate(125 455)"><circle r="8"/><text x="14" y="4">ТРИКОРНЕР</text></g>
-                      <g class="tracking-district-hit" data-district="За пределами Готэма" transform="translate(845 570)"><circle r="8"/><text x="-14" y="20" text-anchor="end">ВНЕ ГОТЭМА</text></g>
-                      <g id="tracking-map-markers"></g>
-                    </svg>
+                    <svg id="tracking-district-map" viewBox="0 0 900 650" role="group" aria-label="Единая интерактивная карта островов и районов Готэма">
+  <defs>
+    <pattern id="tracking-water-grid" width="35" height="35" patternUnits="userSpaceOnUse"><path d="M35 0H0V35" fill="none" stroke="#2b7794" stroke-opacity=".24" stroke-width=".8"/></pattern>
+    <pattern id="tracking-city-grid" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M18 0H0V18" fill="none" stroke="#a1d9e8" stroke-opacity=".12" stroke-width=".7"/></pattern>
+  </defs>
+  <rect width="900" height="650" class="tracking-water"/><rect width="900" height="650" fill="url(#tracking-water-grid)"/>
+  <g class="tracking-map-islands">
+    <path class="shared-island bleake" d="M120 65 L270 42 L360 95 L390 180 L350 260 L280 300 L170 270 L105 190 Z"/>
+    <path class="shared-island miagani" d="M385 300 L505 255 L640 300 L700 405 L650 535 L520 585 L390 535 L335 430 Z"/>
+    <path class="shared-island founders" d="M585 55 L755 75 L820 160 L790 275 L710 330 L625 275 L565 170 Z"/>
+  </g>
+  <g class="tracking-map-roads"><path d="M145 90L250 125L315 205L355 245M390 340L500 315L630 365L665 455M610 95L700 145L755 235M390 480L455 430L535 470M220 250L300 285L405 355L480 410"/><path class="secondary" d="M165 160L300 165L335 220M430 300L455 520M570 300L600 510M650 115L770 180"/></g>
+  <g class="tracking-map-island-labels"><text x="245" y="155">BLEAKE ISLAND</text><text x="515" y="405">MIAGANI ISLAND</text><text x="695" y="175">FOUNDERS' ISLAND</text></g>
+  <g class="tracking-map-bridges"><path d="M350 220L425 300M590 285L610 320M385 480L350 535"/></g>
+  <g class="tracking-district-hit" data-district="Бэт-пещера"><path d="M145 100L260 75L325 135L300 225L175 245L115 175Z"/><text x="220" y="175">БЭТ-ПЕЩЕРА</text></g>
+  <g class="tracking-district-hit" data-district="Норт-Энд"><path d="M270 65L365 105L375 195L315 245L265 165Z"/><text x="320" y="145">НОРТ-ЭНД</text></g>
+  <g class="tracking-district-hit" data-district="Ист-Энд"><path d="M110 205L235 235L270 300L170 325L85 275Z"/><text x="170" y="275">ИСТ-ЭНД</text></g>
+  <g class="tracking-district-hit" data-district="Даунтаун"><path d="M405 300L535 270L635 330L590 405L455 395L375 350Z"/><text x="500" y="350">ДАУНТАУН</text></g>
+  <g class="tracking-district-hit" data-district="Олд-Готэм"><path d="M600 70L755 90L800 175L745 255L635 230L575 150Z"/><text x="690" y="170">ОЛД-ГОТЭМ</text></g>
+  <g class="tracking-district-hit" data-district="Парк-Роу"><path d="M270 365L390 350L455 435L390 500L270 470L235 415Z"/><text x="345" y="430">ПАРК-РОУ</text></g>
+  <g class="tracking-district-hit" data-district="Файнэшл-дистрикт"><path d="M625 300L760 265L835 350L790 455L670 445L610 375Z"/><text x="720" y="365">ФАЙНЭШЛ</text></g>
+  <g class="tracking-district-hit" data-district="Робинсон-парк"><path d="M455 420L585 410L635 495L520 540L430 490Z"/><text x="530" y="480">РОБИНСОН</text></g>
+  <g class="tracking-district-hit" data-district="Остров Трикорнер"><path d="M25 390L175 365L225 455L160 535L45 510Z"/><text x="125" y="455">ТРИКОРНЕР</text></g>
+  <g class="tracking-district-hit" data-district="За пределами Готэма"><path d="M805 470L885 450L890 550L800 550Z"/><text x="845" y="510">ВНЕ ГОТЭМА</text></g>
+  <g id="tracking-map-markers"></g>
+</svg>
                 </div>
                 <p id="tracking-map-selection" class="map-hint">Нажмите на район, чтобы выбрать его для отметки.</p>
 
@@ -852,35 +837,19 @@
                 <div class="camera-layout">
                     <div class="camera-map-panel">
                         <div class="camera-map-heading"><b>GOTHAM CITY // ROAD & CAMERA GRID</b><span>SCHEMATIC / NOT TO SCALE</span></div>
-                        <svg id="gotham-camera-map" viewBox="0 0 900 650" role="group" aria-label="Карта островов и камер Готэма">
-                            <defs>
-                              <pattern id="cctv-grid" width="35" height="35" patternUnits="userSpaceOnUse"><path d="M35 0H0V35" fill="none" stroke="#28516a" stroke-width="1"/></pattern>
-                              <pattern id="cctv-city-grid" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M18 0H0V18" fill="none" stroke="#9bc9dc" stroke-opacity=".12"/></pattern>
-                            </defs>
-                            <rect width="900" height="650" fill="#061522"/><rect width="900" height="650" fill="url(#cctv-grid)"/>
-                            <g class="cctv-land">
-                              <path d="M120 65 L270 42 L360 95 L390 180 L350 260 L280 300 L170 270 L105 190 Z"/>
-                              <path d="M385 300 L505 255 L640 300 L700 405 L650 535 L520 585 L390 535 L335 430 Z"/>
-                              <path d="M585 55 L755 75 L820 160 L790 275 L710 330 L625 275 L565 170 Z"/>
-                            </g>
-                            <g class="cctv-city-texture">
-                              <path d="M120 65 L270 42 L360 95 L390 180 L350 260 L280 300 L170 270 L105 190 Z"/>
-                              <path d="M385 300 L505 255 L640 300 L700 405 L650 535 L520 585 L390 535 L335 430 Z"/>
-                              <path d="M585 55 L755 75 L820 160 L790 275 L710 330 L625 275 L565 170 Z"/>
-                            </g>
-                            <g class="cctv-roads">
-                              <path d="M135 105L260 90L340 145L355 220L280 265L165 235L125 165"/>
-                              <path d="M390 335L500 290L635 330L675 415L625 505L510 550L400 510L360 420"/>
-                              <path d="M610 95L745 110L790 180L755 255L660 280L590 220"/>
-                              <path d="M160 180L275 150L330 210M420 385L535 355L635 410M650 135L700 220"/>
-                              <path d="M350 220L425 300M590 285L610 320M385 480L350 535"/>
-                            </g>
-                            <g class="cctv-labels">
-                              <text x="245" y="155">BLEAKE ISLAND</text><text x="515" y="405">MIAGANI ISLAND</text><text x="695" y="175">FOUNDERS' ISLAND</text>
-                              <text x="245" y="185" class="cctv-sub-label">CHINATOWN / CAULDRON</text><text x="520" y="435" class="cctv-sub-label">KINGSTON / BRISTOL</text><text x="695" y="205" class="cctv-sub-label">NEW GOTHAM</text>
-                            </g>
-                            <g id="camera-markers"></g>
-                        </svg>
+                        <svg id="gotham-camera-map" viewBox="0 0 900 650" role="group" aria-label="Карта островов Готэма с расположением камер">
+  <defs><pattern id="cctv-grid" width="35" height="35" patternUnits="userSpaceOnUse"><path d="M35 0H0V35" fill="none" stroke="#2b7794" stroke-opacity=".24" stroke-width=".8"/></pattern></defs>
+  <rect width="900" height="650" class="cctv-water"/><rect width="900" height="650" fill="url(#cctv-grid)"/>
+  <g class="cctv-land">
+    <path d="M120 65L270 42L360 95L390 180L350 260L280 300L170 270L105 190Z"/>
+    <path d="M385 300L505 255L640 300L700 405L650 535L520 585L390 535L335 430Z"/>
+    <path d="M585 55L755 75L820 160L790 275L710 330L625 275L565 170Z"/>
+  </g>
+  <g class="cctv-roads"><path d="M145 90L250 125L315 205L355 245M390 340L500 315L630 365L665 455M610 95L700 145L755 235M390 480L455 430L535 470M220 250L300 285L405 355L480 410"/><path class="secondary" d="M165 160L300 165L335 220M430 300L455 520M570 300L600 510M650 115L770 180"/></g>
+  <g class="cctv-labels"><text x="245" y="155">BLEAKE ISLAND</text><text x="515" y="405">MIAGANI ISLAND</text><text x="695" y="175">FOUNDERS' ISLAND</text><text x="35" y="620">WAYNE ARCHIVE // GOTHAM CCTV GRID</text></g>
+  <g class="cctv-bridges"><path d="M350 220L425 300M590 285L610 320M385 480L350 535"/></g>
+  <g id="camera-markers"></g>
+</svg>
                         <div class="camera-legend"><span>◎ Камера</span><span>━━ Магистраль</span><span>┄ Второстепенная дорога</span></div>
                     </div>
                     <aside class="camera-feed-panel">
