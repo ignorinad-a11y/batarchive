@@ -4047,14 +4047,14 @@ document.addEventListener("DOMContentLoaded",()=>{initTrackingDistrictMap();});
 
 /* GOTHAM CCTV: clickable schematic camera markers and synthetic, non-live feed */
 const GOTHAM_CAMERAS = [
- {id:"CAM-01",name:"GCPD AVENUE",caption:"GCPD AVENUE / NORTHBOUND",district:"Олд-Готэм",type:"ДОРОЖНАЯ",x:285,y:155,scene:0},
- {id:"CAM-02",name:"CHINATOWN CROSSING",caption:"CHINATOWN / INTERSECTION 04",district:"Норт-Энд",type:"ПЕРЕКРЁСТОК",x:210,y:205,scene:1},
- {id:"CAM-03",name:"WAYNE TOWER",caption:"WAYNE TOWER / PLAZA",district:"Даунтаун",type:"ГОРОДСКАЯ",x:505,y:345,scene:2},
- {id:"CAM-04",name:"PARK ROW TUNNEL",caption:"PARK ROW / UNDERPASS",district:"Парк-Роу",type:"ДОРОЖНАЯ",x:420,y:455,scene:3},
- {id:"CAM-05",name:"TRICORNER DOCKS",caption:"TRICORNER / DOCK ROAD",district:"Остров Трикорнер",type:"ПОРТОВАЯ",x:130,y:390,scene:4},
- {id:"CAM-06",name:"FINANCIAL DISTRICT",caption:"FINANCIAL DISTRICT / EAST",district:"Файнэшл-дистрикт",type:"ГОРОДСКАЯ",x:725,y:360,scene:5},
- {id:"CAM-07",name:"ROBINSON PARK",caption:"ROBINSON PARK / SOUTH GATE",district:"Робинсон-парк",type:"ПАРКОВАЯ",x:565,y:495,scene:6},
- {id:"CAM-08",name:"ACE CHEMICALS ROAD",caption:"ACE CHEMICALS / ACCESS ROAD",district:"Ист-Энд",type:"ПРОМЫШЛЕННАЯ",x:95,y:110,scene:7}
+ {id:"CAM-01",name:"GCPD AVENUE",caption:"GCPD AVENUE / NORTHBOUND",district:"Олд-Готэм",type:"ДОРОЖНАЯ",x:425,y:285,scene:0},
+ {id:"CAM-02",name:"CHINATOWN CROSSING",caption:"CHINATOWN / INTERSECTION 04",district:"Норт-Энд",type:"ПЕРЕКРЁСТОК",x:245,y:185,scene:1},
+ {id:"CAM-03",name:"WAYNE TOWER",caption:"WAYNE TOWER / PLAZA",district:"Даунтаун",type:"ГОРОДСКАЯ",x:680,y:495,scene:2},
+ {id:"CAM-04",name:"PARK ROW TUNNEL",caption:"PARK ROW / UNDERPASS",district:"Парк-Роу",type:"ДОРОЖНАЯ",x:590,y:625,scene:3},
+ {id:"CAM-05",name:"TRICORNER DOCKS",caption:"TRICORNER / DOCK ROAD",district:"Остров Трикорнер",type:"ПОРТОВАЯ",x:145,y:335,scene:4},
+ {id:"CAM-06",name:"FINANCIAL DISTRICT",caption:"FINANCIAL DISTRICT / EAST",district:"Файнэшл-дистрикт",type:"ГОРОДСКАЯ",x:955,y:365,scene:5},
+ {id:"CAM-07",name:"ROBINSON PARK",caption:"ROBINSON PARK / SOUTH GATE",district:"Робинсон-парк",type:"ПАРКОВАЯ",x:820,y:650,scene:6},
+ {id:"CAM-08",name:"ACE CHEMICALS ROAD",caption:"ACE CHEMICALS / ACCESS ROAD",district:"Ист-Энд",type:"ПРОМЫШЛЕННАЯ",x:70,y:155,scene:7}
 ];
 let activeGothamCamera="CAM-01";
 function renderGothamCameras(){
@@ -4249,27 +4249,6 @@ document.addEventListener("click",async event=>{
  localStorage.setItem(CONTACT_META_KEY,JSON.stringify(meta));renderContactDirectory();logActivity("Обновлены контактные данные: "+name);
 });
 
-/* MAP V14.1: risk zones and patrol routes are user-managed local overlays. */
-(function initMapOverlays(){
- const map=$("gotham-map"); if(!map)return;
- const KEY="wayne_map_overlays_v1";
- let data={zones:[]}; try{data=JSON.parse(localStorage.getItem(KEY)||'{"zones":[],"routes":[]}')}catch(_){}
- const controls=document.createElement("div"); controls.className="wa-map-extra-controls";
- controls.innerHTML='<button type="button" id="wa-add-risk">＋ ЗОНА РИСКА</button>';
- map.parentElement.appendChild(controls);
- const render=()=>{
-   map.querySelector("#wa-user-overlays")?.remove();
-   const g=document.createElementNS("http://www.w3.org/2000/svg","g");g.id="wa-user-overlays";
-   data.zones.forEach(z=>{const c=document.createElementNS(g.namespaceURI,"circle");c.setAttribute("cx",z.x);c.setAttribute("cy",z.y);c.setAttribute("r","34");c.setAttribute("class","wa-risk-zone");g.appendChild(c);const t=document.createElementNS(g.namespaceURI,"text");t.setAttribute("x",z.x+38);t.setAttribute("y",z.y);t.textContent=z.name;g.appendChild(t)});
-   map.appendChild(g);
- };
- const pick=()=>{const p=map.createSVGPoint();p.x=window.pendingGothamWaypoint?.x??450;p.y=window.pendingGothamWaypoint?.y??325;return p};
- $("wa-add-risk").onclick=async()=>{const v=await showStyledForm("НОВАЯ ЗОНА РИСКА",[["Название зоны","name","","text"]],{requiredFirst:true});if(!v)return;const p=pick();data.zones.push({name:v.name,x:p.x,y:p.y});localStorage.setItem(KEY,JSON.stringify(data));render()};
-
- render();
-})();
-
-
 /* V15 notification panel interactions */
 document.addEventListener("click", event => {
     const toggle = event.target.closest("#notification-toggle");
@@ -4354,4 +4333,24 @@ document.addEventListener("DOMContentLoaded", () => {
     const sync = () => { target.textContent = source.textContent || "GUEST"; };
     sync();
     new MutationObserver(sync).observe(source, {childList:true, characterData:true, subtree:true});
+});
+
+
+/* GOTHAM ATLAS — one shared static geography for Map and CCTV; Tracking is intentionally untouched. */
+document.addEventListener("DOMContentLoaded", () => {
+  const known = new Set(["bleake","miagani","founders","chinatown","cauldron","panessa","kingston","bristol","grand","founders-center","gcpd","ace","clocktower","wayne-tower","lady-gotham"]);
+  ["gotham-map","gotham-camera-map"].forEach(id => {
+    const map = document.getElementById(id); if (!map) return;
+    map.querySelectorAll("[data-district]").forEach(node => {
+      const key = node.dataset.district; if (!known.has(key)) return;
+      node.addEventListener("click", event => {
+        event.stopPropagation();
+        if (typeof selectGothamLocation === "function") selectGothamLocation(key);
+        document.querySelectorAll(".atlas-island.is-selected").forEach(el => el.classList.remove("is-selected"));
+        const island = node.closest(".atlas-island") || map.querySelector(`.atlas-island[data-district="${key}"]`);
+        if (island) island.classList.add("is-selected");
+      });
+      node.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); node.dispatchEvent(new MouseEvent("click", {bubbles:true})); } });
+    });
+  });
 });

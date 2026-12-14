@@ -3532,3 +3532,44 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
     .archive-hero { width: 100%; margin-left: 0; }
     .system-bar { width: 100%; margin-left: 0; }
 }
+
+
+/* GOTHAM SHARED ATLAS — identical geography in Map and Cameras */
+.gotham-atlas-svg{display:block;width:100%;height:auto;min-height:0;max-height:none;aspect-ratio:3/2;background:#041521;shape-rendering:geometricPrecision}
+.gotham-map-frame{padding:10px;background:#041521;border:1px solid #1a617c;border-radius:7px;overflow:hidden}
+.camera-map-panel{padding:12px;background:#041521;border:1px solid #1a617c;border-radius:7px;overflow:hidden}
+.camera-map-panel .gotham-atlas-svg{border:1px solid #174b65}
+.atlas-island{cursor:pointer;outline:none}
+.atlas-island-shape{fill:#0a2b3d;stroke:#27b8dc;stroke-width:3;transition:fill .18s,filter .18s}
+.atlas-island-texture{fill:url(#gotham-map-district-grid);opacity:.65;pointer-events:none}
+#gotham-camera-map .atlas-island-texture{fill:url(#gotham-camera-map-district-grid)}
+.atlas-districts path{fill:rgba(15,62,82,.2);stroke:#2385a5;stroke-width:1.35;stroke-dasharray:0;transition:fill .18s}
+.atlas-districts path[data-district]{cursor:pointer}
+.atlas-districts path[data-district]:hover{fill:rgba(35,166,200,.25);stroke:#62e1f3}
+.atlas-island:hover .atlas-island-shape,.atlas-island.is-selected .atlas-island-shape{fill:#10435a;filter:drop-shadow(0 0 8px rgba(32,191,224,.22))}
+.atlas-island-name{fill:#b8effb;font-size:26px;font-weight:700;letter-spacing:4px;text-anchor:middle;pointer-events:none}
+.atlas-island-sub{fill:#72b6cd;font-size:13px;letter-spacing:7px;text-anchor:middle;pointer-events:none}
+.atlas-district-name{fill:#8fc9dc;font-size:12px;letter-spacing:1.1px;text-anchor:middle;pointer-events:none}
+.atlas-bridges path{fill:none;stroke:#2e9cbb;stroke-width:8;stroke-dasharray:12 9;opacity:.72}
+.atlas-bridges text{fill:#72b9d0;font-size:10px;letter-spacing:1.4px}
+.atlas-poi{cursor:pointer;outline:none}
+.atlas-poi circle{fill:#f15c70;stroke:#ffe0e4;stroke-width:2;filter:url(#gotham-map-glow)}
+#gotham-camera-map .atlas-poi circle{filter:url(#gotham-camera-map-glow)}
+.atlas-poi text{fill:#d7edf5;font-size:12px;font-weight:600;letter-spacing:.7px}
+.atlas-poi-gold circle{fill:#f2d879;stroke:#fff1b7}
+.atlas-footer{fill:#477f98;font-size:10px;letter-spacing:2px}
+.atlas-poi:hover circle,.atlas-poi:focus circle{stroke:#fff;stroke-width:3}
+.map-toolbar h2{letter-spacing:2px}
+.map-legend,.camera-legend{display:flex;flex-wrap:wrap;gap:18px;padding:10px 14px;color:#8fb9ca;font-size:10px;letter-spacing:.6px}
+.camera-layout{grid-template-columns:minmax(0,1.55fr) minmax(270px,.72fr);align-items:start}
+.camera-map-heading{display:flex;justify-content:space-between;gap:10px;align-items:center;color:#a6e2f1;font-size:10px;letter-spacing:1px}
+.camera-map-heading span{font-size:8px;color:#638da0}
+.camera-marker{cursor:pointer;outline:none}
+.camera-marker circle:first-child{fill:#062638;stroke:#37d8f0;stroke-width:3}
+.camera-marker .camera-marker-core{fill:#25cbe7;stroke:#baf7ff;stroke-width:1.5}
+.camera-marker path{stroke:#3bd5ec;stroke-width:2}
+.camera-marker text{fill:#c4f4ff;font-size:13px;font-weight:700;paint-order:stroke;stroke:#041521;stroke-width:3px;stroke-linejoin:round}
+.camera-marker.active circle:first-child{fill:#7b2639;stroke:#fff;filter:drop-shadow(0 0 9px #ff5366)}
+.camera-marker.active .camera-marker-core{fill:#ff5366}
+@media(max-width:1050px){.camera-layout{grid-template-columns:1fr}.gotham-atlas-svg{aspect-ratio:3/2}}
+@media(max-width:650px){.gotham-map-frame,.camera-map-panel{padding:5px}.atlas-island-name{font-size:23px}.atlas-district-name{font-size:15px}.atlas-poi text{font-size:15px}.camera-marker text{font-size:16px}}

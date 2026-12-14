@@ -247,159 +247,50 @@
             </div>
         </div>
 
-        <div class="map-legend">
-            <span><i class="legend-dot island-dot"></i> Районы</span>
-            <span><i class="legend-dot base-dot"></i> Объекты</span>
-            <span><i class="legend-dot danger-dot"></i> Опасные зоны</span>
-            <span><i class="legend-dot waypoint-dot"></i> Мои метки</span>
-        </div>
+        <div class="map-legend"><span><i class="legend-dot island-dot"></i> Острова и районы</span><span><i class="legend-dot base-dot"></i> Важные объекты</span><span><i class="legend-dot danger-dot"></i> Промышленные объекты</span></div>
 
         <div class="gotham-map-frame">
-            <svg id="gotham-map" viewBox="0 0 900 650"
-                 role="img" aria-label="Интерактивная карта Готэма">
+            <svg id="gotham-map" class="gotham-atlas-svg" viewBox="0 0 1200 800" role="img" aria-label="Единая карта островов и районов Готэма">
+<defs>
+ <pattern id="gotham-map-grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#17435a" stroke-width="1" opacity=".65"/></pattern>
+ <pattern id="gotham-map-district-grid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="#4ba9c7" stroke-width=".45" opacity=".15"/></pattern>
+ <filter id="gotham-map-glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1200" height="800" fill="#041521"/><rect width="1200" height="800" fill="url(#gotham-map-grid)"/>
+<!-- Bridges and causeways -->
+<g class="atlas-bridges"><path d="M470 330L545 405L590 448"/><path d="M790 345L760 405L720 455"/><path d="M490 575L550 630"/><text x="485" y="380">BLEAKE BRIDGE</text><text x="770" y="390">FOUNDERS BRIDGE</text></g>
+<!-- Island silhouettes: the same path geometry is used in both tabs -->
+<g class="atlas-island" data-district="bleake" tabindex="0" role="button" aria-label="Bleake Island">
+ <path class="atlas-island-shape" d="M120 115L360 72L505 155L530 265L470 355L315 430L150 365L92 235Z"/>
+ <path class="atlas-island-texture" d="M120 115L360 72L505 155L530 265L470 355L315 430L150 365L92 235Z"/>
+ <g class="atlas-districts"><path data-district="chinatown" d="M145 145L315 115L390 185L355 265L190 285L115 225Z"/><path data-district="cauldron" d="M315 115L470 165L490 270L385 325L355 265L390 185Z"/><path data-district="panessa" d="M115 225L190 285L355 265L385 325L315 395L150 365L92 235Z"/><path data-district="gcpd" d="M390 185L470 165L505 265L470 355L385 325Z"/></g>
+ <text class="atlas-island-name" x="295" y="215">BLEAKE</text><text class="atlas-island-sub" x="295" y="244">ISLAND</text>
+ <text class="atlas-district-name" x="235" y="180">CHINATOWN</text><text class="atlas-district-name" x="420" y="245">THE CAULDRON</text><text class="atlas-district-name" x="235" y="335">PANESSA STUDIOS</text><text class="atlas-district-name" x="425" y="305">GCPD</text>
+</g>
+<g class="atlas-island" data-district="founders" tabindex="0" role="button" aria-label="Founders Island">
+ <path class="atlas-island-shape" d="M735 95L990 125L1085 270L1045 420L920 505L770 430L675 275Z"/>
+ <path class="atlas-island-texture" d="M735 95L990 125L1085 270L1045 420L920 505L770 430L675 275Z"/>
+ <g class="atlas-districts"><path data-district="founders-center" d="M755 140L940 155L1010 260L950 335L790 320L710 245Z"/><path d="M940 155L1060 275L1015 400L920 470L850 375L950 335L1010 260Z"/><path d="M710 245L790 320L850 375L770 430L675 275Z"/></g>
+ <text class="atlas-island-name" x="875" y="260">FOUNDERS'</text><text class="atlas-island-sub" x="875" y="290">ISLAND</text>
+ <text class="atlas-district-name" x="845" y="185">DRESCHER</text><text class="atlas-district-name" x="990" y="205">OTISBURG</text><text class="atlas-district-name" x="990" y="365">PORT ADAMS</text><text class="atlas-district-name" x="855" y="415">RYKER HEIGHTS</text><text class="atlas-district-name" x="900" y="325">NEW GOTHAM</text>
+</g>
+<g class="atlas-island" data-district="miagani" tabindex="0" role="button" aria-label="Miagani Island">
+ <path class="atlas-island-shape" d="M520 430L690 365L845 420L930 570L865 730L690 785L500 710L430 565Z"/>
+ <path class="atlas-island-texture" d="M520 430L690 365L845 420L930 570L865 730L690 785L500 710L430 565Z"/>
+ <g class="atlas-districts"><path data-district="kingston" d="M535 455L685 395L790 440L755 535L585 550L475 520Z"/><path data-district="grand" d="M475 520L585 550L755 535L820 620L690 690L520 650L445 575Z"/><path data-district="bristol" d="M755 535L845 445L900 570L850 700L690 760L690 690L820 620Z"/></g>
+ <text class="atlas-island-name" x="680" y="555">MIAGANI</text><text class="atlas-island-sub" x="680" y="585">ISLAND</text>
+ <text class="atlas-district-name" x="630" y="475">KINGSTON</text><text class="atlas-district-name" x="625" y="635">GRAND AVENUE</text><text class="atlas-district-name" x="815" y="630">BRISTOL</text>
+</g>
+<!-- Permanent city landmarks only; no mission/task/incident overlays -->
+<g class="atlas-poi" data-district="ace" tabindex="0" role="button"><circle cx="70" cy="155" r="8"/><text x="88" y="160">ACE CHEMICALS</text></g>
+<g class="atlas-poi atlas-poi-gold" data-district="gcpd" tabindex="0" role="button"><circle cx="425" cy="285" r="8"/><text x="442" y="290">GCPD</text></g>
+<g class="atlas-poi atlas-poi-gold" data-district="wayne-tower" tabindex="0" role="button"><circle cx="680" cy="495" r="8"/><text x="698" y="500">WAYNE TOWER</text></g>
+<g class="atlas-poi atlas-poi-gold" data-district="clocktower" tabindex="0" role="button"><circle cx="775" cy="660" r="8"/><text x="793" y="665">CLOCK TOWER</text></g>
+<g class="atlas-poi" data-district="panessa" tabindex="0" role="button"><circle cx="225" cy="340" r="7"/><text x="242" y="345">PANESSA STUDIOS</text></g>
+<g class="atlas-poi atlas-poi-gold" data-district="lady-gotham" tabindex="0" role="button"><circle cx="590" cy="405" r="7"/><text x="608" y="410">LADY GOTHAM</text></g>
+<text class="atlas-footer" x="28" y="770">W.A. GEOINT SYSTEM // GOTHAM CENTRAL</text>
 
-                <defs>
-                    <pattern id="water-grid" width="35" height="35"
-                             patternUnits="userSpaceOnUse">
-                        <path d="M35 0H0V35" fill="none"
-                              stroke="#16415b" stroke-width="0.7"/>
-                    </pattern>
-
-                    <pattern id="city-grid" width="18" height="18"
-                             patternUnits="userSpaceOnUse">
-                        <path d="M18 0H0V18" fill="none"
-                              stroke="#a1d9e8" stroke-opacity=".13"
-                              stroke-width=".7"/>
-                    </pattern>
-
-                    <filter id="map-glow">
-                        <feGaussianBlur stdDeviation="4" result="blur"/>
-                        <feMerge>
-                            <feMergeNode in="blur"/>
-                            <feMergeNode in="SourceGraphic"/>
-                        </feMerge>
-                    </filter>
-                </defs>
-
-                <rect width="900" height="650" fill="#061522"/>
-                <rect width="900" height="650" fill="url(#water-grid)"/>
-
-                <!-- Bleake Island -->
-                <g class="map-island" data-district="bleake">
-                    <path class="island-shape"
-                        d="M120 65 L270 42 L360 95 L390 180
-                           L350 260 L280 300 L170 270 L105 190 Z"/>
-                    <path class="island-texture"
-                        d="M120 65 L270 42 L360 95 L390 180
-                           L350 260 L280 300 L170 270 L105 190 Z"/>
-                    <text x="245" y="155" class="island-title">BLEAKE</text>
-                    <text x="245" y="177" class="island-subtitle">ISLAND</text>
-                </g>
-
-                <!-- Miagani Island -->
-                <g class="map-island" data-district="miagani">
-                    <path class="island-shape"
-                        d="M385 300 L505 255 L640 300 L700 405
-                           L650 535 L520 585 L390 535
-                           L335 430 Z"/>
-                    <path class="island-texture"
-                        d="M385 300 L505 255 L640 300 L700 405
-                           L650 535 L520 585 L390 535
-                           L335 430 Z"/>
-                    <text x="515" y="405" class="island-title">MIAGANI</text>
-                    <text x="515" y="427" class="island-subtitle">ISLAND</text>
-                </g>
-
-                <!-- Founders' Island -->
-                <g class="map-island" data-district="founders">
-                    <path class="island-shape"
-                        d="M585 55 L755 75 L820 160 L790 275
-                           L710 330 L625 275 L565 170 Z"/>
-                    <path class="island-texture"
-                        d="M585 55 L755 75 L820 160 L790 275
-                           L710 330 L625 275 L565 170 Z"/>
-                    <text x="695" y="175" class="island-title">FOUNDERS'</text>
-                    <text x="695" y="197" class="island-subtitle">ISLAND</text>
-                </g>
-
-                <!-- Bridges -->
-                <g class="map-bridges">
-                    <path d="M350 220 L425 300" />
-                    <path d="M590 285 L610 320" />
-                    <path d="M385 480 L350 535" />
-                    <text x="365" y="260">BRIDGE</text>
-                    <text x="600" y="305">BRIDGE</text>
-                </g>
-
-                <!-- Districts / clickable points -->
-                <g class="map-location" data-district="chinatown">
-                    <circle cx="235" cy="115" r="8"/>
-                    <text x="250" y="118">CHINATOWN</text>
-                </g>
-
-                <g class="map-location" data-district="cauldron">
-                    <circle cx="315" cy="220" r="8"/>
-                    <text x="330" y="224">THE CAULDRON</text>
-                </g>
-
-                <g class="map-location" data-district="panessa">
-                    <circle cx="165" cy="225" r="8"/>
-                    <text x="180" y="229">PANESSA STUDIOS</text>
-                </g>
-
-                <g class="map-location" data-district="kingston">
-                    <circle cx="480" cy="330" r="8"/>
-                    <text x="495" y="334">KINGSTON</text>
-                </g>
-
-                <g class="map-location" data-district="bristol">
-                    <circle cx="590" cy="480" r="8"/>
-                    <text x="605" y="484">BRISTOL</text>
-                </g>
-
-                <g class="map-location" data-district="grand">
-                    <circle cx="420" cy="485" r="8"/>
-                    <text x="435" y="489">GRAND AVENUE</text>
-                </g>
-
-                <g class="map-location" data-district="founders-center">
-                    <circle cx="700" cy="125" r="8"/>
-                    <text x="715" y="129">NEW GOTHAM</text>
-                </g>
-
-                <!-- Important locations -->
-                <g class="map-point" data-district="gcpd">
-                    <circle cx="305" cy="165" r="7"/>
-                    <text x="320" y="169">GCPD</text>
-                </g>
-
-                <g class="map-point danger-point" data-district="ace">
-                    <circle cx="75" cy="90" r="8"/>
-                    <text x="90" y="94">ACE CHEMICALS</text>
-                </g>
-
-                <g class="map-point" data-district="clocktower">
-                    <circle cx="525" cy="470" r="7"/>
-                    <text x="540" y="474">CLOCK TOWER</text>
-                </g>
-
-                <g class="map-point" data-district="wayne-tower">
-                    <circle cx="540" cy="365" r="7"/>
-                    <text x="555" y="369">WAYNE TOWER</text>
-                </g>
-
-                <g class="map-point" data-district="lady-gotham">
-                    <circle cx="455" cy="225" r="7"/>
-                    <text x="470" y="229">LADY GOTHAM</text>
-                </g>
-
-                <!-- User waypoints -->
-                <g id="map-waypoints"></g>
-
-                <text x="30" y="620" id="map-svg-coordinates" class="map-coordinates">
-                    W.A. GEOINT SYSTEM // GOTHAM CENTRAL
-                </text>
-            </svg>
+</svg>
 
             <div class="map-crosshair">+</div>
         </div>
@@ -437,24 +328,7 @@
         <h4>РАСПРЕДЕЛЕНИЕ СИЛ ГОТЭМА</h4>
         <p class="map-hint">Компании, организованные группировки и ключевые лица, связанные с выбранным сектором.</p>
         <div id="gotham-power-map" class="gotham-power-map"></div>
-
-        <div class="map-info-divider"></div>
-
-        <h4>ПОЛЬЗОВАТЕЛЬСКАЯ МЕТКА</h4>
-        <p class="map-hint">
-            Нажмите на свободное место карты, чтобы поставить метку.
-        </p>
-        <input id="waypoint-name" type="text"
-               placeholder="Название метки">
-        <button id="save-waypoint" class="primary-button">
-            СОХРАНИТЬ МЕТКУ
-        </button>
-
-        <div class="map-info-divider"></div>
-
-        <h4>МОИ МЕТКИ</h4>
-        <div id="waypoint-list"></div>
-    </aside>
+</aside>
 </div>
 
             </section>
@@ -711,21 +585,49 @@
                 <p class="section-description">Схематичная карта дорожной сети и условного размещения камер. Выберите маркер камеры, чтобы переключить демонстрационный видеоряд. Это симуляция интерфейса, не реальные камеры и не трансляция.</p>
                 <div class="camera-layout">
                     <div class="camera-map-panel">
-                        <div class="camera-map-heading"><b>GOTHAM CITY // ROAD & CAMERA GRID</b><span>SCHEMATIC / NOT TO SCALE</span></div>
-                        <svg id="gotham-camera-map" viewBox="0 0 900 600" role="group" aria-label="Схема дорог и камер Готэма">
-                            <defs><pattern id="cctv-grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#1b4967" stroke-width="1"/></pattern></defs>
-                            <rect width="900" height="600" fill="#061522"/><rect width="900" height="600" fill="url(#cctv-grid)"/>
-                            <path class="cctv-land" d="M80 55L270 30L390 105L360 255L245 315L100 255Z M390 285L530 235L690 285L765 430L650 545L470 510L350 390Z M590 45L790 65L845 195L780 300L650 275L560 155Z"/>
-                            <g class="cctv-roads">
-                              <path d="M110 145L270 110L340 170L315 250L210 285M150 80L175 245L265 300M260 45L285 145L260 250"/>
-                              <path d="M390 320L510 285L635 330L700 425L620 500L480 475L380 390M420 285L465 485M550 250L575 520M365 380L700 360"/>
-                              <path d="M610 90L755 110L800 185L740 250L630 220M670 65L680 230"/>
-                              <path d="M110 145L400 320L620 330L760 185M260 250L480 475L700 425"/>
-                            </g>
-                            <g class="cctv-labels"><text x="220" y="185">BLEAKE ISLAND</text><text x="530" y="395">MIAGANI ISLAND</text><text x="705" y="160">FOUNDERS' ISLAND</text><text x="420" y="565">GOTHAM ROAD NETWORK</text></g>
-                            <g id="camera-markers"></g>
-                        </svg>
-                        <div class="camera-legend"><span>◎ Камера</span><span>━━ Магистраль</span><span>┄ Второстепенная дорога</span></div>
+                        <div class="camera-map-heading"><b>GOTHAM CITY // SHARED GEOINT ATLAS</b><span>ARKHAM KNIGHT INSPIRED</span></div>
+                        <svg id="gotham-camera-map" class="gotham-atlas-svg" viewBox="0 0 1200 800" role="img" aria-label="Единая карта островов и районов Готэма">
+<defs>
+ <pattern id="gotham-camera-map-grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#17435a" stroke-width="1" opacity=".65"/></pattern>
+ <pattern id="gotham-camera-map-district-grid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="#4ba9c7" stroke-width=".45" opacity=".15"/></pattern>
+ <filter id="gotham-camera-map-glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1200" height="800" fill="#041521"/><rect width="1200" height="800" fill="url(#gotham-camera-map-grid)"/>
+<!-- Bridges and causeways -->
+<g class="atlas-bridges"><path d="M470 330L545 405L590 448"/><path d="M790 345L760 405L720 455"/><path d="M490 575L550 630"/><text x="485" y="380">BLEAKE BRIDGE</text><text x="770" y="390">FOUNDERS BRIDGE</text></g>
+<!-- Island silhouettes: the same path geometry is used in both tabs -->
+<g class="atlas-island" data-district="bleake" tabindex="0" role="button" aria-label="Bleake Island">
+ <path class="atlas-island-shape" d="M120 115L360 72L505 155L530 265L470 355L315 430L150 365L92 235Z"/>
+ <path class="atlas-island-texture" d="M120 115L360 72L505 155L530 265L470 355L315 430L150 365L92 235Z"/>
+ <g class="atlas-districts"><path data-district="chinatown" d="M145 145L315 115L390 185L355 265L190 285L115 225Z"/><path data-district="cauldron" d="M315 115L470 165L490 270L385 325L355 265L390 185Z"/><path data-district="panessa" d="M115 225L190 285L355 265L385 325L315 395L150 365L92 235Z"/><path data-district="gcpd" d="M390 185L470 165L505 265L470 355L385 325Z"/></g>
+ <text class="atlas-island-name" x="295" y="215">BLEAKE</text><text class="atlas-island-sub" x="295" y="244">ISLAND</text>
+ <text class="atlas-district-name" x="235" y="180">CHINATOWN</text><text class="atlas-district-name" x="420" y="245">THE CAULDRON</text><text class="atlas-district-name" x="235" y="335">PANESSA STUDIOS</text><text class="atlas-district-name" x="425" y="305">GCPD</text>
+</g>
+<g class="atlas-island" data-district="founders" tabindex="0" role="button" aria-label="Founders Island">
+ <path class="atlas-island-shape" d="M735 95L990 125L1085 270L1045 420L920 505L770 430L675 275Z"/>
+ <path class="atlas-island-texture" d="M735 95L990 125L1085 270L1045 420L920 505L770 430L675 275Z"/>
+ <g class="atlas-districts"><path data-district="founders-center" d="M755 140L940 155L1010 260L950 335L790 320L710 245Z"/><path d="M940 155L1060 275L1015 400L920 470L850 375L950 335L1010 260Z"/><path d="M710 245L790 320L850 375L770 430L675 275Z"/></g>
+ <text class="atlas-island-name" x="875" y="260">FOUNDERS'</text><text class="atlas-island-sub" x="875" y="290">ISLAND</text>
+ <text class="atlas-district-name" x="845" y="185">DRESCHER</text><text class="atlas-district-name" x="990" y="205">OTISBURG</text><text class="atlas-district-name" x="990" y="365">PORT ADAMS</text><text class="atlas-district-name" x="855" y="415">RYKER HEIGHTS</text><text class="atlas-district-name" x="900" y="325">NEW GOTHAM</text>
+</g>
+<g class="atlas-island" data-district="miagani" tabindex="0" role="button" aria-label="Miagani Island">
+ <path class="atlas-island-shape" d="M520 430L690 365L845 420L930 570L865 730L690 785L500 710L430 565Z"/>
+ <path class="atlas-island-texture" d="M520 430L690 365L845 420L930 570L865 730L690 785L500 710L430 565Z"/>
+ <g class="atlas-districts"><path data-district="kingston" d="M535 455L685 395L790 440L755 535L585 550L475 520Z"/><path data-district="grand" d="M475 520L585 550L755 535L820 620L690 690L520 650L445 575Z"/><path data-district="bristol" d="M755 535L845 445L900 570L850 700L690 760L690 690L820 620Z"/></g>
+ <text class="atlas-island-name" x="680" y="555">MIAGANI</text><text class="atlas-island-sub" x="680" y="585">ISLAND</text>
+ <text class="atlas-district-name" x="630" y="475">KINGSTON</text><text class="atlas-district-name" x="625" y="635">GRAND AVENUE</text><text class="atlas-district-name" x="815" y="630">BRISTOL</text>
+</g>
+<!-- Permanent city landmarks only; no mission/task/incident overlays -->
+<g class="atlas-poi" data-district="ace" tabindex="0" role="button"><circle cx="70" cy="155" r="8"/><text x="88" y="160">ACE CHEMICALS</text></g>
+<g class="atlas-poi atlas-poi-gold" data-district="gcpd" tabindex="0" role="button"><circle cx="425" cy="285" r="8"/><text x="442" y="290">GCPD</text></g>
+<g class="atlas-poi atlas-poi-gold" data-district="wayne-tower" tabindex="0" role="button"><circle cx="680" cy="495" r="8"/><text x="698" y="500">WAYNE TOWER</text></g>
+<g class="atlas-poi atlas-poi-gold" data-district="clocktower" tabindex="0" role="button"><circle cx="775" cy="660" r="8"/><text x="793" y="665">CLOCK TOWER</text></g>
+<g class="atlas-poi" data-district="panessa" tabindex="0" role="button"><circle cx="225" cy="340" r="7"/><text x="242" y="345">PANESSA STUDIOS</text></g>
+<g class="atlas-poi atlas-poi-gold" data-district="lady-gotham" tabindex="0" role="button"><circle cx="590" cy="405" r="7"/><text x="608" y="410">LADY GOTHAM</text></g>
+<text class="atlas-footer" x="28" y="770">W.A. GEOINT SYSTEM // GOTHAM CENTRAL</text>
+<g id="camera-markers"></g>
+</svg>
+                        <div class="camera-legend"><span>◎ Камера наблюдения</span><span>━━ Границы районов</span><span>┄ Мосты</span></div>
                     </div>
                     <aside class="camera-feed-panel">
                         <div class="camera-feed-top"><b id="camera-feed-name">CAM-01 // GCPD AVENUE</b><span id="camera-feed-status">● REC</span></div>
