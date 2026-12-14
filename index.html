@@ -86,7 +86,7 @@
 <div class="header-info">
 <span class="system-status"><i></i> SYSTEM ONLINE</span><span class="header-divider"></span>
 <span id="system-clock">00:00:00</span><span class="header-divider"></span>
-<button id="notification-toggle" class="notification-toggle" type="button" aria-controls="notification-panel" aria-expanded="false" aria-label="Открыть уведомления">♧ <span id="notification-count" hidden>0</span></button>
+<button id="notification-toggle" class="notification-toggle" type="button" aria-controls="notification-panel" aria-expanded="false" aria-label="Открыть уведомления">♧ <span id="notification-count" hidden>0</span></button><button id="quick-links-button" class="header-quick-link" type="button" title="Открыть связи архива">↗ СВЯЗИ</button>
 <span class="header-divider"></span>
 <div class="profile-chip"><img src="assets/nightwing-avatar.png" alt=""><span class="profile-copy"><b id="current-user">GUEST</b><small>УРОВЕНЬ: <strong id="access-level-header">GUEST</strong></small></span><span class="profile-chevron">⌄</span></div>
 <button id="admin-users-button" type="button" hidden>УЧЁТНЫЕ ЗАПИСИ</button><button id="logout-button" type="button" aria-label="Выйти из системы">ВЫХОД</button>
@@ -137,8 +137,12 @@
 <button class="nav-button" data-tab="character-profiles"><span class="nav-icon">♙</span>Персонажи</button>
 <button class="nav-button" data-tab="profiles"><span class="nav-icon">♧</span>Личные профили</button>
 <button class="nav-button" data-tab="contacts"><span class="nav-icon">☏</span>Контакты</button>
+<button class="nav-button" data-tab="batcom"><span class="nav-icon">⌁</span>BATCOM — связь</button>
+<button class="nav-button" data-tab="record-links"><span class="nav-icon">↗</span>Связи архива</button>
 <p class="menu-heading">РЕСУРСЫ И ЛИЧНОЕ</p>
 <button class="nav-button" data-tab="equipment"><span class="nav-icon">⌁</span>Вооружение</button>
+<button class="nav-button" data-tab="garage"><span class="nav-icon">▰</span>Гараж Wayne</button>
+<button class="nav-button" data-tab="diagnostics"><span class="nav-icon">◉</span>Диагностика системы</button>
 <button class="nav-button" data-tab="medical"><span class="nav-icon">✚</span>Медицинский архив</button>
 <button class="nav-button" data-tab="notes"><span class="nav-icon">▤</span>Личные заметки</button>
 <button class="nav-button" data-tab="activity"><span class="nav-icon">◷</span>Журнал активности</button>
@@ -599,6 +603,9 @@
   <select id="caseboard-priority-filter" aria-label="Фильтр по приоритету"><option value="">Все приоритеты</option><option>КРИТИЧЕСКИЙ</option><option>ВЫСОКИЙ</option><option>СРЕДНИЙ</option><option>НИЗКИЙ</option></select>
   <button type="button" class="primary-button" id="caseboard-clear-filters">СБРОСИТЬ ФИЛЬТРЫ</button>
  </div>
+ <div class="case-detective-toolbar"><div><small>DETECTIVE MODE</small><b>ГРАФ СВЯЗАННЫХ МАТЕРИАЛОВ</b></div><select id="case-network-case" aria-label="Выбрать расследование для анализа"><option value="">Выбери дело…</option></select><button type="button" class="primary-button" id="case-network-toggle" aria-expanded="false">ОТКРЫТЬ РЕЖИМ ДЕТЕКТИВА</button></div>
+ <section id="case-network-panel" class="case-network-panel" hidden><div class="case-network-heading"><div><small>CASE RELATION GRAPH</small><h3 id="case-network-title">СВЯЗИ ДЕЛА</h3></div><span id="case-network-count">0 СВЯЗЕЙ</span></div><div id="case-network-nodes" class="case-network-nodes"><p class="empty-state">Выбери дело, чтобы увидеть связанные материалы.</p></div></section>
+
  <div id="investigations-list" class="data-list investigation-board"></div>
 </section>
 <section id="police" class="tab-content">
@@ -636,7 +643,52 @@
             </section>
 
 
-        </main>
+        
+<section id="batcom" class="tab-content wa-expansion-screen">
+  <div class="section-header"><div><h2>BATCOM // КОМАНДНЫЙ ЦЕНТР СВЯЗИ</h2><p>SECURE TEAM COMMUNICATION</p></div><button type="button" class="primary-button" id="batcom-open-chat">ОТКРЫТЬ ЗАЩИЩЁННЫЙ ЧАТ ↗</button></div>
+  <div class="wa-module-grid">
+    <article class="wa-module-card wa-module-feature"><small>ЗАЩИЩЁННЫЙ КАНАЛ</small><h3>BAT-COMMS</h3><p>Командные комнаты, личные сообщения, вложения и передача ссылок на архивные записи.</p><button type="button" class="primary-button" id="batcom-open-chat-secondary">ЗАПУСТИТЬ BATCOM</button></article>
+    <article class="wa-module-card"><small>ИНТЕГРАЦИЯ</small><h3>Ссылки на записи</h3><p>Передавай в переписке ссылки на операции, расследования, улики и архивные материалы.</p><button type="button" class="text-action" data-open-module="record-links">ОТКРЫТЬ ЦЕНТР СВЯЗЕЙ →</button></article>
+    <article class="wa-module-card"><small>СОСТОЯНИЕ</small><h3>Присутствие команды</h3><p id="batcom-presence-summary">Статусы участников загружаются вместе с системой.</p><button type="button" class="text-action" data-open-module="contacts">ОТКРЫТЬ КОМАНДУ →</button></article>
+  </div>
+  <div class="wa-module-card"><h3>КАК РАБОТАЕТ BATCOM</h3><p>Существующий чат сохранён: новые комнаты, сообщения, вложения и передача архивных записей продолжают использовать текущую интеграцию. Новый экран служит центральной точкой входа, а не дублирует переписку.</p></div>
+</section>
+<section id="record-links" class="tab-content wa-expansion-screen">
+  <div class="section-header"><div><h2>ARCHIVE RELATION NETWORK</h2><p>ЕДИНЫЙ ЦЕНТР СВЯЗЕЙ МЕЖДУ СУЩЕСТВУЮЩИМИ ЗАПИСЯМИ</p></div><button type="button" class="primary-button" id="record-links-refresh">ОБНОВИТЬ СВЯЗИ</button></div>
+  <div class="wa-module-grid wa-link-stats" id="record-links-stats"></div>
+  <article class="wa-module-card wa-link-builder">
+    <div><small>СОЗДАТЬ ПЕРЕХОД МЕЖДУ РАЗДЕЛАМИ</small><h3>Новая связь архива</h3><p>Выбери две существующие записи. Ссылка сохранится в PocketBase, а переход откроет запись в её исходном разделе.</p></div>
+    <div class="wa-link-form">
+      <label for="link-source-record">ИСХОДНАЯ ЗАПИСЬ</label><select id="link-source-record"><option value="">Загрузка записей…</option></select>
+      <label for="link-target-record">СВЯЗАННАЯ ЗАПИСЬ</label><select id="link-target-record"><option value="">Загрузка записей…</option></select>
+      <label for="link-label">ТИП / ПРИМЕЧАНИЕ СВЯЗИ</label><input id="link-label" maxlength="120" placeholder="Например: улика подтверждает гипотезу">
+      <button type="button" class="primary-button" id="record-link-create">СОЗДАТЬ СВЯЗЬ ↗</button>
+    </div>
+  </article>
+  <div class="section-header wa-subhead"><div><h3>КАРТА СВЯЗЕЙ</h3><p>НАЖМИ НА ЛЮБУЮ СТОРОНУ СВЯЗИ, ЧТОБЫ ОТКРЫТЬ ИСХОДНУЮ ЗАПИСЬ</p></div><input id="record-links-search" type="search" placeholder="Фильтр по названию, разделу или примечанию…"></div>
+  <div id="record-links-list" class="wa-record-links-list"><p class="empty-state">Загрузка связей…</p></div>
+</section>
+<section id="garage" class="tab-content wa-expansion-screen">
+  <div class="section-header"><div><h2>WAYNE GARAGE // ТРАНСПОРТ</h2><p>VEHICLE DATABASE // FLEET READINESS</p></div><span class="tag" id="garage-vehicle-count">0 ЕДИНИЦ</span></div>
+  <div class="wa-garage-layout">
+    <article class="wa-module-card wa-garage-form"><small>ДОБАВИТЬ В ПАРК</small><h3>Новая единица транспорта</h3>
+      <label for="vehicle-name">НАЗВАНИЕ</label><input id="vehicle-name" maxlength="100" placeholder="Например, Batmobile Tumbler">
+      <label for="vehicle-type">КАТЕГОРИЯ</label><select id="vehicle-type"><option>Автомобиль</option><option>Мотоцикл</option><option>Воздушный транспорт</option><option>Водный транспорт</option><option>Спецтехника</option><option>Другое</option></select>
+      <label for="vehicle-status">СОСТОЯНИЕ</label><select id="vehicle-status"><option>Готов к выезду</option><option>На обслуживании</option><option>В ремонте</option><option>В резерве</option><option>Списан</option></select>
+      <label for="vehicle-description">ОПИСАНИЕ</label><textarea id="vehicle-description" rows="3" maxlength="1200" placeholder="Назначение, экипаж, особенности…"></textarea>
+      <label for="vehicle-specs">ХАРАКТЕРИСТИКИ</label><textarea id="vehicle-specs" rows="3" maxlength="1200" placeholder="Скорость, броня, оснащение…"></textarea>
+      <button type="button" class="primary-button" id="vehicle-create">ДОБАВИТЬ В ГАРАЖ</button>
+    </article>
+    <div class="wa-garage-list" id="garage-list"><p class="empty-state">Загрузка парка…</p></div>
+  </div>
+</section>
+<section id="diagnostics" class="tab-content wa-expansion-screen">
+  <div class="section-header"><div><h2>WAYNE SYSTEM DIAGNOSTICS</h2><p>СОСТОЯНИЕ МОДУЛЕЙ И ИНТЕГРАЦИЙ</p></div><button type="button" class="primary-button" id="diagnostics-refresh">ПРОВЕСТИ ПРОВЕРКУ</button></div>
+  <div class="wa-diagnostics-grid" id="diagnostics-grid"></div>
+  <article class="wa-module-card"><small>СЕТЕВАЯ ИНТЕГРАЦИЯ</small><h3>PocketBase</h3><p id="diagnostics-pb-status">Проверка соединения…</p><p class="wa-diagnostics-note">Диагностика только читает состояние текущей сессии и локальные счётчики. Она не изменяет существующие записи.</p></article>
+</section>
+
+</main>
 
     </div>
 

@@ -821,6 +821,7 @@ async function login(event) {
 
         logActivity("Выполнен вход в систему");
         await loadCloudCollections();
+        await loadExpansionCollections();
         await loadRegisteredUsers();
         startPresenceTracking();
 
@@ -924,6 +925,7 @@ if ($("admin-create-user-form")) $("admin-create-user-form").addEventListener("s
         currentUserRole = record.record.role || "member";
         currentUser = record.record.name || record.record.username;
         await loadCloudCollections();
+        await loadExpansionCollections();
         await loadRegisteredUsers();
         startPresenceTracking();
         await loadSharedFolders();
@@ -994,13 +996,17 @@ function openTab(tabName) {
     if (tabName === "alerts") renderAlerts();
     if (tabName === "activity") renderActivity();
     if (tabName === "cameras") renderGothamCameras();
-    if (tabName === "investigations") renderInvestigations();
+    if (tabName === "investigations") { renderInvestigations(); renderCaseNetwork(); }
     if (tabName === "police") renderPoliceWave();
     if (tabName === "patrols") renderPatrols();
     if (tabName === "lab") renderLab();
     if (tabName === "contacts") renderContactDirectory();
     if (tabName === "character-profiles") loadCharacterProfiles();
     if (tabName === "profiles") renderAllProfiles();
+    if (tabName === "batcom") $("chat-launcher")?.click();
+    if (tabName === "record-links") renderRecordLinks();
+    if (tabName === "garage") renderGarage();
+    if (tabName === "diagnostics") renderDiagnostics();
 
 }
 
@@ -2178,8 +2184,8 @@ const equipment = [
 ];
 
 function renderEquipment() {
-    $("equipment-list").innerHTML = equipment.map(item => `
-        <article class="data-card equipment-card">
+    $("equipment-list").innerHTML = equipment.map((item,index) => `
+        <article class="data-card equipment-card" data-equipment-id="equipment-${index}">
             <div class="profile-topline">
                 <span class="tag">${escapeHTML(item.category)}</span>
                 <span class="profile-code">WAYNE TECH</span>
@@ -2911,6 +2917,7 @@ function refreshAll() {
 
 
     renderProtocols();
+    renderRecordLinks(); renderGarage(); renderDiagnostics();
     renderContactDirectory();
     renderInvestigations(); renderPoliceWave(); renderPatrols(); renderLab();
 
@@ -3657,7 +3664,7 @@ async function renderContactDirectory(){
         const profile=profileByUser.get(user.id);
         const codename=profile?.codename || user.username || "NO CALLSIGN";
         const displayName=profile?.display_name || userLabel(user);
-        return `<article class="data-card contact-card operative-contact-card">
+        return `<article class="data-card contact-card operative-contact-card" data-contact-id="${escapeHTML(user.id)}">
             <span class="tag">${escapeHTML(codename)}</span><h3>${escapeHTML(displayName)}</h3>
             <p class="operative-specialization">${escapeHTML(profile?.specialization || "СПЕЦИАЛИЗАЦИЯ НЕ УКАЗАНА")}</p>
             <div class="contact-detail"><small>ACCESS LEVEL</small><b>${escapeHTML(profile?.team_role || user.role || "member").toUpperCase()}</b></div>
@@ -3749,7 +3756,13 @@ function renderContactGroups(){
             ["archives","АРХИВ",state.archives||[]],
             ["investigations","ДЕЛА",state.investigations||[]],
             ["operations","ОПЕРАЦИИ",state.operations||[]],
-            ["evidence","УЛИКИ",state.evidence||[]]
+            ["evidence","УЛИКИ",state.evidence||[]],
+            ["notes","ЗАМЕТКИ",state.notes||[]],
+            ["alerts","ПРЕДУПРЕЖДЕНИЯ",state.alerts||[]],
+            ["policeWave","GCPD",state.policeWave||[]],
+            ["patrols","ПАТРУЛИ",state.patrols||[]],
+            ["lab","WAYNE TECH",state.lab||[]],
+            ["vehicles","ТРАНСПОРТ",waVehicles||[]]
         ];
         return groups.flatMap(([collection,label,records])=>records.map(record=>({collection,id:record.id,title:record.title||record.name||"Без названия",label})));
     }
@@ -3758,11 +3771,12 @@ function renderContactGroups(){
         shareSelect.innerHTML='<option value="">ФАЙЛ АРХИВА…</option>'+availableShareRecords().map(record=>`<option value="${escapeHTML(record.collection)}|${escapeHTML(record.id)}">${escapeHTML(record.label)} · ${escapeHTML(record.title)}</option>`).join("");
     }
     function openSharedRecord(ref){
-        const tabs={archives:"archives",investigations:"investigations",operations:"operations",evidence:"evidence"};
+        const tabs={archives:"archives",investigations:"investigations",operations:"operations",evidence:"evidence",notes:"notes",alerts:"alerts",policeWave:"police",patrols:"patrols",lab:"lab",vehicles:"garage"};
         if(!ref||!tabs[ref.collection])return;
         openTab(tabs[ref.collection]);
-        const record=(state[ref.collection]||[]).find(item=>item.id===ref.id);
+        const record=(ref.collection==="vehicles"?waVehicles:(state[ref.collection]||[])).find(item=>item.id===ref.id);
         if(record){
+            if(ref.collection==="vehicles"){document.querySelector(`[data-vehicle-id="${CSS.escape(ref.id)}"]`)?.scrollIntoView({behavior:"smooth",block:"center"});return;}
             const selector=`[data-id="${CSS.escape(ref.id)}"]`;
             document.querySelector(`#${tabs[ref.collection]} ${selector}`)?.scrollIntoView({behavior:"smooth",block:"center"});
         }
@@ -4131,10 +4145,12 @@ function renderInvestigations(){
  <p class="case-card-reference"><b>АРХИВ</b> · ${escapeHTML(r.relatedCases||"Не привязано")}${r.relatedEvidence?`<br><b>УЛИКИ</b> · ${escapeHTML(r.relatedEvidence)}`:""}</p>
  <div class="case-card-meta"><span>ОТВЕТСТВЕННЫЙ: ${escapeHTML(r.lead||r.author||"Не назначен")}</span><span class="${overdue?"case-overdue":""}">${r.dueDate?"СРОК: "+escapeHTML(r.dueDate):"СРОК НЕ НАЗНАЧЕН"}</span></div>
  <div class="case-responders"><b>ОТКЛИКНУЛИСЬ:</b> <span>${(r.responders||[]).map(x=>escapeHTML(typeof x==="string"?x:x.name)).join(", ")||"ПОКА НИКТО"}</span></div>
- <div class="data-card-actions"><button type="button" data-case-respond="${escapeHTML(r.id)}">${(r.responders||[]).some(x=>(typeof x==="string"?x:x.name)===currentUser)?"ОТКЛИК УЧТЁН":"ОТКЛИКНУТЬСЯ"}</button><button type="button" data-action="edit" data-collection="investigations" data-id="${escapeHTML(r.id)}">ОТКРЫТЬ ДЕЛО</button><button type="button" data-action="delete" data-collection="investigations" data-id="${escapeHTML(r.id)}" class="danger-button">УДАЛИТЬ</button></div></article>`;}).join("")||'<p class="lane-empty">В этой колонке пока нет дел</p>'}</div></section>`;}).join("");
+ <div class="data-card-actions"><button type="button" data-case-respond="${escapeHTML(r.id)}">${(r.responders||[]).some(x=>(typeof x==="string"?x:x.name)===currentUser)?"ОТКЛИК УЧТЁН":"ОТКЛИКНУТЬСЯ"}</button><button type="button" data-case-link="${escapeHTML(r.id)}">СВЯЗИ (${(waRecordLinks||[]).filter(link=>link.source_collection==="investigations"&&link.source_id===r.id).length}) ↗</button><button type="button" data-action="edit" data-collection="investigations" data-id="${escapeHTML(r.id)}">ОТКРЫТЬ ДЕЛО</button><button type="button" data-action="delete" data-collection="investigations" data-id="${escapeHTML(r.id)}" class="danger-button">УДАЛИТЬ</button></div></article>`;}).join("")||'<p class="lane-empty">В этой колонке пока нет дел</p>'}</div></section>`;}).join("");
  host.querySelectorAll("[data-case-id]").forEach(card=>card.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",card.dataset.caseId);e.dataTransfer.effectAllowed="move";}));
  host.querySelectorAll("[data-case-lane]").forEach(lane=>{lane.addEventListener("dragover",e=>{e.preventDefault();lane.classList.add("drag-over");});lane.addEventListener("dragleave",()=>lane.classList.remove("drag-over"));lane.addEventListener("drop",e=>{e.preventDefault();lane.classList.remove("drag-over");const rec=state.investigations.find(r=>r.id===e.dataTransfer.getData("text/plain"));if(!rec)return;rec.status=lane.dataset.caseLane;rec.updatedAt=timestamp();rec.history=[...(rec.history||[]),`Статус изменён на ${rec.status}: ${currentUser||"SYSTEM"} · ${timestamp()}`];save("investigations");logActivity("Изменён статус расследования: "+rec.title+" → "+rec.status);renderInvestigations();});});
+ renderCaseNetwork();
 }
+
 function renderPoliceWave(){
  const host=$("police-wave-list");if(!host)return;
  host.innerHTML=state.policeWave.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(r=>`<article class="dispatch-card"><div class="dispatch-top"><span class="tag">${escapeHTML(r.level||"СИГНАЛ")}</span><small>${escapeHTML(r.date||"")}</small></div><h3>${escapeHTML(r.title)}</h3><p>${escapeHTML(r.description)}</p><div class="dispatch-meta">${escapeHTML(r.area||"ГОТЭМ")} · ${escapeHTML(r.author||"GCPD")}</div><div class="data-card-actions"><button type="button" data-dispatch-investigation="${escapeHTML(r.id)}">СОЗДАТЬ РАССЛЕДОВАНИЕ</button><button type="button" data-action="delete" data-collection="policeWave" data-id="${escapeHTML(r.id)}" class="danger-button">УДАЛИТЬ</button></div></article>`).join("")||'<p>Радиоэфир пока пуст.</p>';
@@ -4381,3 +4397,285 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 });
+
+
+/* WAYNE ARCHIVE // CROSS-MODULE RECORD LINKS, GARAGE & SYSTEM DIAGNOSTICS */
+const WA_EXPANSION_COLLECTIONS = { links:"record_links", vehicles:"vehicles" };
+let waRecordLinks = [];
+let waVehicles = [];
+let waExpansionWarnings = new Set();
+
+const WA_LINKABLE = {
+  archives:{label:"Архив",tab:"archives"}, operations:{label:"Операции",tab:"operations"},
+  investigations:{label:"Расследования / CASE BOARD",tab:"investigations"},
+  evidence:{label:"Доказательства",tab:"evidence"}, notes:{label:"Заметки",tab:"notes"},
+  secrets:{label:"Секретные файлы",tab:"secret"}, medical:{label:"Медицинский архив",tab:"medical"},
+  alerts:{label:"Предупреждения",tab:"alerts"}, policeWave:{label:"GCPD / Полицейская волна",tab:"police"},
+  patrols:{label:"Патрули",tab:"patrols"}, lab:{label:"Wayne Tech",tab:"lab"},
+  locations:{label:"Метки / карта",tab:"map"}, vehicles:{label:"Транспорт",tab:"garage"},
+  profiles:{label:"Досье персонажа",tab:"profiles"},
+  users:{label:"Пользователь команды",tab:"contacts"},
+  cameras:{label:"Камера Готэма",tab:"cameras"},
+  equipment:{label:"Оснащение Wayne Tech",tab:"equipment"}
+};
+function waExpansionWarn(key,error){
+  if(waExpansionWarnings.has(key))return;
+  waExpansionWarnings.add(key);
+  console.warn(`WAYNE ARCHIVE: коллекция ${key} пока недоступна`,error);
+  showSystemNotice(`Новый модуль ${key} ожидает создания коллекции PocketBase. См. инструкцию в ZIP.`, "warning");
+}
+async function loadExpansionCollections(){
+  if(!pb?.authStore?.isValid)return;
+  try{
+    waRecordLinks=await pb.collection(WA_EXPANSION_COLLECTIONS.links).getFullList({sort:"-created"});
+    waExpansionWarnings.delete("record_links");
+  }catch(error){waRecordLinks=[];waExpansionWarn("record_links",error);}
+  try{
+    waVehicles=await pb.collection(WA_EXPANSION_COLLECTIONS.vehicles).getFullList({sort:"-created"});
+    waExpansionWarnings.delete("vehicles");
+  }catch(error){waVehicles=[];waExpansionWarn("vehicles",error);}
+  renderRecordLinks();renderGarage();renderDiagnostics();renderCaseNetwork();
+}
+function waRecordTitle(record){
+  return record?.title||record?.name||record?.person||record?.vehicleName||record?.alias||"Запись без названия";
+}
+function waGetLinkableItems(){
+  const output=[];
+  for(const [key,meta] of Object.entries(WA_LINKABLE)){
+    if(key==="secrets"&&!canAccessSecrets())continue;
+    if(key==="medical"&&!canAccessMedical())continue;
+    let rows=key==="vehicles"?waVehicles:key==="locations"?Object.values(state.locations||{}):
+      key==="users"?(registeredUsers||[]):key==="cameras"?(GOTHAM_CAMERAS||[]):key==="equipment"?(equipment||[]):(state[key]||[]);
+    if(!Array.isArray(rows))rows=[];
+    rows.forEach((record,index)=>{
+      const id=record?.id?String(record.id):(key==="equipment"?`equipment-${index}`:null);
+      if(!id)return;
+      output.push({key,id,title:record.name||record.title||record.person||record.alias||record.id||"Без названия",label:meta.label,record});
+    });
+  }
+  // Character profiles have stable virtual references derived from their canonical name.
+  try{
+    [...(allHeroes?.()||[]),...(allVillains?.()||[])].forEach(record=>{
+      if(record?.name)output.push({key:"profiles",id:`profile:${encodeURIComponent(record.name)}`,title:waRecordTitle(record),label:"Досье персонажа",record});
+    });
+  }catch(_){}
+  return output;
+}
+function waLinkOption(item){
+  return `<option value="${escapeHTML(item.key+"|"+item.id)}">${escapeHTML(item.label+" · "+item.title+" ["+item.id+"]")}</option>`;
+}
+function renderRecordLinkPickers(){
+  const items=waGetLinkableItems().sort((a,b)=>(a.label+a.title).localeCompare(b.label+b.title,"ru"));
+  const source=$("link-source-record"),target=$("link-target-record");
+  const option='<option value="">ВЫБРАТЬ ЗАПИСЬ…</option>'+items.map(waLinkOption).join("");
+  if(source){const prior=source.value;source.innerHTML=option;if(items.some(x=>x.key+"|"+x.id===prior))source.value=prior;}
+  if(target){const prior=target.value;target.innerHTML=option;if(items.some(x=>x.key+"|"+x.id===prior))target.value=prior;}
+}
+function waResolveLinkedRecord(key,id){
+  if(key==="vehicles")return waVehicles.find(x=>x.id===id);
+  if(key==="locations")return Object.values(state.locations||{}).find(x=>x.id===id);
+  if(key==="profiles"){
+    try{const name=id.startsWith("profile:")?decodeURIComponent(id.slice(8)):id;return [...(allHeroes?.()||[]),...(allVillains?.()||[])].find(x=>x.id===id||x.name===name);}catch(_){return null;}
+  }
+  if(key==="users")return (registeredUsers||[]).find(x=>x.id===id);
+  if(key==="cameras")return (GOTHAM_CAMERAS||[]).find(x=>x.id===id);
+  if(key==="equipment"){const index=Number(String(id).replace("equipment-",""));return (equipment||[])[index]||null;}
+  return (state[key]||[]).find(x=>x.id===id);
+}
+function waLinkedRecordTitle(key,id){
+  const record=waResolveLinkedRecord(key,id);
+  return record?waRecordTitle(record):`Запись недоступна (${id})`;
+}
+function renderRecordLinks(){
+  const host=$("record-links-list");if(!host)return;
+  renderRecordLinkPickers();
+  const q=($("record-links-search")?.value||"").trim().toLocaleLowerCase("ru");
+  const rows=(waRecordLinks||[]).filter(link=>{
+    if((link.source_collection==="secrets"||link.target_collection==="secrets")&&!canAccessSecrets())return false;
+    if((link.source_collection==="medical"||link.target_collection==="medical")&&!canAccessMedical())return false;
+    const text=[link.label,link.source_collection,link.target_collection,waLinkedRecordTitle(link.source_collection,link.source_id),waLinkedRecordTitle(link.target_collection,link.target_id)].join(" ").toLocaleLowerCase("ru");
+    return !q||text.includes(q);
+  });
+  const stats=$("record-links-stats");
+  if(stats){
+    const unique=new Set(rows.flatMap(x=>[x.source_collection+"|"+x.source_id,x.target_collection+"|"+x.target_id]));
+    stats.innerHTML=`<article class="wa-module-card"><small>СОХРАНЁННЫЕ СВЯЗИ</small><b>${waRecordLinks.length}</b></article><article class="wa-module-card"><small>ЗАПИСЕЙ В СЕТИ</small><b>${unique.size}</b></article><article class="wa-module-card"><small>ДОСТУПНЫХ ДЛЯ СВЯЗИ ЗАПИСЕЙ</small><b>${waGetLinkableItems().length}</b></article>`;
+  }
+  host.innerHTML=rows.map(link=>`
+    <article class="wa-link-row">
+      <button type="button" class="wa-link-endpoint" data-link-open="${escapeHTML(link.source_collection)}" data-link-id="${escapeHTML(link.source_id)}"><small>${escapeHTML(WA_LINKABLE[link.source_collection]?.label||link.source_collection)}</small><b>${escapeHTML(waLinkedRecordTitle(link.source_collection,link.source_id))}</b><span>ОТКРЫТЬ ИСТОЧНИК ↗</span></button>
+      <div class="wa-link-connector"><span>⟷</span><small>${escapeHTML(link.label||"СВЯЗАНО")}</small></div>
+      <button type="button" class="wa-link-endpoint" data-link-open="${escapeHTML(link.target_collection)}" data-link-id="${escapeHTML(link.target_id)}"><small>${escapeHTML(WA_LINKABLE[link.target_collection]?.label||link.target_collection)}</small><b>${escapeHTML(waLinkedRecordTitle(link.target_collection,link.target_id))}</b><span>ОТКРЫТЬ ЦЕЛЬ ↗</span></button>
+      <div class="wa-link-meta"><small>СОЗДАЛ: ${escapeHTML(link.created_by||"—")}</small><button type="button" class="wa-link-delete" data-link-delete="${escapeHTML(link.id)}" ${link.created_by===currentAuthRecord?.id||isAdmin()?"":"disabled"}>УДАЛИТЬ СВЯЗЬ</button></div>
+    </article>`).join("")||'<p class="empty-state">Связей пока нет. Создай первую связь выше или открой CASE BOARD и добавь к делу существующие записи.</p>';
+}
+async function createRecordLink(){
+  const source=$("link-source-record")?.value||"",target=$("link-target-record")?.value||"";
+  if(!source||!target){alert("Выбери исходную и связанную запись.");return;}
+  if(source===target){alert("Нельзя связать запись саму с собой.");return;}
+  const [source_collection,source_id]=source.split("|"),[target_collection,target_id]=target.split("|");
+  if(!WA_LINKABLE[source_collection]||!WA_LINKABLE[target_collection]){alert("Один из разделов не поддерживает ссылки.");return;}
+  if(waRecordLinks.some(x=>x.source_collection===source_collection&&x.source_id===source_id&&x.target_collection===target_collection&&x.target_id===target_id)){
+    alert("Такая связь уже существует.");return;
+  }
+  try{
+    const created=await pb.collection(WA_EXPANSION_COLLECTIONS.links).create({
+      source_collection,source_id,target_collection,target_id,
+      label:$("link-label")?.value.trim()||"СВЯЗАННАЯ ЗАПИСЬ",
+      created_by:currentAuthRecord.id
+    });
+    waRecordLinks.unshift(created);
+    if($("link-label"))$("link-label").value="";
+    renderRecordLinks();renderInvestigations();renderCaseNetwork();
+    logActivity("Создана связь между записями архива");
+  }catch(error){console.error(error);alert("Не удалось создать связь. Проверь коллекцию record_links и её Create/List API Rules.");}
+}
+async function deleteRecordLink(id){
+  const link=waRecordLinks.find(x=>x.id===id);if(!link)return;
+  if(link.created_by!==currentAuthRecord?.id&&!isAdmin()){alert("Удалить связь может её автор или администратор.");return;}
+  if(!confirm("Удалить связь между записями?"))return;
+  try{await pb.collection(WA_EXPANSION_COLLECTIONS.links).delete(id);waRecordLinks=waRecordLinks.filter(x=>x.id!==id);renderRecordLinks();renderInvestigations();renderCaseNetwork();}
+  catch(error){console.error(error);alert("Не удалось удалить связь. Проверь Delete API Rule коллекции record_links.");}
+}
+function openLinkedRecord(key,id){
+  if(key==="vehicles"){
+    openTab("garage");
+    requestAnimationFrame(()=>document.querySelector(`[data-vehicle-id="${CSS.escape(id)}"]`)?.scrollIntoView({behavior:"smooth",block:"center"}));
+    return;
+  }
+  if(key==="profiles"){
+    const profile=waResolveLinkedRecord(key,id);
+    openTab("profiles");
+    const search=$("profile-search");if(search&&profile){search.value=profile.name||profile.alias||"";renderAllProfiles();}
+    return;
+  }
+  if(key==="users"){openTab("contacts");requestAnimationFrame(()=>document.querySelector(`[data-contact-id="${CSS.escape(id)}"]`)?.scrollIntoView({behavior:"smooth",block:"center"}));return;}
+  if(key==="cameras"){openTab("cameras");activeGothamCamera=id;renderGothamCameras();return;}
+  if(key==="equipment"){openTab("equipment");document.querySelector(`[data-equipment-id="${CSS.escape(id)}"]`)?.scrollIntoView({behavior:"smooth",block:"center"});return;}
+  const meta=WA_LINKABLE[key];if(!meta)return;
+  const record=waResolveLinkedRecord(key,id);
+  openTab(meta.tab);
+  if(key==="locations")return;
+  if(record){
+    if(PB_COLLECTIONS[key])openEditor(key,record);
+    else document.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({behavior:"smooth",block:"center"});
+  }else{
+    showSystemNotice("Запись не найдена в текущем кеше. Обнови раздел и повтори переход.","warning");
+  }
+}
+function openCaseRecordLinks(id){
+  renderRecordLinkPickers();
+  openTab("record-links");
+  const source=$("link-source-record");
+  if(source)source.value=`investigations|${id}`;
+  $("link-target-record")?.focus();
+}
+function renderGarage(){
+  const host=$("garage-list");if(!host)return;
+  const count=$("garage-vehicle-count");if(count)count.textContent=`${waVehicles.length} ЕДИНИЦ`;
+  host.innerHTML=waVehicles.map(vehicle=>`
+    <article class="wa-vehicle-card" data-vehicle-id="${escapeHTML(vehicle.id)}">
+      <div class="wa-vehicle-art"><span>WAYNE</span><b>${escapeHTML(String(vehicle.name||"VEHICLE").slice(0,2).toUpperCase())}</b><small>FLEET ASSET // ${escapeHTML(vehicle.type||"TRANSPORT")}</small></div>
+      <div class="wa-vehicle-copy"><small>${escapeHTML(vehicle.type||"ТРАНСПОРТ")}</small><h3>${escapeHTML(vehicle.name||"Без названия")}</h3><span class="wa-vehicle-status">${escapeHTML(vehicle.status||"Состояние не указано")}</span><p>${escapeHTML(vehicle.description||"Описание не добавлено")}</p><details><summary>ТЕХНИЧЕСКИЕ ХАРАКТЕРИСТИКИ</summary><p>${escapeHTML(vehicle.specs_json||"Характеристики не внесены")}</p></details><div class="wa-vehicle-actions"><button type="button" data-vehicle-edit="${escapeHTML(vehicle.id)}">ИЗМЕНИТЬ СТАТУС</button><button type="button" data-link-vehicle="${escapeHTML(vehicle.id)}">СОЗДАТЬ СВЯЗЬ ↗</button><button type="button" class="danger-button" data-vehicle-delete="${escapeHTML(vehicle.id)}" ${vehicle.created_by===currentAuthRecord?.id||isAdmin()?"":"disabled"}>УДАЛИТЬ</button></div></div>
+    </article>`).join("")||'<p class="empty-state">Гараж пока пуст. Добавь первую единицу транспорта.</p>';
+}
+async function createVehicle(){
+  const name=$("vehicle-name")?.value.trim();if(!name){alert("Укажи название транспорта.");return;}
+  const payload={
+    name,type:$("vehicle-type")?.value||"Другое",status:$("vehicle-status")?.value||"В резерве",
+    description:$("vehicle-description")?.value.trim()||"",specs_json:$("vehicle-specs")?.value.trim()||"",
+    created_by:currentAuthRecord.id,updated_by:currentAuthRecord.id
+  };
+  try{
+    const saved=await pb.collection(WA_EXPANSION_COLLECTIONS.vehicles).create(payload);
+    waVehicles.unshift(saved);["vehicle-name","vehicle-description","vehicle-specs"].forEach(id=>{if($(id))$(id).value="";});
+    renderGarage();renderRecordLinks();renderDiagnostics();logActivity(`Добавлен транспорт: ${name}`);
+  }catch(error){console.error(error);alert("Не удалось добавить транспорт. Проверь коллекцию vehicles и Create API Rule.");}
+}
+async function updateVehicleStatus(id){
+  const vehicle=waVehicles.find(x=>x.id===id);if(!vehicle)return;
+  const options=["Готов к выезду","На обслуживании","В ремонте","В резерве","Списан"];
+  const status=prompt("Новое состояние:\n"+options.join("\n"),vehicle.status||options[0]);
+  if(!status||!options.includes(status))return;
+  try{
+    const saved=await pb.collection(WA_EXPANSION_COLLECTIONS.vehicles).update(id,{status,updated_by:currentAuthRecord.id,created_by:vehicle.created_by});
+    waVehicles=waVehicles.map(x=>x.id===id?saved:x);renderGarage();renderDiagnostics();
+  }catch(error){console.error(error);alert("Не удалось обновить транспорт. Проверь Update API Rule.");}
+}
+async function deleteVehicle(id){
+  const vehicle=waVehicles.find(x=>x.id===id);if(!vehicle)return;
+  if(vehicle.created_by!==currentAuthRecord?.id&&!isAdmin()){alert("Удалить транспорт может его автор или администратор.");return;}
+  if(!confirm(`Удалить «${vehicle.name}» из гаража?`))return;
+  try{await pb.collection(WA_EXPANSION_COLLECTIONS.vehicles).delete(id);waVehicles=waVehicles.filter(x=>x.id!==id);renderGarage();renderRecordLinks();renderDiagnostics();}
+  catch(error){console.error(error);alert("Не удалось удалить транспорт. Проверь Delete API Rule.");}
+}
+function renderDiagnostics(){
+  const host=$("diagnostics-grid");if(!host)return;
+  const modules=[
+    ["АРХИВНЫЕ ФАЙЛЫ",state.archives?.length||0],["ОПЕРАЦИИ",state.operations?.length||0],
+    ["РАССЛЕДОВАНИЯ",state.investigations?.length||0],["УЛИКИ",state.evidence?.length||0],
+    ["ПРЕДУПРЕЖДЕНИЯ",state.alerts?.length||0],["ПРОФИЛИ КОМАНДЫ",registeredUsers?.length||0],
+    ["СВЯЗИ АРХИВА",waRecordLinks.length],["ТРАНСПОРТ",waVehicles.length],
+    ["УРОВЕНЬ ДОСТУПА",currentAuthRecord?.accessLevel||currentUserRole||"member"]
+  ];
+  host.innerHTML=modules.map(([label,count])=>`<article class="wa-module-card"><small>${label}</small><b>${count}</b><span class="wa-diagnostic-state"><i></i> ЛОКАЛЬНЫЙ ИНДЕКС ЗАГРУЖЕН</span></article>`).join("");
+  const status=$("diagnostics-pb-status");
+  if(status)status.innerHTML=pb?.authStore?.isValid?'<span class="wa-status-online">● АВТОРИЗОВАННАЯ СЕССИЯ АКТИВНА</span>':'<span class="wa-status-offline">● НЕТ АКТИВНОЙ СЕССИИ</span>';
+  const presence=$("batcom-presence-summary");
+  if(presence){const online=(presenceRecords||[]).filter(x=>x.page!=="__offline__"&&Date.now()-new Date(x.last_seen).getTime()<=PRESENCE_ONLINE_WINDOW_MS).length;presence.textContent=`Онлайн-сессий: ${online}. Зарегистрированных профилей: ${registeredUsers?.length||0}.`;}
+}
+function bindExpansionUI(){
+  $("quick-links-button")?.addEventListener("click",()=>openTab("record-links"));
+  ["batcom-open-chat","batcom-open-chat-secondary"].forEach(id=>$(id)?.addEventListener("click",()=>{$("chat-launcher")?.click();}));
+  document.querySelectorAll("[data-open-module]").forEach(button=>button.addEventListener("click",()=>openTab(button.dataset.openModule)));
+  $("record-link-create")?.addEventListener("click",createRecordLink);
+  $("case-network-toggle")?.addEventListener("click",()=>{
+    const panel=$("case-network-panel"),button=$("case-network-toggle");
+    if(!panel)return;panel.hidden=!panel.hidden;button.setAttribute("aria-expanded",String(!panel.hidden));
+    button.textContent=panel.hidden?"ОТКРЫТЬ РЕЖИМ ДЕТЕКТИВА":"СКРЫТЬ РЕЖИМ ДЕТЕКТИВА";
+    renderCaseNetwork();
+  });
+  $("case-network-case")?.addEventListener("change",renderCaseNetwork);
+  $("record-links-refresh")?.addEventListener("click",async()=>{await loadExpansionCollections();});
+  $("record-links-search")?.addEventListener("input",renderRecordLinks);
+  $("vehicle-create")?.addEventListener("click",createVehicle);
+  $("diagnostics-refresh")?.addEventListener("click",renderDiagnostics);
+  document.addEventListener("click",event=>{
+    const caseLink=event.target.closest("[data-case-link]");if(caseLink){openCaseRecordLinks(caseLink.dataset.caseLink);return;}
+    const linkOpen=event.target.closest("[data-link-open]");if(linkOpen){openLinkedRecord(linkOpen.dataset.linkOpen,linkOpen.dataset.linkId);return;}
+    const linkDelete=event.target.closest("[data-link-delete]");if(linkDelete){deleteRecordLink(linkDelete.dataset.linkDelete);return;}
+    const vehicleEdit=event.target.closest("[data-vehicle-edit]");if(vehicleEdit){updateVehicleStatus(vehicleEdit.dataset.vehicleEdit);return;}
+    const vehicleDelete=event.target.closest("[data-vehicle-delete]");if(vehicleDelete){deleteVehicle(vehicleDelete.dataset.vehicleDelete);return;}
+    const vehicleLink=event.target.closest("[data-link-vehicle]");if(vehicleLink){
+      renderRecordLinkPickers();openTab("record-links");
+      const source=$("link-source-record");if(source)source.value=`vehicles|${vehicleLink.dataset.linkVehicle}`;
+      $("link-target-record")?.focus();return;
+    }
+  });
+  $("record-links-list")?.addEventListener("click",()=>{});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bindExpansionUI,{once:true});else bindExpansionUI();
+
+
+function renderCaseNetwork(){
+  const select=$("case-network-case"),panel=$("case-network-panel"),host=$("case-network-nodes");
+  if(!select||!host)return;
+  const cases=state.investigations||[];
+  const prior=select.value;
+  select.innerHTML='<option value="">ВЫБРАТЬ ДЕЛО…</option>'+cases.map(c=>`<option value="${escapeHTML(c.id)}">${escapeHTML(c.title||c.id)}</option>`).join("");
+  if(cases.some(c=>c.id===prior))select.value=prior;
+  else if(cases.length)select.value=cases[0].id;
+  const caseId=select.value,record=cases.find(c=>c.id===caseId);
+  const related=(waRecordLinks||[]).filter(link=>
+    (link.source_collection==="investigations"&&link.source_id===caseId)||
+    (link.target_collection==="investigations"&&link.target_id===caseId)
+  ).map(link=>{
+    const sourceIsCase=link.source_collection==="investigations"&&link.source_id===caseId;
+    const key=sourceIsCase?link.target_collection:link.source_collection;
+    const id=sourceIsCase?link.target_id:link.source_id;
+    return {key,id,label:link.label||"СВЯЗАННЫЙ МАТЕРИАЛ",title:waLinkedRecordTitle(key,id)};
+  });
+  $("case-network-title").textContent=record?`ДЕЛО: ${record.title||record.id}`:"СВЯЗИ ДЕЛА";
+  $("case-network-count").textContent=`${related.length} СВЯЗЕЙ`;
+  host.innerHTML=record?`<button type="button" class="case-network-core" data-link-open="investigations" data-link-id="${escapeHTML(record.id)}"><small>ЦЕНТР РАССЛЕДОВАНИЯ</small><b>${escapeHTML(record.title||record.id)}</b><span>ОТКРЫТЬ ДЕЛО ↗</span></button><div class="case-network-branches">${related.map(item=>`<article class="case-network-branch"><span class="case-network-line">⟶</span><button type="button" data-link-open="${escapeHTML(item.key)}" data-link-id="${escapeHTML(item.id)}"><small>${escapeHTML(WA_LINKABLE[item.key]?.label||item.key)}</small><b>${escapeHTML(item.title)}</b><span>${escapeHTML(item.label)}</span><i>ОТКРЫТЬ ЗАПИСЬ ↗</i></button></article>`).join("")||'<p class="empty-state">К этому делу пока не привязаны другие записи. Нажми «Связи» на карточке дела, чтобы добавить материалы.</p>'}</div>`:'<p class="empty-state">Сначала создай или выбери расследование.</p>';
+}

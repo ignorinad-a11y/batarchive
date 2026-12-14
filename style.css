@@ -3790,3 +3790,128 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
     .activity-log-row { grid-template-columns:32px minmax(0,1fr); }
     .activity-log-row time { grid-column:2; text-align:left; }
 }
+
+
+/* WAYNE ARCHIVE EXPANSION — consistent module system */
+.header-quick-link{
+  border:1px solid rgba(43,198,229,.62);background:rgba(5,28,40,.9);color:#8cecff;
+  padding:8px 11px;border-radius:4px;font-size:10px;font-weight:800;letter-spacing:1px;
+  cursor:pointer;white-space:nowrap;transition:.18s ease;
+}
+.header-quick-link:hover{background:rgba(18,76,98,.8);box-shadow:0 0 16px rgba(37,205,235,.16)}
+.wa-expansion-screen{width:100%;max-width:100%;min-width:0}
+.wa-module-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}
+.wa-module-card{
+  min-width:0;padding:18px;border:1px solid rgba(35,153,190,.48);border-radius:8px;
+  background:linear-gradient(145deg,rgba(8,31,45,.96),rgba(3,14,23,.98));
+  box-shadow:inset 0 1px 0 rgba(115,222,255,.035),0 8px 24px rgba(0,0,0,.14);
+}
+.wa-module-card>small,.wa-vehicle-copy>small{display:block;color:#62c5dc;font-size:9px;letter-spacing:1.5px;font-weight:800;margin-bottom:8px}
+.wa-module-card h3{margin:0 0 10px;color:#d9f4fb;font-size:17px;letter-spacing:.5px}
+.wa-module-card p{color:#91b3c1;font-size:12px;line-height:1.65}
+.wa-module-card b{display:block;color:#48d9f1;font-size:27px;margin:7px 0}
+.wa-module-feature{background:radial-gradient(ellipse at 90% 0,rgba(20,120,155,.22),transparent 55%),linear-gradient(145deg,#0b3042,#04141f)}
+.wa-module-feature h3{font-size:25px;letter-spacing:2px;color:#8cecff}
+.wa-subhead{margin-top:24px;align-items:end}
+.wa-subhead input{max-width:360px}
+.wa-link-builder{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(320px,1.2fr);gap:24px;align-items:start}
+.wa-link-form{display:grid;grid-template-columns:1fr;gap:8px}
+.wa-link-form label,.wa-garage-form label{font-size:9px;letter-spacing:1.2px;color:#7eb9cb;font-weight:800;margin-top:5px}
+.wa-link-form select,.wa-link-form input,.wa-garage-form input,.wa-garage-form select,.wa-garage-form textarea{
+  width:100%;min-width:0;border:1px solid rgba(42,143,173,.55);border-radius:5px;
+  background:#061a27;color:#d9f5fc;padding:10px 11px;font:inherit;font-size:12px;
+}
+.wa-link-form select:focus,.wa-link-form input:focus,.wa-garage-form input:focus,.wa-garage-form select:focus,.wa-garage-form textarea:focus{
+  outline:1px solid #35d7f0;border-color:#35d7f0;
+}
+.wa-record-links-list{display:grid;gap:10px;margin-top:12px}
+.wa-link-row{
+  display:grid;grid-template-columns:minmax(0,1fr) 120px minmax(0,1fr);gap:10px;align-items:center;
+  border:1px solid rgba(37,133,164,.48);border-radius:7px;padding:12px;background:rgba(5,23,34,.9);
+}
+.wa-link-endpoint{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:5px;
+  min-width:0;padding:11px;border:1px solid rgba(38,148,182,.42);border-radius:5px;background:#082333;color:#d9f5fb;cursor:pointer}
+.wa-link-endpoint:hover{border-color:#39d8ef;background:#0b3043}
+.wa-link-endpoint small{font-size:9px;color:#66c6dc;letter-spacing:1px}
+.wa-link-endpoint b{font-size:12px;overflow-wrap:anywhere}
+.wa-link-endpoint span{font-size:8px;color:#39d8ef;letter-spacing:.8px}
+.wa-link-connector{display:flex;flex-direction:column;align-items:center;gap:4px;color:#4cdcf2;text-align:center}
+.wa-link-connector span{font-size:25px;text-shadow:0 0 12px rgba(54,218,245,.5)}
+.wa-link-connector small{font-size:8px;color:#8eb8c7;overflow-wrap:anywhere}
+.wa-link-meta{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;color:#7199aa;font-size:9px}
+.wa-link-delete,.wa-vehicle-actions button{border:1px solid rgba(48,148,177,.45);border-radius:4px;background:#071c29;color:#82d9e9;padding:6px 9px;font-size:9px;cursor:pointer}
+.wa-link-delete:disabled,.wa-vehicle-actions button:disabled{opacity:.35;cursor:not-allowed}
+.wa-garage-layout{display:grid;grid-template-columns:minmax(260px,.72fr) minmax(0,1.5fr);gap:16px;align-items:start}
+.wa-garage-form{display:grid;gap:8px;position:sticky;top:16px}
+.wa-garage-list{display:grid;gap:12px;min-width:0}
+.wa-vehicle-card{display:grid;grid-template-columns:180px minmax(0,1fr);gap:16px;padding:14px;border:1px solid rgba(36,147,180,.55);border-radius:8px;background:linear-gradient(135deg,#0a2a3a,#04141f)}
+.wa-vehicle-art{min-height:180px;border:1px solid rgba(42,190,222,.45);border-radius:6px;background:radial-gradient(ellipse at 50% 35%,rgba(28,145,182,.32),transparent 58%),linear-gradient(145deg,#0c3042,#06131e);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#51d8f1}
+.wa-vehicle-art span{font-size:9px;letter-spacing:4px}
+.wa-vehicle-art b{font-size:54px;letter-spacing:3px;text-shadow:0 0 18px rgba(53,216,243,.3)}
+.wa-vehicle-art small{font-size:8px;letter-spacing:1px;color:#7aaec0}
+.wa-vehicle-copy{min-width:0}
+.wa-vehicle-copy h3{margin:3px 0 8px;font-size:19px;color:#e0f6fc}
+.wa-vehicle-status{display:inline-block;padding:5px 8px;border:1px solid rgba(38,204,163,.45);border-radius:4px;color:#54e4b7;font-size:10px}
+.wa-vehicle-copy p{font-size:12px;line-height:1.55;color:#8eb0bf}
+.wa-vehicle-copy details{border-top:1px solid rgba(48,131,157,.3);padding-top:8px;color:#84cfe0;font-size:10px}
+.wa-vehicle-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.wa-diagnostics-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+.wa-diagnostic-state{display:flex;align-items:center;gap:6px;color:#8bb4c2;font-size:9px}
+.wa-diagnostic-state i{width:7px;height:7px;border-radius:50%;background:#21d9a0;box-shadow:0 0 8px #21d9a0}
+.wa-status-online{color:#39e3b1}.wa-status-offline{color:#ff737d}
+.wa-diagnostics-note{border-top:1px solid rgba(46,132,158,.28);padding-top:10px}
+.wa-garage-form .primary-button{margin-top:8px}
+@media(max-width:1050px){
+  .wa-diagnostics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wa-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .wa-module-grid,.wa-garage-layout,.wa-link-builder{grid-template-columns:1fr}
+  .wa-garage-form{position:static}
+  .wa-vehicle-card{grid-template-columns:1fr}
+  .wa-vehicle-art{min-height:130px}
+  .wa-link-row{grid-template-columns:1fr}
+  .wa-link-connector{flex-direction:row;justify-content:center}
+  .wa-link-meta{grid-column:auto}
+  .wa-diagnostics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .header-quick-link{display:none}
+}
+@media(prefers-reduced-motion:reduce){.header-quick-link,.wa-module-card,.wa-link-endpoint{transition:none!important}}
+
+
+/* CASE BOARD — Detective Mode relationship graph */
+.case-detective-toolbar{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0;padding:13px 15px;
+  border:1px solid rgba(36,157,191,.48);border-radius:7px;
+  background:linear-gradient(110deg,rgba(8,38,53,.95),rgba(4,17,27,.96));
+}
+.case-detective-toolbar>div{display:flex;flex-direction:column;gap:4px;flex:1;min-width:190px}
+.case-detective-toolbar small,.case-network-heading small{font-size:9px;letter-spacing:1.6px;color:#4fd4ec;font-weight:800}
+.case-detective-toolbar b{font-size:12px;color:#d9f5fc;letter-spacing:.7px}
+.case-detective-toolbar select{min-width:220px;max-width:360px;background:#061b29;color:#d9f5fc;border:1px solid #236f89;border-radius:4px;padding:9px}
+.case-network-panel{margin:12px 0 20px;padding:16px;border:1px solid rgba(48,190,224,.55);border-radius:8px;
+  background:radial-gradient(ellipse at 50% 0,rgba(18,103,132,.18),transparent 65%),#041521}
+.case-network-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid rgba(49,143,171,.35);padding-bottom:12px;margin-bottom:15px}
+.case-network-heading h3{margin:5px 0 0;color:#d8f4fa;font-size:15px}
+.case-network-heading>span{color:#65cce0;font-size:10px;letter-spacing:1px}
+.case-network-nodes{display:grid;grid-template-columns:minmax(180px,.7fr) minmax(0,2fr);gap:18px;align-items:center}
+.case-network-core,.case-network-branch button{
+  display:flex;flex-direction:column;gap:7px;min-width:0;text-align:left;padding:14px;
+  border:1px solid rgba(46,195,225,.62);border-radius:6px;background:#092b3c;color:#e0f7fc;cursor:pointer
+}
+.case-network-core{min-height:130px;justify-content:center;box-shadow:0 0 20px rgba(27,183,218,.08)}
+.case-network-core small,.case-network-branch small{color:#52cce4;font-size:9px;letter-spacing:1.2px}
+.case-network-core b,.case-network-branch b{font-size:13px;overflow-wrap:anywhere}
+.case-network-core span,.case-network-branch i{font-style:normal;color:#4bdaf2;font-size:9px;letter-spacing:.8px}
+.case-network-branches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.case-network-branch{display:grid;grid-template-columns:22px minmax(0,1fr);gap:7px;align-items:center;min-width:0}
+.case-network-line{color:#43d6ef;font-size:18px;text-align:center}
+.case-network-branch button{width:100%;height:100%;min-height:104px;background:rgba(7,31,45,.95)}
+.case-network-branch button:hover,.case-network-core:hover{border-color:#72edff;background:#0d394d;box-shadow:0 0 16px rgba(46,207,236,.12)}
+.case-network-branch button span{font-size:9px;color:#8eb6c5;overflow-wrap:anywhere}
+.case-network-branch button i{margin-top:3px}
+@media(max-width:760px){
+  .case-network-nodes{grid-template-columns:1fr}
+  .case-network-branches{grid-template-columns:1fr}
+  .case-detective-toolbar select{max-width:none;width:100%}
+}
