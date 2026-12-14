@@ -3429,3 +3429,95 @@ select {
         transition: none !important;
     }
 }
+
+
+/* WAYNE ARCHIVE // SHARED ARKHAM-INSPIRED GOTHAM GEOINT SYSTEM */
+.gotham-map-layout{grid-template-columns:minmax(0,1fr) 286px;gap:14px}
+.map-main-panel,.map-info-panel,.camera-map-panel,.camera-feed-panel{
+  background:linear-gradient(145deg,rgba(13,27,40,.97),rgba(5,14,24,.98));
+  border:1px solid rgba(86,145,174,.34);box-shadow:0 16px 42px rgba(0,0,0,.24)
+}
+.map-main-panel,.map-info-panel{padding:16px}
+.map-toolbar{align-items:center;margin-bottom:14px}
+.map-toolbar h2{font-size:clamp(17px,2vw,23px);letter-spacing:2.4px;color:#e3f5fc}
+.map-toolbar p{font-size:10px;letter-spacing:.35px}
+.map-legend{gap:18px;padding:9px 11px;background:rgba(3,13,22,.58);border:1px solid rgba(75,132,160,.18);font-size:9px}
+.gotham-map-frame,#gotham-camera-map,.tracking-map-shell{
+  background:#061522;border:1px solid rgba(81,148,180,.42);
+  box-shadow:inset 0 0 35px rgba(0,0,0,.38)
+}
+#gotham-map,#gotham-camera-map,#tracking-district-map{display:block;width:100%;height:auto;min-height:0;aspect-ratio:900/650}
+#gotham-map{max-height: min(72vh,720px)}
+.island-shape,.tracking-map-islands path,.cctv-land path{
+  fill:#172e3b;stroke:#6593a8;stroke-width:2.2;vector-effect:non-scaling-stroke
+}
+.island-texture,.tracking-map-texture path,.cctv-city-texture path{
+  fill:url(#city-grid);stroke:#6ca9c1;stroke-opacity:.18;stroke-width:1;pointer-events:none
+}
+.map-island:hover .island-shape,.map-island.selected .island-shape{
+  fill:#21485b;filter:drop-shadow(0 0 8px rgba(80,194,225,.42))
+}
+.map-bridges path{stroke:#70bad2;stroke-width:5;stroke-dasharray:8 5;opacity:.72}
+.map-bridges text{fill:#8bb9ca;font-size:9px;letter-spacing:1.2px}
+.map-location circle{fill:#63d5f4;stroke:#e0f9ff;stroke-width:1.4}
+.map-point circle{fill:#f1c86c;stroke:#fff1b7;stroke-width:1.4}
+.map-location text,.map-point text{font-size:10px;fill:#d2e7ef;letter-spacing:1.1px}
+.map-bottom-bar{padding:9px 11px;background:rgba(3,13,22,.55);border:1px solid rgba(75,132,160,.18)}
+.map-info-panel h3{font-size:18px;letter-spacing:1.8px}
+.district-data>div{background:rgba(5,17,28,.72);border:1px solid rgba(76,132,159,.2);padding:10px}
+.map-info-panel h4{font-size:10px;letter-spacing:1.3px;color:#b9dbe8}
+.map-info-panel input{margin:8px 0}
+.tracking-map-shell{padding:0;position:relative;margin:16px 0 10px}
+.tracking-water{fill:#071725}
+.tracking-map-islands path{fill:#172e3b;stroke:#6593a8;stroke-width:2.2}
+.tracking-map-texture path{fill:url(#tracking-city-grid);stroke:#6ca9c1;stroke-opacity:.18;stroke-width:1;pointer-events:none}
+.tracking-map-roads path,.cctv-roads path{
+  fill:none;stroke:#9ac8d7;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;
+  stroke-opacity:.43;vector-effect:non-scaling-stroke
+}
+.tracking-map-roads path:nth-child(even),.cctv-roads path:nth-child(even){
+  stroke:#6e9cac;stroke-width:1.5;stroke-dasharray:7 7;stroke-opacity:.55
+}
+.tracking-island-labels text{
+  fill:#a9c5d1;font-size:12px;font-weight:700;letter-spacing:2px;text-anchor:middle;
+  paint-order:stroke;stroke:#071725;stroke-width:4px;stroke-linejoin:round;pointer-events:none
+}
+.tracking-island-labels text:last-child{font-size:9px;letter-spacing:1.8px;text-anchor:start;fill:#66899b}
+.tracking-district-hit{cursor:pointer;opacity:.9;transition:opacity .18s,filter .18s}
+.tracking-district-hit circle{fill:#4fc8eb;stroke:#d9f6ff;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.tracking-district-hit text{fill:#e0f1f7;font-size:10px;font-weight:700;letter-spacing:1px;paint-order:stroke;stroke:#071725;stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.tracking-district-hit:hover,.tracking-district-hit.selected{opacity:1;filter:drop-shadow(0 0 9px #59c9ee)}
+.tracking-district-hit.selected circle{fill:#f0c66f;stroke:#fff4c9}
+.tracking-live-pin{fill:#ffce69;stroke:#fff4cb;stroke-width:2.5;filter:drop-shadow(0 0 8px #ffc85e)}
+.tracking-compass{top:12px;right:14px;padding:7px 9px;background:rgba(4,15,25,.75);border:1px solid rgba(91,157,184,.25)}
+.tracking-map-selection,.map-hint{font-size:10px}
+#tracking{display:block}
+#tracking>.section-description{max-width:680px}
+#tracking>label{display:block;margin:12px 0 6px;color:#8eabba;font-size:9px;letter-spacing:1.3px}
+#tracking-district,#tracking-note{max-width:520px}
+#save-location{display:block;margin-top:12px}
+#tracking .subsection-title{margin-top:22px}
+.camera-layout{grid-template-columns:minmax(0,1.3fr) minmax(280px,.7fr);gap:14px}
+.camera-map-panel,.camera-feed-panel{padding:14px}
+.camera-map-heading{padding:2px 2px 10px;border-bottom:1px solid rgba(90,145,169,.2)}
+.camera-map-heading b{font-size:10px;letter-spacing:1.5px}
+.camera-map-heading span{font-size:8px;letter-spacing:1px}
+.cctv-land path{fill:#172e3b;stroke:#6593a8;stroke-width:2.2}
+.cctv-city-texture path{fill:url(#cctv-city-grid);stroke:#6ca9c1;stroke-opacity:.18;stroke-width:1;pointer-events:none}
+.cctv-labels text{fill:#b4ccd6;font-size:12px;font-weight:700;letter-spacing:1.7px;paint-order:stroke;stroke:#071725;stroke-width:4px;stroke-linejoin:round}
+.cctv-labels .cctv-sub-label{font-size:8px;letter-spacing:1px;fill:#779aaa}
+.camera-marker circle:first-child{fill:#0a1d2b;stroke:#6bd5f3;stroke-width:2}
+.camera-marker-core{fill:#a8edff}
+.camera-marker.active circle:first-child,.camera-marker:hover circle:first-child{fill:#23627c;stroke:#e4fbff;filter:drop-shadow(0 0 10px #59c9ee)}
+.camera-marker text{font-size:11px;paint-order:stroke;stroke:#071725;stroke-width:3px}
+.camera-legend{padding:10px 2px 0}
+.camera-feed-top{padding-bottom:10px;border-bottom:1px solid rgba(90,145,169,.2)}
+.fake-cctv-screen{min-height:190px;background-color:#07121b}
+.camera-selector{max-height:310px;margin-top:6px;padding-right:3px}
+.camera-select-button{grid-template-columns:58px minmax(0,1fr);padding:9px 10px;background:rgba(5,17,29,.82);border-color:rgba(76,132,159,.25)}
+.camera-select-button.active{background:linear-gradient(90deg,rgba(42,121,151,.28),rgba(7,25,40,.8));border-color:#59c9ee;box-shadow:inset 2px 0 #59c9ee}
+.camera-network-status{padding:7px 10px;border:1px solid rgba(90,190,150,.25);background:rgba(26,89,70,.12);font-size:9px}
+#map,#cameras,#tracking{min-width:0}
+@media(max-width:1050px){.gotham-map-layout{grid-template-columns:minmax(0,1fr)}.map-info-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.map-info-panel>.system-label,.map-info-panel>h3,.map-info-panel>p,.map-info-panel>.map-info-divider,.map-info-panel>h4,.map-info-panel>.map-hint,.map-info-panel>#gotham-power-map,.map-info-panel>#waypoint-name,.map-info-panel>#save-waypoint,.map-info-panel>#waypoint-list{grid-column:1/-1}}
+@media(max-width:760px){.camera-layout{grid-template-columns:1fr}.map-toolbar{flex-direction:column;align-items:flex-start}.map-info-panel{display:block}.map-info-panel>.map-info-divider{margin:14px 0}.map-legend{gap:9px}.map-legend span{font-size:8px}.tracking-compass{transform:scale(.8);transform-origin:top right}}
+@media(max-width:520px){#gotham-map,#gotham-camera-map,#tracking-district-map{min-width:0}.tracking-map-shell{margin-left:-4px;margin-right:-4px}.tracking-island-labels text{font-size:15px}.tracking-district-hit text{font-size:13px}.camera-map-panel,.camera-feed-panel,.map-main-panel,.map-info-panel{padding:10px}.camera-map-heading{align-items:flex-start;flex-direction:column;gap:4px}}

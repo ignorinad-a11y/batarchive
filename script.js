@@ -4035,14 +4035,14 @@ document.addEventListener("DOMContentLoaded",()=>{initTrackingDistrictMap();});
 
 /* GOTHAM CCTV: clickable schematic camera markers and synthetic, non-live feed */
 const GOTHAM_CAMERAS = [
- {id:"CAM-01",name:"GCPD AVENUE",caption:"GCPD AVENUE / NORTHBOUND",district:"Олд-Готэм",type:"ДОРОЖНАЯ",x:285,y:155,scene:0},
- {id:"CAM-02",name:"CHINATOWN CROSSING",caption:"CHINATOWN / INTERSECTION 04",district:"Норт-Энд",type:"ПЕРЕКРЁСТОК",x:210,y:205,scene:1},
- {id:"CAM-03",name:"WAYNE TOWER",caption:"WAYNE TOWER / PLAZA",district:"Даунтаун",type:"ГОРОДСКАЯ",x:505,y:345,scene:2},
- {id:"CAM-04",name:"PARK ROW TUNNEL",caption:"PARK ROW / UNDERPASS",district:"Парк-Роу",type:"ДОРОЖНАЯ",x:420,y:455,scene:3},
- {id:"CAM-05",name:"TRICORNER DOCKS",caption:"TRICORNER / DOCK ROAD",district:"Остров Трикорнер",type:"ПОРТОВАЯ",x:130,y:390,scene:4},
- {id:"CAM-06",name:"FINANCIAL DISTRICT",caption:"FINANCIAL DISTRICT / EAST",district:"Файнэшл-дистрикт",type:"ГОРОДСКАЯ",x:725,y:360,scene:5},
- {id:"CAM-07",name:"ROBINSON PARK",caption:"ROBINSON PARK / SOUTH GATE",district:"Робинсон-парк",type:"ПАРКОВАЯ",x:565,y:495,scene:6},
- {id:"CAM-08",name:"ACE CHEMICALS ROAD",caption:"ACE CHEMICALS / ACCESS ROAD",district:"Ист-Энд",type:"ПРОМЫШЛЕННАЯ",x:95,y:110,scene:7}
+ {id:"CAM-01",name:"GCPD AVENUE",caption:"GCPD AVENUE / NORTHBOUND",district:"Олд-Готэм",type:"ДОРОЖНАЯ",x:305,y:165,scene:0},
+ {id:"CAM-02",name:"CHINATOWN CROSSING",caption:"CHINATOWN / INTERSECTION 04",district:"Норт-Энд",type:"ПЕРЕКРЁСТОК",x:235,y:115,scene:1},
+ {id:"CAM-03",name:"WAYNE TOWER",caption:"WAYNE TOWER / PLAZA",district:"Даунтаун",type:"ГОРОДСКАЯ",x:540,y:365,scene:2},
+ {id:"CAM-04",name:"PARK ROW TUNNEL",caption:"PARK ROW / UNDERPASS",district:"Парк-Роу",type:"ДОРОЖНАЯ",x:420,y:485,scene:3},
+ {id:"CAM-05",name:"TRICORNER DOCKS",caption:"TRICORNER / DOCK ROAD",district:"Остров Трикорнер",type:"ПОРТОВАЯ",x:125,y:455,scene:4},
+ {id:"CAM-06",name:"FINANCIAL DISTRICT",caption:"FINANCIAL DISTRICT / EAST",district:"Файнэшл-дистрикт",type:"ГОРОДСКАЯ",x:720,y:365,scene:5},
+ {id:"CAM-07",name:"ROBINSON PARK",caption:"ROBINSON PARK / SOUTH GATE",district:"Робинсон-парк",type:"ПАРКОВАЯ",x:590,y:500,scene:6},
+ {id:"CAM-08",name:"ACE CHEMICALS ROAD",caption:"ACE CHEMICALS / ACCESS ROAD",district:"Ист-Энд",type:"ПРОМЫШЛЕННАЯ",x:165,y:225,scene:7}
 ];
 let activeGothamCamera="CAM-01";
 function renderGothamCameras(){
