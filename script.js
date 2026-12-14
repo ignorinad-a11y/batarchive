@@ -1368,6 +1368,107 @@ function openEditor(collection, record = null) {
 
 }
 
+/* =========================================
+   READ-ONLY RECORD VIEWER
+   Viewing is deliberately separate from editing.
+========================================= */
+let activeViewRecord = null;
+const WA_VIEW_FIELD_LABELS = {
+  title:"Название",name:"Название",category:"Категория",status:"Статус",priority:"Приоритет",
+  area:"Район / место",location:"Место",lead:"Ответственный",owner:"Ответственный",
+  dueDate:"Срок следующего действия",nextStep:"Следующий шаг",objective:"Цель",description:"Описание",
+  text:"Содержание",links:"Связанные лица / улики / архивы",relatedDocuments:"Связанные документы",
+  relatedCharacters:"Персонажи",additionalCharacters:"Дополнительные лица",relatedCases:"Связанные дела",
+  relatedEvidence:"Связанные улики",suspects:"Подозреваемые",hypothesis:"Рабочая гипотеза",
+  caseNotes:"Хронология / заметки",operationTitle:"Операция",operationId:"ID операции",case:"Связанное дело",
+  foundDate:"Дата обнаружения",comicReference:"Комиксная основа",examinations:"Экспертизы / результаты",
+  custodyChain:"Цепочка хранения",team:"Команда",members:"Участники",roles:"Распределение ролей",
+  route:"Маршрут",operationDate:"Дата начала",deadline:"Крайний срок",startTime:"Время начала",
+  endTime:"Время завершения",tasks:"Задачи и сроки",plan:"План действий",equipment:"Снаряжение и ресурсы",
+  relations:"Связанные материалы",report:"Отчёт",outcome:"Результат",lessons:"Выводы и рекомендации",
+  level:"Уровень угрозы",person:"Персонаж",illnesses:"Известные заболевания",anamnesis:"Анамнез",
+  tactics:"Тактика",strengths:"Сильные стороны",weaknesses:"Слабые стороны",injuryHistory:"История травм",
+  recovery:"Восстановление",restrictions:"Ограничения",version:"Версия",testNotes:"Испытания",
+  tags:"Теги",date:"Дата",author:"Автор",createdBy:"Создал",updatedBy:"Последнее изменение",
+  name:"Название",type:"Тип",specs_json:"Технические характеристики",caption:"Описание камеры",
+  district:"Район",x:"Координата X",y:"Координата Y",phone:"Телефон",email:"Электронная почта",
+  role:"Роль",accessLevel:"Уровень доступа",last_seen:"Последняя активность",page:"Текущий раздел"
+};
+const WA_VIEW_HIDDEN_FIELDS = new Set([
+  "id","collectionId","collectionName","expand","created","updated","createdById","authorId",
+  "historyEntries","attachments","imageUrl","files_json","session_key","password",
+  "token","refreshToken","avatarData","__proto__"
+]);
+function waViewValue(value){
+  if(value===null||value===undefined||value==="")return "";
+  if(Array.isArray(value))return value.map(item=>typeof item==="object"?JSON.stringify(item):String(item)).join(" · ");
+  if(typeof value==="object")return Object.entries(value).map(([k,v])=>`${k}: ${v}`).join(" · ");
+  return String(value);
+}
+function openRecordViewer(collection,record,options={}){
+  if(!record)return;
+  if(collection==="secrets"&&!canAccessSecrets())return;
+  if(collection==="medical"&&!canAccessMedical())return;
+  activeViewRecord={collection,record};
+  const title=record.title||record.name||record.person||record.alias||record.caption||record.id||"ЗАПИСЬ АРХИВА";
+  const meta=WA_LINKABLE[collection];
+  const kicker=meta?.label?`WAYNE ARCHIVE // ${meta.label.toUpperCase()}`:"WAYNE ARCHIVE // RECORD VIEW";
+  const content=$("record-view-content");
+  if(!content)return;
+  const fields=Object.entries(record).filter(([key,value])=>
+    !WA_VIEW_HIDDEN_FIELDS.has(key)&&value!==null&&value!==undefined&&value!==""&&
+    !(typeof value==="object"&&!Array.isArray(value)&&!Object.keys(value).length)
+  );
+  const heroImage=record.imageUrl||record.image||"";
+  const attachmentImages=Array.isArray(record.attachments)?record.attachments.filter(x=>typeof x==="string"&&x.startsWith("data:image/")):[];
+  const fieldMarkup=fields.map(([key,value])=>{
+    const label=WA_VIEW_FIELD_LABELS[key]||key.replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase());
+    const text=waViewValue(value);
+    if(!text)return "";
+    return `<article class="wa-view-field"><small>${escapeHTML(label)}</small><p>${escapeHTML(text)}</p></article>`;
+  }).join("");
+  const related=(waRecordLinks||[]).filter(link=>
+    (link.source_collection===collection&&link.source_id===record.id)||
+    (link.target_collection===collection&&link.target_id===record.id)
+  ).filter(link=>{
+    const other=link.source_collection===collection&&link.source_id===record.id
+      ?{key:link.target_collection,id:link.target_id}:{key:link.source_collection,id:link.source_id};
+    return (other.key!=="secrets"||canAccessSecrets())&&(other.key!=="medical"||canAccessMedical());
+  }).map(link=>{
+    const source=link.source_collection===collection&&link.source_id===record.id;
+    const key=source?link.target_collection:link.source_collection;
+    const id=source?link.target_id:link.source_id;
+    const target=waResolveLinkedRecord(key,id);
+    return `<button type="button" class="wa-view-related" data-view-related="${escapeHTML(key)}" data-view-related-id="${escapeHTML(id)}"><small>${escapeHTML(WA_LINKABLE[key]?.label||key)}</small><b>${escapeHTML(target?waRecordTitle(target):`Запись недоступна · ${id}`)}</b><span>ПРОСМОТР ↗</span></button>`;
+  }).join("");
+  content.innerHTML=`
+    <div class="wa-view-record-topline"><span>${escapeHTML(collection.toUpperCase())}</span><span>${escapeHTML(record.id||"LOCAL RECORD")}</span></div>
+    <h1 class="wa-view-record-name">${escapeHTML(title)}</h1>
+    ${(record.status||record.priority||record.level)?`<div class="wa-view-badges">${record.status?`<span>${escapeHTML(record.status)}</span>`:""}${record.priority?`<span>${escapeHTML(record.priority)} ПРИОРИТЕТ</span>`:""}${record.level?`<span>${escapeHTML(record.level)} УРОВЕНЬ</span>`:""}</div>`:""}
+    ${heroImage?`<img class="wa-view-hero-image" src="${escapeHTML(heroImage)}" alt="${escapeHTML(title)}">`:""}
+    <div class="wa-view-fields">${fieldMarkup||'<p class="muted">Дополнительная информация отсутствует.</p>'}</div>
+    ${attachmentImages.length?`<section class="wa-view-section"><h3>ВЛОЖЕННЫЕ МАТЕРИАЛЫ</h3><div class="wa-view-attachments">${attachmentImages.map((src,i)=>`<img src="${src}" alt="Вложение ${i+1}" loading="lazy">`).join("")}</div></section>`:""}
+    ${related?`<section class="wa-view-section"><h3>СВЯЗАННЫЕ ЗАПИСИ</h3><div class="wa-view-related-grid">${related}</div></section>`:""}
+    ${Array.isArray(record.history)&&record.history.length?`<details class="wa-view-history"><summary>ИСТОРИЯ ЗАПИСИ (${record.history.length})</summary><ol>${record.history.map(item=>`<li>${escapeHTML(item)}</li>`).join("")}</ol></details>`:""}
+    <div class="wa-view-record-footer"><span>РЕЖИМ ТОЛЬКО ДЛЯ ЧТЕНИЯ</span><span>WAYNE ARCHIVE // BATCAVE CENTRAL DATABASE</span></div>`;
+  $("record-view-kicker").textContent=kicker;
+  $("record-view-title").textContent="ИНФОРМАЦИОННОЕ ДОСЬЕ";
+  const edit=$("record-view-edit");
+  const canEdit=!!PB_COLLECTIONS[collection]&&canManageRecord(record);
+  edit.hidden=!canEdit;
+  edit.textContent="РЕДАКТИРОВАТЬ";
+  $("record-view-modal").classList.add("show");
+  $("record-view-modal").setAttribute("aria-hidden","false");
+  document.body.classList.add("wa-view-open");
+  $("record-view-close")?.focus();
+}
+function closeRecordViewer(){
+  const modal=$("record-view-modal");if(!modal)return;
+  modal.classList.remove("show");modal.setAttribute("aria-hidden","true");
+  document.body.classList.remove("wa-view-open");
+  activeViewRecord=null;
+}
+
 
 /* =========================================
    06. SAVE FORM
@@ -1675,6 +1776,11 @@ document.addEventListener("click", function(event) {
     );
 
     if (!record) return;
+
+    if (button.dataset.action === "view") {
+        openRecordViewer(collection, record);
+        return;
+    }
 
     if (collection === "archives") {
         alert("АРХИВНЫЙ ФАЙЛ ДОСТУПЕН ТОЛЬКО ДЛЯ ЧТЕНИЯ. Используйте ДОПОЛНЕНИЕ-XX.");
@@ -3771,15 +3877,8 @@ function renderContactGroups(){
         shareSelect.innerHTML='<option value="">ФАЙЛ АРХИВА…</option>'+availableShareRecords().map(record=>`<option value="${escapeHTML(record.collection)}|${escapeHTML(record.id)}">${escapeHTML(record.label)} · ${escapeHTML(record.title)}</option>`).join("");
     }
     function openSharedRecord(ref){
-        const tabs={archives:"archives",investigations:"investigations",operations:"operations",evidence:"evidence",notes:"notes",alerts:"alerts",policeWave:"police",patrols:"patrols",lab:"lab",vehicles:"garage"};
-        if(!ref||!tabs[ref.collection])return;
-        openTab(tabs[ref.collection]);
-        const record=(ref.collection==="vehicles"?waVehicles:(state[ref.collection]||[])).find(item=>item.id===ref.id);
-        if(record){
-            if(ref.collection==="vehicles"){document.querySelector(`[data-vehicle-id="${CSS.escape(ref.id)}"]`)?.scrollIntoView({behavior:"smooth",block:"center"});return;}
-            const selector=`[data-id="${CSS.escape(ref.id)}"]`;
-            document.querySelector(`#${tabs[ref.collection]} ${selector}`)?.scrollIntoView({behavior:"smooth",block:"center"});
-        }
+        if(!ref||!ref.collection||!ref.id)return;
+        openLinkedRecord(ref.collection,ref.id);
     }
     async function loadRoomMessages(silent = false){
         const list=$("chat-messages");
@@ -4145,7 +4244,7 @@ function renderInvestigations(){
  <p class="case-card-reference"><b>АРХИВ</b> · ${escapeHTML(r.relatedCases||"Не привязано")}${r.relatedEvidence?`<br><b>УЛИКИ</b> · ${escapeHTML(r.relatedEvidence)}`:""}</p>
  <div class="case-card-meta"><span>ОТВЕТСТВЕННЫЙ: ${escapeHTML(r.lead||r.author||"Не назначен")}</span><span class="${overdue?"case-overdue":""}">${r.dueDate?"СРОК: "+escapeHTML(r.dueDate):"СРОК НЕ НАЗНАЧЕН"}</span></div>
  <div class="case-responders"><b>ОТКЛИКНУЛИСЬ:</b> <span>${(r.responders||[]).map(x=>escapeHTML(typeof x==="string"?x:x.name)).join(", ")||"ПОКА НИКТО"}</span></div>
- <div class="data-card-actions"><button type="button" data-case-respond="${escapeHTML(r.id)}">${(r.responders||[]).some(x=>(typeof x==="string"?x:x.name)===currentUser)?"ОТКЛИК УЧТЁН":"ОТКЛИКНУТЬСЯ"}</button><button type="button" data-case-link="${escapeHTML(r.id)}">СВЯЗИ (${(waRecordLinks||[]).filter(link=>link.source_collection==="investigations"&&link.source_id===r.id).length}) ↗</button><button type="button" data-action="edit" data-collection="investigations" data-id="${escapeHTML(r.id)}">ОТКРЫТЬ ДЕЛО</button><button type="button" data-action="delete" data-collection="investigations" data-id="${escapeHTML(r.id)}" class="danger-button">УДАЛИТЬ</button></div></article>`;}).join("")||'<p class="lane-empty">В этой колонке пока нет дел</p>'}</div></section>`;}).join("");
+ <div class="data-card-actions"><button type="button" data-case-respond="${escapeHTML(r.id)}">${(r.responders||[]).some(x=>(typeof x==="string"?x:x.name)===currentUser)?"ОТКЛИК УЧТЁН":"ОТКЛИКНУТЬСЯ"}</button><button type="button" data-case-link="${escapeHTML(r.id)}">СВЯЗИ (${(waRecordLinks||[]).filter(link=>link.source_collection==="investigations"&&link.source_id===r.id).length}) ↗</button><button type="button" data-action="view" data-collection="investigations" data-id="${escapeHTML(r.id)}">ОТКРЫТЬ ДЕЛО</button><button type="button" data-action="delete" data-collection="investigations" data-id="${escapeHTML(r.id)}" class="danger-button">УДАЛИТЬ</button></div></article>`;}).join("")||'<p class="lane-empty">В этой колонке пока нет дел</p>'}</div></section>`;}).join("");
  host.querySelectorAll("[data-case-id]").forEach(card=>card.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",card.dataset.caseId);e.dataTransfer.effectAllowed="move";}));
  host.querySelectorAll("[data-case-lane]").forEach(lane=>{lane.addEventListener("dragover",e=>{e.preventDefault();lane.classList.add("drag-over");});lane.addEventListener("dragleave",()=>lane.classList.remove("drag-over"));lane.addEventListener("drop",e=>{e.preventDefault();lane.classList.remove("drag-over");const rec=state.investigations.find(r=>r.id===e.dataTransfer.getData("text/plain"));if(!rec)return;rec.status=lane.dataset.caseLane;rec.updatedAt=timestamp();rec.history=[...(rec.history||[]),`Статус изменён на ${rec.status}: ${currentUser||"SYSTEM"} · ${timestamp()}`];save("investigations");logActivity("Изменён статус расследования: "+rec.title+" → "+rec.status);renderInvestigations();});});
  renderCaseNetwork();
@@ -4538,30 +4637,14 @@ async function deleteRecordLink(id){
   catch(error){console.error(error);alert("Не удалось удалить связь. Проверь Delete API Rule коллекции record_links.");}
 }
 function openLinkedRecord(key,id){
-  if(key==="vehicles"){
-    openTab("garage");
-    requestAnimationFrame(()=>document.querySelector(`[data-vehicle-id="${CSS.escape(id)}"]`)?.scrollIntoView({behavior:"smooth",block:"center"}));
-    return;
+  if((key==="secrets"&&!canAccessSecrets())||(key==="medical"&&!canAccessMedical())){
+    showSystemNotice("Недостаточно прав для просмотра этой записи.","warning");return;
   }
-  if(key==="profiles"){
-    const profile=waResolveLinkedRecord(key,id);
-    openTab("profiles");
-    const search=$("profile-search");if(search&&profile){search.value=profile.name||profile.alias||"";renderAllProfiles();}
-    return;
-  }
-  if(key==="users"){openTab("contacts");requestAnimationFrame(()=>document.querySelector(`[data-contact-id="${CSS.escape(id)}"]`)?.scrollIntoView({behavior:"smooth",block:"center"}));return;}
-  if(key==="cameras"){openTab("cameras");activeGothamCamera=id;renderGothamCameras();return;}
-  if(key==="equipment"){openTab("equipment");document.querySelector(`[data-equipment-id="${CSS.escape(id)}"]`)?.scrollIntoView({behavior:"smooth",block:"center"});return;}
   const meta=WA_LINKABLE[key];if(!meta)return;
   const record=waResolveLinkedRecord(key,id);
-  openTab(meta.tab);
-  if(key==="locations")return;
-  if(record){
-    if(PB_COLLECTIONS[key])openEditor(key,record);
-    else document.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({behavior:"smooth",block:"center"});
-  }else{
-    showSystemNotice("Запись не найдена в текущем кеше. Обнови раздел и повтори переход.","warning");
-  }
+  if(!record){showSystemNotice("Запись не найдена в текущем кеше. Обнови раздел и повтори переход.","warning");return;}
+  if(meta.tab)openTab(meta.tab);
+  openRecordViewer(key,record);
 }
 function openCaseRecordLinks(id){
   renderRecordLinkPickers();
@@ -4653,6 +4736,19 @@ function bindExpansionUI(){
     }
   });
   $("record-links-list")?.addEventListener("click",()=>{});
+  ["record-view-close","record-view-close-bottom"].forEach(id=>$(id)?.addEventListener("click",closeRecordViewer));
+  $("record-view-modal")?.addEventListener("click",event=>{if(event.target.id==="record-view-modal")closeRecordViewer();});
+  $("record-view-edit")?.addEventListener("click",()=>{
+    if(!activeViewRecord)return;
+    const {collection,record}=activeViewRecord;
+    if(!PB_COLLECTIONS[collection]||!canManageRecord(record))return;
+    closeRecordViewer();openEditor(collection,record);
+  });
+  $("record-view-content")?.addEventListener("click",event=>{
+    const related=event.target.closest("[data-view-related]");if(!related)return;
+    openLinkedRecord(related.dataset.viewRelated,related.dataset.viewRelatedId);
+  });
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&$("record-view-modal")?.classList.contains("show"))closeRecordViewer();});
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bindExpansionUI,{once:true});else bindExpansionUI();
 

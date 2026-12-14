@@ -694,6 +694,20 @@
 
 </div>
 
+<!-- READ-ONLY RECORD VIEWER: separate from the editor -->
+<div id="record-view-modal" class="modal wa-record-view-modal" aria-hidden="true">
+  <section class="modal-window wa-record-view-window" role="dialog" aria-modal="true" aria-labelledby="record-view-title">
+    <header class="modal-header wa-record-view-header">
+      <div><small id="record-view-kicker">WAYNE ARCHIVE // RECORD VIEW</small><h2 id="record-view-title">ПРОСМОТР ЗАПИСИ</h2></div>
+      <button type="button" class="close-button" id="record-view-close" aria-label="Закрыть">×</button>
+    </header>
+    <div id="record-view-content" class="wa-record-view-content"></div>
+    <footer class="modal-actions wa-record-view-actions">
+      <button type="button" id="record-view-close-bottom">ЗАКРЫТЬ</button>
+      <button type="button" class="primary-button" id="record-view-edit" hidden>РЕДАКТИРОВАТЬ</button>
+    </footer>
+  </section>
+</div>
 
 <!-- ================================== -->
 <!--        UNIVERSAL EDITOR MODAL      -->
