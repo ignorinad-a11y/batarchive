@@ -5520,11 +5520,64 @@ function renderCaseNetwork(){
  function refreshLibrary(){library=lib();const sel=$("detective-library-category"),old=sel?.value||"";if(sel){const cats=[...new Map(library.map(x=>[x.key,x.label]))];sel.innerHTML='<option value="">ВСЕ РАЗДЕЛЫ</option>'+cats.map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join("");if(cats.some(x=>x[0]===old))sel.value=old;}renderLibrary();}
  function renderLibrary(){const host=$("detective-library-list");if(!host)return;const q=($("detective-library-search")?.value||"").toLocaleLowerCase("ru"),cat=$("detective-library-category")?.value||"",added=new Set(items.filter(x=>x.type==="record").map(key));const rows=library.filter(x=>(!cat||x.key===cat)&&(!q||`${x.title} ${x.label} ${x.id}`.toLocaleLowerCase("ru").includes(q)));host.innerHTML=rows.map(x=>{const done=added.has(key(x));return `<label class="wa-detective-library-item${done?" is-added":""}"><input type="checkbox" value="${esc(key(x))}" ${done?"disabled":""}><span><small>${esc(x.label)}</small><b>${esc(x.title)}</b><i>${done?"УЖЕ НА ДОСКЕ":esc(x.id)}</i></span></label>`;}).join("")||'<p class="empty-state">Записи не найдены.</p>';}
  function addSelected(){const host=$("detective-library-list"),chosen=[...host.querySelectorAll('input:checked')].map(x=>x.value),known=new Set(items.filter(x=>x.type==="record").map(key));chosen.forEach(k=>{const x=library.find(y=>key(y)===k);if(x&&!known.has(k))items.push({...x,uid:"rec-"+k,position:{x:18+(items.length%3)*30,y:15+Math.floor(items.length/3)*25}});});renderBoard();queue();}
- function makeCard(item,index){const card=document.createElement("article");card.className="wa-detective-global-card"+(item.type==="sticker"?" is-sticker":"");const pos=item.position||{x:14+(index%3)*30,y:12+Math.floor(index/3)*27};card.style.left=`${pos.x}%`;card.style.top=`${pos.y}%`;card.dataset.uid=item.uid;
- if(item.type==="sticker"){const m=media.find(x=>x.id===item.mediaId);let image="";if(m?.image&&pb?.files?.getURL)image=`<img class="wa-sticker-image" src="${esc(pb.files.getURL(m,m.image))}" alt="Изображение стикера">`;card.innerHTML=`<button class="wa-card-remove" type="button" title="Удалить с доски">×</button><small>СТИКЕР / ЗАМЕТКА</small>${image}<p>${esc(item.text||"").replace(/\n/g,"<br>")}</p>`;
- }else{card.innerHTML=`<button class="wa-card-remove" type="button" title="Убрать с доски">×</button><small>${esc(item.label||item.key)}</small><b>${esc(item.title||item.id)}</b><i>${esc(item.id)}</i><span>ОТКРЫТЬ ОРИГИНАЛ ↗</span>`;}
- card.addEventListener("click",e=>{if(e.target.closest(".wa-card-remove")){e.stopPropagation();items=items.filter(x=>x.uid!==item.uid);connections=connections.filter(c=>c.a!==item.uid&&c.b!==item.uid);renderBoard();queue();return;}if(connectMode){if(!connectFrom){connectFrom=item.uid;card.classList.add("is-connect-source");$("detective-connect-hint").textContent="Теперь выбери вторую карточку.";}else if(connectFrom!==item.uid){const exists=connections.some(c=>(c.a===connectFrom&&c.b===item.uid)||(c.b===connectFrom&&c.a===item.uid));if(!exists)connections.push({a:connectFrom,b:item.uid});connectFrom=null;renderBoard();queue();}return;}if(item.type==="record"&&typeof openLinkedRecord==="function")openLinkedRecord(item.key,item.id);});
- card.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;const rect=$("detective-global-board").getBoundingClientRect(),sx=e.clientX,sy=e.clientY,l=pos.x,t=pos.y;card.setPointerCapture(e.pointerId);const move=ev=>{const x=Math.max(2,Math.min(94,l+(ev.clientX-sx)/rect.width*100)),y=Math.max(2,Math.min(90,t+(ev.clientY-sy)/rect.height*100));card.style.left=x+"%";card.style.top=y+"%";item.position={x,y};drawLines();};const up=()=>{card.removeEventListener("pointermove",move);card.removeEventListener("pointerup",up);card.removeEventListener("pointercancel",up);queue();};card.addEventListener("pointermove",move);card.addEventListener("pointerup",up);card.addEventListener("pointercancel",up);});return card;}
+ function makeCard(item,index){
+  const card=document.createElement("article");
+  card.className="wa-detective-global-card"+(item.type==="sticker"?" is-sticker":"");
+  const pos=item.position||{x:12+(index%3)*30,y:12+Math.floor(index/3)*26};
+  card.style.left=`${Math.max(1,Math.min(94,pos.x))}%`;
+  card.style.top=`${Math.max(1,Math.min(90,pos.y))}%`;
+  card.dataset.uid=item.uid;
+  const remove=document.createElement("button");
+  remove.type="button";remove.className="wa-card-remove";remove.title=item.type==="sticker"?"Удалить стикер":"Убрать с доски";remove.textContent="×";
+  if(item.type==="sticker"){
+    card.classList.add("wa-sticker-window");
+    const bar=document.createElement("header");bar.className="wa-sticker-titlebar";
+    const title=document.createElement("b");title.textContent="СТИКЕР / ЗАМЕТКА";
+    const pin=document.createElement("span");pin.textContent="WAYNE ARCHIVE";
+    bar.append(title,pin,remove);card.appendChild(bar);
+    const m=media.find(x=>x.id===item.mediaId);
+    if(m?.image&&pb?.files?.getURL){const image=document.createElement("img");image.className="wa-sticker-image";image.src=pb.files.getURL(m,m.image);image.alt="Изображение в заметке";card.appendChild(image);}
+    if(item.text){const body=document.createElement("p");body.className="wa-sticker-body";body.textContent=item.text;card.appendChild(body);}
+    if(!item.text&&!m) {const body=document.createElement("p");body.className="wa-sticker-body";body.textContent="Пустая заметка";card.appendChild(body);}
+  }else{
+    card.appendChild(remove);
+    const category=document.createElement("small");category.textContent=item.label||item.key||"АРХИВ";
+    const title=document.createElement("b");title.textContent=item.title||item.id||"Без названия";
+    const id=document.createElement("i");id.textContent=item.id||"";
+    const action=document.createElement("span");action.textContent="ОТКРЫТЬ ОРИГИНАЛ ↗";
+    card.append(category,title,id,action);
+  }
+  card.addEventListener("click",e=>{
+    if(e.target.closest(".wa-card-remove")){
+      e.stopPropagation();items=items.filter(x=>x.uid!==item.uid);
+      connections=connections.filter(c=>c.a!==item.uid&&c.b!==item.uid);
+      renderBoard();queue();return;
+    }
+    if(connectMode){
+      if(!connectFrom){connectFrom=item.uid;card.classList.add("is-connect-source");$("detective-connect-hint").textContent="Теперь выбери вторую карточку.";}
+      else if(connectFrom!==item.uid){
+        const exists=connections.some(c=>(c.a===connectFrom&&c.b===item.uid)||(c.b===connectFrom&&c.a===item.uid));
+        if(!exists)connections.push({a:connectFrom,b:item.uid});
+        connectFrom=null;renderBoard();queue();
+      }
+      return;
+    }
+    if(item.type==="record"&&typeof openLinkedRecord==="function")openLinkedRecord(item.key,item.id);
+  });
+  card.addEventListener("pointerdown",e=>{
+    if(e.target.closest("button"))return;
+    const board=$("detective-global-board"),rect=board.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,l=pos.x,t=pos.y;
+    card.setPointerCapture(e.pointerId);
+    const move=ev=>{
+      const x=Math.max(1,Math.min(94,l+(ev.clientX-sx)/Math.max(1,rect.width)*100));
+      const y=Math.max(1,Math.min(90,t+(ev.clientY-sy)/Math.max(1,rect.height)*100));
+      card.style.left=x+"%";card.style.top=y+"%";item.position={x,y};drawLines();
+    };
+    const up=()=>{card.removeEventListener("pointermove",move);card.removeEventListener("pointerup",up);card.removeEventListener("pointercancel",up);queue();};
+    card.addEventListener("pointermove",move);card.addEventListener("pointerup",up);card.addEventListener("pointercancel",up);
+  });
+  return card;
+ }
  function drawLines(){const host=$("detective-global-board"),svg=host?.querySelector("svg");if(!svg)return;const r=host.getBoundingClientRect();svg.setAttribute("viewBox",`0 0 ${r.width} ${r.height}`);svg.replaceChildren();connections.forEach(c=>{const a=host.querySelector(`[data-uid="${CSS.escape(c.a)}"]`),b=host.querySelector(`[data-uid="${CSS.escape(c.b)}"]`);if(!a||!b)return;const x=a.getBoundingClientRect(),y=b.getBoundingClientRect(),p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",`M${x.left+x.width/2-r.left},${x.top+x.height/2-r.top} L${y.left+y.width/2-r.left},${y.top+y.height/2-r.top}`);p.setAttribute("class","wa-detective-global-line");svg.appendChild(p);});}
  function renderBoard(){const host=$("detective-global-board");if(!host)return;$("detective-board-count").textContent=`${items.length} ЭЛЕМЕНТОВ`;host.innerHTML='<svg class="wa-detective-global-lines" aria-hidden="true"></svg><div class="wa-detective-global-nodes"></div>';const nodes=host.querySelector(".wa-detective-global-nodes");if(!items.length){nodes.innerHTML='<div class="wa-detective-empty"><span>⌘</span><b>ДОСКА ПОКА ПУСТА</b><p>Добавь записи из библиотеки или создай стикер.</p></div>';return;}items.forEach((it,i)=>nodes.appendChild(makeCard(it,i)));drawLines();renderLibrary();}
  async function addSticker(){const text=$("detective-sticker-text").value.trim(),file=$("detective-sticker-image").files[0];if(!text&&!file){status("ДОБАВЬ ТЕКСТ ИЛИ ФОТО",true);return;}if(!active)return;let mediaId=null;if(file){try{const rec=await pb.collection(M).create({board:active,caption:text,image:file,created_by:userId()});mediaId=rec.id;media.push(rec);}catch(e){status("НЕ УДАЛОСЬ ЗАГРУЗИТЬ ФОТО · ПРОВЕРЬ КОЛЛЕКЦИЮ ВЛОЖЕНИЙ",true);console.error(e);return;}}items.push({type:"sticker",uid:"sticker-"+Date.now(),text,mediaId,position:{x:22+(items.length%3)*25,y:18+Math.floor(items.length/3)*24}});$("detective-sticker-text").value="";$("detective-sticker-image").value="";renderBoard();queue();}
