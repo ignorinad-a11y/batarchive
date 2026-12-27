@@ -4064,3 +4064,32 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
 .wa-detective-empty p{font-size:11px;max-width:330px;line-height:1.6}
 @media(max-width:980px){.wa-detective-workspace{grid-template-columns:1fr}.wa-detective-library-list{max-height:320px}.wa-detective-global-board{min-height:620px}}
 @media(max-width:600px){.wa-detective-board-toolbar{align-items:flex-start;flex-direction:column}.wa-detective-board-toolbar>span{text-align:left}.wa-detective-global-board{min-height:760px}.wa-detective-global-card{width:clamp(135px,42%,190px);padding:10px}.wa-detective-global-card b{font-size:10px}}
+
+/* DETECTIVE MODE UI REPAIR + BOARD TOOLS */
+#detective-mode{width:100%;min-width:0;box-sizing:border-box;overflow:visible}
+#detective-mode .wa-detective-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-width:0}
+#detective-mode #detective-board-select{max-width:230px;min-width:150px;padding:9px 12px;background:#061925;color:#d9f4fa;border:1px solid #28758d;border-radius:4px}
+#detective-mode .wa-detective-workspace{display:grid!important;grid-template-columns:minmax(285px,340px) minmax(0,1fr)!important;gap:16px!important;width:100%;min-width:0;align-items:stretch}
+#detective-mode .wa-detective-library{width:auto!important;min-width:0;max-width:none;box-sizing:border-box;overflow:hidden}
+#detective-mode .wa-detective-board-area{display:flex!important;flex-direction:column;min-width:0;width:100%;max-width:none}
+#detective-mode .wa-detective-board-toolbar{display:flex!important;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;min-width:0}
+#detective-mode .wa-detective-tools{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#detective-mode .wa-detective-global-board{width:100%;min-width:0;min-height:720px;position:relative;overflow:hidden;box-sizing:border-box}
+#detective-mode .wa-detective-global-lines{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+#detective-mode .wa-detective-global-nodes{position:absolute;inset:0;z-index:2}
+#detective-mode .wa-detective-global-card{position:absolute;display:flex;flex-direction:column;align-items:flex-start;gap:7px;width:clamp(170px,23%,250px);min-height:120px;padding:14px 16px;box-sizing:border-box;transform:none!important;cursor:grab;touch-action:none;text-align:left;overflow-wrap:anywhere}
+#detective-mode .wa-detective-global-card.is-sticker{background:linear-gradient(145deg,#293b3c,#172a2d);border-color:#b89a56;color:#fff4d1}
+#detective-mode .wa-detective-global-card p{margin:0;white-space:normal;line-height:1.55;font-size:12px;color:inherit}
+#detective-mode .wa-card-remove{position:absolute;right:6px;top:5px;border:0;background:transparent;color:#9bb9c5;font-size:18px;cursor:pointer;z-index:3}
+#detective-mode .wa-sticker-image{display:block;max-width:100%;max-height:180px;object-fit:contain;border-radius:4px}
+#detective-mode .wa-detective-global-card.is-connect-source{outline:2px solid #ffd36a;box-shadow:0 0 24px #dcae4d}
+#detective-mode .wa-detective-hint{margin:0;padding:8px 12px;color:#f1ce7b;background:#2c2415;border:1px solid #8a6a2f;border-radius:4px;font-size:11px}
+#detective-mode .wa-sticker-maker{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid rgba(183,153,82,.48);border-radius:5px;background:rgba(41,40,28,.32)}
+#detective-mode .wa-sticker-maker>small{font-size:9px;letter-spacing:1.2px;color:#d6b66a}
+#detective-mode .wa-sticker-maker>b{font-size:11px;color:#f2dfb2}
+#detective-mode .wa-sticker-maker textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:70px;padding:9px;background:#061925;color:#e3f3f8;border:1px solid #46616b;border-radius:4px}
+#detective-mode .wa-sticker-file{display:flex;align-items:center;justify-content:center;padding:9px;border:1px dashed #9c824c;border-radius:4px;color:#e6c77e;font-size:10px;cursor:pointer}
+#detective-mode .wa-sticker-file input{max-width:180px;margin-left:8px;font-size:9px}
+#detective-mode .wa-sticker-maker>small:last-child{font-size:9px;color:#9cb4b8}
+@media(max-width:900px){#detective-mode .wa-detective-workspace{grid-template-columns:minmax(0,1fr)!important}#detective-mode .wa-detective-library-list{max-height:300px}#detective-mode .wa-detective-global-board{min-height:650px}}
+@media(max-width:560px){#detective-mode .wa-detective-header-actions{justify-content:flex-start}#detective-mode .wa-detective-global-board{min-height:760px}#detective-mode .wa-detective-global-card{width:clamp(145px,44%,190px);padding:10px}}
