@@ -5499,3 +5499,97 @@ function renderCaseNetwork(){
   // Expose a harmless refresh hook for existing UI code and diagnostics.
   window.refreshWayneLiveSystems = refreshAll;
 })();
+
+
+/* WAYNE ARCHIVE // SHARED DETECTIVE MODE
+   One shared board record in PocketBase. Existing archive records are referenced,
+   never copied. Board membership and positions sync for every authorized user. */
+(function(){
+  "use strict";
+  const COLLECTION="detective_boards", BOARD_KEY="main";
+  let boardItems=[],libraryItems=[],boardRecordId=null,saveTimer=null,loading=false;
+  const $id=id=>document.getElementById(id);
+  const esc=v=>typeof escapeHTML==="function"?escapeHTML(String(v??"")):String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const stamp=x=>`${x.key}|${x.id}`;
+  function getLibrary(){
+    try{return typeof waGetLinkableItems==="function"?waGetLinkableItems().filter(x=>x&&x.key&&x.id&&x.record).map(x=>({key:String(x.key),id:String(x.id),title:String(x.title||"Без названия"),label:String(x.label||x.key)})):[];}
+    catch(e){console.warn("Detective Mode library",e);return [];}
+  }
+  function status(text,isError=false){const el=$id("detective-sync-state");if(el){el.textContent=text;el.style.color=isError?"#ff8b91":"#63d6eb";}}
+  function parseItems(raw){try{const x=typeof raw==="string"?JSON.parse(raw):raw;return Array.isArray(x)?x.filter(v=>v&&v.key&&v.id):[];}catch(_){return [];}}
+  async function loadSharedBoard(){
+    if(!window.pb?.authStore?.isValid){status("ОЖИДАЕТСЯ АВТОРИЗАЦИЯ",true);return;}
+    loading=true;
+    try{
+      const result=await pb.collection(COLLECTION).getFirstListItem('board_key="main"');
+      boardRecordId=result.id;boardItems=parseItems(result.items_json);status("ОБЩАЯ ДОСКА СИНХРОНИЗИРОВАНА");
+    }catch(error){
+      if(error?.status===404){boardRecordId=null;boardItems=[];status("ДОСКА ЕЩЁ НЕ СОЗДАНА");}
+      else{status("ОШИБКА ДОСТУПА К ОБЩЕЙ ДОСКЕ",true);console.error("Detective Mode load",error);}
+    }finally{loading=false;refreshLibrary();renderBoard();}
+  }
+  async function persistBoard(){
+    if(loading||!window.pb?.authStore?.isValid)return;
+    const userId=window.currentAuthRecord?.id||window.pb.authStore.model?.id;
+    if(!userId){status("НЕ УДАЛОСЬ ОПРЕДЕЛИТЬ ПОЛЬЗОВАТЕЛЯ",true);return;}
+    const payload={board_key:BOARD_KEY,items_json:JSON.stringify(boardItems),updated_by:userId};
+    try{
+      if(boardRecordId)await pb.collection(COLLECTION).update(boardRecordId,payload);
+      else{
+        const created=await pb.collection(COLLECTION).create({...payload,created_by:userId});
+        boardRecordId=created.id;
+      }
+      status("ИЗМЕНЕНИЯ СОХРАНЕНЫ · ОБЩАЯ ДОСКА");
+    }catch(error){status("НЕ УДАЛОСЬ СОХРАНИТЬ · ПРОВЕРЬ POCKETBASE",true);console.error("Detective Mode save",error);}
+  }
+  function scheduleSave(){clearTimeout(saveTimer);status("СОХРАНЕНИЕ…");saveTimer=setTimeout(persistBoard,500);}
+  function refreshLibrary(){
+    libraryItems=getLibrary();
+    const category=$id("detective-library-category"),prior=category?.value||"";
+    if(category){const groups=[...new Map(libraryItems.map(x=>[x.key,x.label]))].sort((a,b)=>a[1].localeCompare(b[1],"ru"));category.innerHTML='<option value="">ВСЕ РАЗДЕЛЫ</option>'+groups.map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join("");if(groups.some(([k])=>k===prior))category.value=prior;}
+    renderLibrary();
+  }
+  function renderLibrary(){
+    const host=$id("detective-library-list");if(!host)return;
+    const q=($id("detective-library-search")?.value||"").toLocaleLowerCase("ru"),cat=$id("detective-library-category")?.value||"",added=new Set(boardItems.map(stamp));
+    const rows=libraryItems.filter(x=>(!cat||x.key===cat)&&(!q||`${x.title} ${x.label} ${x.id}`.toLocaleLowerCase("ru").includes(q)));
+    host.innerHTML=rows.map(x=>{const exists=added.has(stamp(x));return `<label class="wa-detective-library-item${exists?" is-added":""}"><input type="checkbox" value="${esc(stamp(x))}" ${exists?"disabled":""}><span><small>${esc(x.label)}</small><b>${esc(x.title)}</b><i>${exists?"УЖЕ НА ДОСКЕ":esc(x.id)}</i></span></label>`;}).join("")||'<p class="empty-state">Записи не найдены или ещё не загружены.</p>';
+  }
+  function selectedLinks(){
+    const selected=new Set(boardItems.map(stamp)),links=typeof waRecordLinks!=="undefined"?(waRecordLinks||[]):[];
+    return links.filter(l=>selected.has(`${l.source_collection}|${l.source_id}`)&&selected.has(`${l.target_collection}|${l.target_id}`));
+  }
+  function renderBoard(){
+    const host=$id("detective-global-board"),count=$id("detective-board-count");if(!host)return;
+    if(count)count.textContent=`${boardItems.length} МАТЕРИАЛОВ`;
+    if(!boardItems.length){host.innerHTML='<div class="wa-detective-empty"><span>⌘</span><b>ДОСКА ПОКА ПУСТА</b><p>Выбери материалы в библиотеке слева.</p></div>';renderLibrary();return;}
+    const cols=Math.max(2,Math.ceil(Math.sqrt(boardItems.length))),nodeMap=new Map(),links=selectedLinks();
+    host.innerHTML='<svg class="wa-detective-global-lines" aria-hidden="true"></svg><div class="wa-detective-global-nodes"></div>';
+    const nodeHost=host.querySelector(".wa-detective-global-nodes");
+    boardItems.forEach((item,index)=>{
+      const pos=item.position||{x:12+(index%cols)*(76/Math.max(1,cols-1)),y:12+Math.floor(index/cols)*26},card=document.createElement("button"),key=stamp(item);
+      card.type="button";card.className="wa-detective-global-card";card.style.left=`${Math.max(4,Math.min(88,pos.x))}%`;card.style.top=`${Math.max(5,Math.min(84,pos.y))}%`;
+      card.innerHTML=`<small>${esc(item.label||item.key)}</small><b>${esc(item.title||item.id)}</b><i>${esc(item.id)}</i><span>ОТКРЫТЬ ОРИГИНАЛ ↗</span><em data-remove="1" title="Убрать с общей доски">×</em>`;
+      card.addEventListener("click",e=>{if(e.target?.dataset?.remove){e.preventDefault();e.stopPropagation();boardItems=boardItems.filter(x=>stamp(x)!==key);renderBoard();renderLibrary();scheduleSave();return;}if(card.dataset.dragged==="1"){delete card.dataset.dragged;return;}if(typeof openLinkedRecord==="function")openLinkedRecord(item.key,item.id);});
+      card.addEventListener("pointerdown",e=>{if(e.button!==0||e.target?.dataset?.remove)return;e.preventDefault();const rect=host.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,left=parseFloat(card.style.left),top=parseFloat(card.style.top);card.setPointerCapture(e.pointerId);const move=ev=>{const dx=(ev.clientX-sx)/Math.max(1,rect.width)*100,dy=(ev.clientY-sy)/Math.max(1,rect.height)*100;if(Math.abs(dx)+Math.abs(dy)>.5)card.dataset.dragged="1";const x=Math.max(3,Math.min(90,left+dx)),y=Math.max(4,Math.min(88,top+dy));card.style.left=`${x}%`;card.style.top=`${y}%`;item.position={x,y};drawLines();};const up=()=>{card.removeEventListener("pointermove",move);card.removeEventListener("pointerup",up);card.removeEventListener("pointercancel",up);if(card.dataset.dragged){scheduleSave();setTimeout(()=>delete card.dataset.dragged,120);}};card.addEventListener("pointermove",move);card.addEventListener("pointerup",up);card.addEventListener("pointercancel",up);});
+      nodeHost.appendChild(card);nodeMap.set(key,card);
+    });
+    function drawLines(){const svg=host.querySelector("svg");if(!svg)return;const rect=host.getBoundingClientRect();svg.setAttribute("viewBox",`0 0 ${Math.max(1,rect.width)} ${Math.max(1,rect.height)}`);svg.replaceChildren();links.forEach(l=>{const a=nodeMap.get(`${l.source_collection}|${l.source_id}`),b=nodeMap.get(`${l.target_collection}|${l.target_id}`);if(!a||!b)return;const ar=a.getBoundingClientRect(),br=b.getBoundingClientRect(),x1=ar.left+ar.width/2-rect.left,y1=ar.top+ar.height/2-rect.top,x2=br.left+br.width/2-rect.left,y2=br.top+br.height/2-rect.top,p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",`M${x1},${y1} C${(x1+x2)/2},${y1-35} ${(x1+x2)/2},${y2-35} ${x2},${y2}`);p.setAttribute("class","wa-detective-global-line");svg.appendChild(p);});}
+    drawLines();renderLibrary();
+  }
+  function addSelected(){const host=$id("detective-library-list");if(!host)return;const selected=[...host.querySelectorAll('input[type="checkbox"]:checked')].map(x=>x.value),known=new Set(boardItems.map(stamp));selected.forEach(key=>{const item=libraryItems.find(x=>stamp(x)===key);if(item&&!known.has(key)){boardItems.push({...item});known.add(key);}});renderBoard();scheduleSave();}
+  async function refreshAll(){refreshLibrary();await loadSharedBoard();}
+  function init(){
+    if(!$id("detective-mode"))return;
+    $id("detective-library-search")?.addEventListener("input",renderLibrary);
+    $id("detective-library-category")?.addEventListener("change",renderLibrary);
+    $id("detective-add-selected")?.addEventListener("click",addSelected);
+    $id("detective-clear-board")?.addEventListener("click",()=>{if(!confirm("Убрать все материалы с общей доски? Исходные записи не удаляются, изменение увидят все участники."))return;boardItems=[];renderBoard();scheduleSave();});
+    document.addEventListener("click",e=>{if(e.target.closest('.nav-button[data-tab="detective-mode"]'))setTimeout(refreshAll,150);});
+    // Realtime updates keep all open clients on the same board.
+    try{pb.collection(COLLECTION).subscribe("*",event=>{const record=event?.record;if(record?.board_key!=="main")return;const ownId=window.currentAuthRecord?.id||window.pb?.authStore?.model?.id;if(record.id!==boardRecordId||record.updated_by!==ownId){boardRecordId=record.id;boardItems=parseItems(record.items_json);renderBoard();status("ОБЩАЯ ДОСКА ОБНОВЛЕНА ДРУГИМ УЧАСТНИКОМ");}});}catch(e){console.warn("Detective Mode realtime subscription",e);}
+    refreshAll();
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+  window.refreshWayneDetectiveMode=refreshAll;
+})();
