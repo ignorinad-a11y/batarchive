@@ -4153,3 +4153,29 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
 #detective-mode .wa-record-summary{width:100%;box-sizing:border-box;margin:6px 0 0;padding:9px 10px;border-top:1px solid rgba(74,180,211,.35);color:#c3dce5;font-size:10px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto}
 #detective-mode .wa-detective-global-card.is-expanded>span{display:none}
 #detective-mode #detective-sync-state{white-space:normal}
+
+
+/* DETECTIVE MODE — SHOW THE COMPLETE ARCHIVE ESSENCE */
+#detective-mode .wa-detective-global-card.is-expanded{
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+  align-self:flex-start;
+}
+#detective-mode .wa-detective-global-card.is-expanded .wa-record-summary{
+  display:block!important;
+  height:auto!important;
+  max-height:none!important;
+  overflow:visible!important;
+  white-space:pre-wrap!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+  text-overflow:clip!important;
+  -webkit-line-clamp:unset!important;
+  line-clamp:unset!important;
+}
+#detective-mode .wa-detective-global-card.is-expanded{
+  width:clamp(260px,34%,420px)!important;
+  z-index:12!important;
+}
