@@ -3362,33 +3362,48 @@ function initializeGothamLiveViewport(svgId) {
     const svg = document.getElementById(svgId);
     if (!svg || svg.dataset.liveViewportReady === "1") return;
     svg.dataset.liveViewportReady = "1";
-    const original = (svg.getAttribute("viewBox") || "0 0 1200 800").split(/\s+/).map(Number);
-    const base = {x:original[0], y:original[1], w:original[2], h:original[3]};
+
+    const base = {x:0,y:0,w:1200,h:800};
     const view = {...base};
-    const minScale = 0.72, maxScale = 3.2;
+    const mapLayers = {
+        overview: {label:"ГОТЭМ",src:"assets/gotham-overview.webp",viewBox:"0 0 1200 800"},
+        bleake: {label:"BLEAKE ISLAND",src:"assets/bleake-island.webp",viewBox:"0 0 1200 800"},
+        founders: {label:"FOUNDERS ISLAND",src:"assets/founders-island.webp",viewBox:"0 0 1200 800"},
+        miagani: {label:"MIAGANI ISLAND",src:"assets/miagani-island.webp",viewBox:"0 0 1200 800"}
+    };
+    let activeLayer="overview";
+    svg.innerHTML="";
+    const image=document.createElementNS("http://www.w3.org/2000/svg","image");
+    image.setAttribute("x","0");image.setAttribute("y","0");
+    image.setAttribute("width","1200");image.setAttribute("height","800");
+    image.setAttribute("preserveAspectRatio","xMidYMid meet");
+    image.setAttribute("href",mapLayers.overview.src);
+    image.setAttribute("class","gotham-game-map-image");
+    svg.appendChild(image);
+
     const apply = () => svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
     const zoomAt = (factor, px=base.w/2, py=base.h/2) => {
-        const nextW = Math.max(base.w/maxScale, Math.min(base.w/minScale, view.w/factor));
+        const nextW = Math.max(base.w/3.2, Math.min(base.w/0.72, view.w/factor));
         const nextH = nextW * base.h/base.w;
-        const rx = (px-view.x)/view.w, ry = (py-view.y)/view.h;
-        view.x = px-rx*nextW; view.y = py-ry*nextH; view.w=nextW; view.h=nextH; apply();
+        const rx=(px-view.x)/view.w,ry=(py-view.y)/view.h;
+        view.x=px-rx*nextW;view.y=py-ry*nextH;view.w=nextW;view.h=nextH;apply();
     };
-    let drag = null, suppressClick = false;
-    svg.addEventListener("click", e => { if(suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;} }, true);
-    svg.addEventListener("pointerdown", e => {
-        if (e.target.closest("[data-district],.atlas-poi")) return;
-        if (e.button !== 0 && e.button !== 1) return;
+    let drag=null,suppressClick=false;
+    svg.addEventListener("click",e=>{
+        if(suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}
+    },true);
+    svg.addEventListener("pointerdown",e=>{
+        if(e.button!==0&&e.button!==1)return;
         const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
-        const start=pt.matrixTransform(svg.getScreenCTM().inverse());
-        drag={x:start.x,y:start.y,viewX:view.x,viewY:view.y,pointer:e.pointerId};
+        const at=pt.matrixTransform(svg.getScreenCTM().inverse());
+        drag={x:at.x,y:at.y,viewX:view.x,viewY:view.y};
         svg.classList.add("is-map-panning");svg.setPointerCapture(e.pointerId);
     });
-    svg.addEventListener("pointermove", e => {
+    svg.addEventListener("pointermove",e=>{
         if(!drag)return;
         const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
-        const now=pt.matrixTransform(svg.getScreenCTM().inverse());
-        const dx=now.x-drag.x,dy=now.y-drag.y;
-        view.x=drag.viewX-dx;view.y=drag.viewY-dy;apply();
+        const at=pt.matrixTransform(svg.getScreenCTM().inverse());
+        view.x=drag.viewX-(at.x-drag.x);view.y=drag.viewY-(at.y-drag.y);apply();
     });
     const stop=()=>{if(drag)suppressClick=true;drag=null;svg.classList.remove("is-map-panning");};
     svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);
@@ -3398,14 +3413,32 @@ function initializeGothamLiveViewport(svgId) {
         const at=pt.matrixTransform(svg.getScreenCTM().inverse());
         zoomAt(e.deltaY<0?1.12:1/1.12,at.x,at.y);
     },{passive:false});
+
     const frame=svg.closest(".gotham-map-frame,.camera-map-panel");
     if(frame&&!frame.querySelector(`[data-map-controls="${svgId}"]`)){
         const controls=document.createElement("div");
-        controls.className="gotham-live-controls";
+        controls.className="gotham-live-controls gotham-game-map-controls";
         controls.dataset.mapControls=svgId;
-        controls.innerHTML='<span class="gotham-live-indicator"><i></i> LIVE GEOINT</span><button type="button" data-map-zoom="out" aria-label="Отдалить">−</button><button type="button" data-map-zoom="in" aria-label="Приблизить">＋</button><button type="button" data-map-zoom="reset">СБРОС</button>';
+        controls.innerHTML=`
+          <span class="gotham-live-indicator"><i></i> ARKHAM GEOINT</span>
+          <div class="gotham-island-switcher" role="group" aria-label="Выбор карты">
+            <button type="button" data-map-layer="overview" class="is-active">ГОТЭМ</button>
+            <button type="button" data-map-layer="bleake">BLEAKE</button>
+            <button type="button" data-map-layer="founders">FOUNDERS</button>
+            <button type="button" data-map-layer="miagani">MIAGANI</button>
+          </div>
+          <button type="button" data-map-zoom="out" aria-label="Отдалить">−</button>
+          <button type="button" data-map-zoom="in" aria-label="Приблизить">＋</button>
+          <button type="button" data-map-zoom="reset">СБРОС</button>`;
         frame.prepend(controls);
         controls.addEventListener("click",e=>{
+            const layerButton=e.target.closest("[data-map-layer]");
+            if(layerButton){
+                activeLayer=layerButton.dataset.mapLayer;
+                image.setAttribute("href",mapLayers[activeLayer].src);
+                controls.querySelectorAll("[data-map-layer]").forEach(b=>b.classList.toggle("is-active",b===layerButton));
+                Object.assign(view,base);apply();return;
+            }
             const b=e.target.closest("[data-map-zoom]");if(!b)return;
             if(b.dataset.mapZoom==="in")zoomAt(1.25);
             else if(b.dataset.mapZoom==="out")zoomAt(1/1.25);

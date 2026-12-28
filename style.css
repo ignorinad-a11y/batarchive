@@ -4322,3 +4322,20 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
  .atlas-district-name{font-size:15px}
  .atlas-island-name{font-size:31px}
 }
+
+
+/* GAME-REFERENCE MAP LAYERS — screenshots supplied by the project owner */
+.gotham-atlas-svg{background:#071116;cursor:grab;touch-action:none}
+.gotham-atlas-svg.is-map-panning{cursor:grabbing}
+.gotham-game-map-image{pointer-events:none;user-select:none}
+.gotham-game-map-controls{flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.gotham-island-switcher{display:flex;gap:3px;flex-wrap:wrap;margin-right:auto}
+.gotham-island-switcher button{height:26px;padding:3px 8px;border:1px solid rgba(111,157,169,.36);background:rgba(7,22,30,.92);color:#a7c3ca;font-size:9px;letter-spacing:.8px;cursor:pointer}
+.gotham-island-switcher button.is-active{border-color:#9bb8bf;background:rgba(124,157,164,.22);color:#e0edf0;box-shadow:inset 0 -2px #c46c76}
+.gotham-live-indicator{color:#b4cbd0}
+.gotham-live-indicator i{background:#8ad9ca;box-shadow:0 0 9px #8ad9ca}
+@media(max-width:760px){
+ .gotham-game-map-controls{justify-content:flex-start}
+ .gotham-island-switcher{order:3;width:100%}
+ .gotham-island-switcher button{flex:1}
+}
