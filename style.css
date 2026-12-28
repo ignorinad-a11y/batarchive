@@ -4324,18 +4324,27 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
 }
 
 
-/* GAME-REFERENCE MAP LAYERS — screenshots supplied by the project owner */
-.gotham-atlas-svg{background:#071116;cursor:grab;touch-action:none}
-.gotham-atlas-svg.is-map-panning{cursor:grabbing}
-.gotham-game-map-image{pointer-events:none;user-select:none}
-.gotham-game-map-controls{flex-wrap:wrap;justify-content:flex-end;gap:6px}
-.gotham-island-switcher{display:flex;gap:3px;flex-wrap:wrap;margin-right:auto}
-.gotham-island-switcher button{height:26px;padding:3px 8px;border:1px solid rgba(111,157,169,.36);background:rgba(7,22,30,.92);color:#a7c3ca;font-size:9px;letter-spacing:.8px;cursor:pointer}
-.gotham-island-switcher button.is-active{border-color:#9bb8bf;background:rgba(124,157,164,.22);color:#e0edf0;box-shadow:inset 0 -2px #c46c76}
-.gotham-live-indicator{color:#b4cbd0}
-.gotham-live-indicator i{background:#8ad9ca;box-shadow:0 0 9px #8ad9ca}
+/* TRUE VECTOR GOTHAM RECONSTRUCTION — traced street/block geometry */
+.gotham-vector-atlas{background:#071116;touch-action:none;cursor:grab}
+.gotham-vector-atlas.is-map-panning{cursor:grabbing}
+.gotham-vector-layer{isolation:isolate}
+.vector-major-lines path{fill:none;stroke:#b7c8c8;stroke-width:2.05;opacity:.72;vector-effect:non-scaling-stroke}
+.vector-minor-lines path{fill:none;stroke:#91a9ad;stroke-width:1.15;opacity:.58;vector-effect:non-scaling-stroke}
+.vector-fine-lines path{fill:none;stroke:#718b91;stroke-width:.72;opacity:.38;vector-effect:non-scaling-stroke}
+.vector-bridge-lines{fill:none;stroke:#d2dfe0;stroke-width:6;opacity:.7;filter:drop-shadow(0 0 4px rgba(116,187,199,.3))}
+.vector-bridge-lines path{stroke-dasharray:12 4}
+.vector-district-hit-areas path{fill:rgba(160,190,195,.035);stroke:#bd777e;stroke-width:2.1;stroke-dasharray:8 5;opacity:.78;cursor:pointer;vector-effect:non-scaling-stroke}
+.vector-district-hit-areas path:hover{fill:rgba(119,193,205,.18);stroke:#e5a0a5;opacity:1}
+.vector-district-labels text,.vector-island-labels text{font-family:Arial,sans-serif;fill:#d7e3e3;font-weight:700;letter-spacing:2px;text-anchor:middle;paint-order:stroke;stroke:#071116;stroke-width:4px;stroke-linejoin:round;pointer-events:auto;cursor:pointer}
+.vector-district-labels text{font-size:17px;opacity:.76}
+.vector-island-labels text{font-size:24px;letter-spacing:3px;fill:#edf5f4}
+.vector-map-footer{font-family:monospace;font-size:12px;letter-spacing:2px;fill:#82a4aa;opacity:.8}
+.gotham-vector-map-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.gotham-vector-layer-switch{display:flex;gap:3px;flex-wrap:wrap;margin-right:auto}
+.gotham-vector-layer-switch button{height:27px;padding:3px 9px;border:1px solid rgba(135,174,181,.38);background:rgba(8,24,32,.95);color:#b4c9cc;font-size:9px;letter-spacing:1px;cursor:pointer}
+.gotham-vector-layer-switch button.is-active{background:rgba(122,159,165,.24);border-color:#d28b91;color:#f0f4f3;box-shadow:inset 0 -2px #c46f78}
+.gotham-vector-atlas [data-district]{cursor:pointer}
 @media(max-width:760px){
- .gotham-game-map-controls{justify-content:flex-start}
- .gotham-island-switcher{order:3;width:100%}
- .gotham-island-switcher button{flex:1}
+ .gotham-vector-layer-switch{order:3;width:100%}
+ .gotham-vector-layer-switch button{flex:1}
 }
