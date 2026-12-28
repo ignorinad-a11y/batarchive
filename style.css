@@ -4247,3 +4247,17 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
 #detective-mode .wa-detective-global-card.is-expanded .wa-record-summary::-webkit-scrollbar{width:7px}
 #detective-mode .wa-detective-global-card.is-expanded .wa-record-summary::-webkit-scrollbar-track{background:rgba(3,18,28,.8);border-radius:8px}
 #detective-mode .wa-detective-global-card.is-expanded .wa-record-summary::-webkit-scrollbar-thumb{background:#399bb4;border-radius:8px}
+
+
+/* DETECTIVE MODE — ZOOMABLE CANVAS */
+#detective-mode .wa-detective-global-board{position:relative!important;overflow:hidden!important;isolation:isolate}
+#detective-mode .wa-detective-zoom-layer{position:absolute;inset:0;transform-origin:50% 50%;will-change:transform}
+#detective-mode .wa-detective-zoom-layer>.wa-detective-global-lines,
+#detective-mode .wa-detective-zoom-layer>.wa-detective-global-nodes{position:absolute;inset:0;width:100%;height:100%}
+#detective-mode .wa-detective-zoom-controls{display:inline-flex;align-items:center;gap:5px;margin-left:auto}
+#detective-mode .wa-detective-zoom-controls button{min-width:30px;height:28px;padding:3px 8px;border:1px solid rgba(67,190,218,.5);border-radius:4px;background:rgba(4,26,38,.9);color:#bcecf5;font-size:12px;cursor:pointer}
+#detective-mode .wa-detective-zoom-controls button:hover{background:#10445a;border-color:#64d9ef}
+#detective-mode .wa-detective-zoom-controls span{min-width:42px;text-align:center;color:#8dcbd9;font-size:10px;font-variant-numeric:tabular-nums}
+#detective-mode .wa-detective-global-card{user-select:none}
+#detective-mode .wa-detective-global-card.is-expanded{user-select:text}
+@media(max-width:600px){#detective-mode .wa-detective-zoom-controls{margin-left:0}}

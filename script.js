@@ -5505,7 +5505,7 @@ function renderCaseNetwork(){
 (function(){
  "use strict";
  const C="detective_boards", M="detective_board_media";
- let boards=[],active=null,items=[],connections=[],media=[],library=[],timer=null,loading=false,connectMode=false,connectFrom=null,dragLine=null,localMode=false;
+ let boards=[],active=null,items=[],connections=[],media=[],library=[],timer=null,loading=false,connectMode=false,connectFrom=null,dragLine=null,localMode=false,boardZoom=1;
  const LOCAL_KEY="wayne_detective_local_boards_v1";
  function readLocalBoards(){try{return JSON.parse(localStorage.getItem(LOCAL_KEY)||"[]");}catch(_){return [];}}
  function writeLocalBoards(){try{localStorage.setItem(LOCAL_KEY,JSON.stringify(boards.filter(b=>b.local)));}catch(e){status("ЛОКАЛЬНОЕ СОХРАНЕНИЕ НЕ УДАЛОСЬ",true);}}
@@ -5585,8 +5585,8 @@ function renderCaseNetwork(){
     const board=$("detective-global-board"),rect=board.getBoundingClientRect();
     const ghost=document.createElementNS("http://www.w3.org/2000/svg","path");
     const svg=board.querySelector("svg");svg.appendChild(ghost);ghost.setAttribute("class","wa-detective-ghost-line");
-    const start=card.getBoundingClientRect(),sx=start.left+start.width/2-rect.left,sy=start.top+start.height/2-rect.top;
-    const move=ev=>{const x=ev.clientX-rect.left,y=ev.clientY-rect.top;ghost.setAttribute("d",`M${sx},${sy} L${x},${y}`);};
+    const start=card.getBoundingClientRect(),sx=(start.left+start.width/2-rect.left)/boardZoom,sy=(start.top+start.height/2-rect.top)/boardZoom;
+    const move=ev=>{const x=(ev.clientX-rect.left)/boardZoom,y=(ev.clientY-rect.top)/boardZoom;ghost.setAttribute("d",`M${sx},${sy} L${x},${y}`);};
     const up=ev=>{
       document.removeEventListener("pointermove",move);document.removeEventListener("pointerup",up);
       ghost.remove();
@@ -5604,17 +5604,24 @@ function renderCaseNetwork(){
     if(e.target.closest(".wa-card-remove")){
       e.stopPropagation();items=items.filter(x=>x.uid!==item.uid);
       connections=connections.filter(c=>c.a!==item.uid&&c.b!==item.uid);
-      renderBoard();queue();return;
+      renderBoard();queue();
     }
-    if(item.type==="record"){card.classList.toggle("is-expanded");const body=card.querySelector(".wa-record-summary");if(body)body.remove();else{const summary=document.createElement("p");summary.className="wa-record-summary";summary.textContent=item.summary||"Краткое описание в этой записи не найдено. Открой карточку исходной записи в архиве, чтобы проверить её содержание.";card.appendChild(summary);}}
+  });
+  card.addEventListener("dblclick",e=>{
+    if(e.target.closest("button")||item.type!=="record")return;
+    e.preventDefault();
+    card.classList.toggle("is-expanded");
+    const body=card.querySelector(".wa-record-summary");
+    if(body)body.remove();
+    else{const summary=document.createElement("p");summary.className="wa-record-summary";summary.textContent=item.summary||"Краткое описание в этой записи не найдено.";card.appendChild(summary);}
   });
   card.addEventListener("pointerdown",e=>{
     if(e.target.closest("button"))return;
     const board=$("detective-global-board"),rect=board.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,l=pos.x,t=pos.y;
     card.setPointerCapture(e.pointerId);
     const move=ev=>{
-      const x=Math.max(1,Math.min(94,l+(ev.clientX-sx)/Math.max(1,rect.width)*100));
-      const y=Math.max(1,Math.min(90,t+(ev.clientY-sy)/Math.max(1,rect.height)*100));
+      const x=Math.max(1,Math.min(94,l+(ev.clientX-sx)/Math.max(1,rect.width)/boardZoom*100));
+      const y=Math.max(1,Math.min(90,t+(ev.clientY-sy)/Math.max(1,rect.height)/boardZoom*100));
       card.style.left=x+"%";card.style.top=y+"%";item.position={x,y};drawLines();
     };
     const up=()=>{card.removeEventListener("pointermove",move);card.removeEventListener("pointerup",up);card.removeEventListener("pointercancel",up);queue();};
@@ -5628,7 +5635,7 @@ function renderCaseNetwork(){
   const point=(uid,side)=>{
     const card=host.querySelector(`[data-uid="${CSS.escape(uid)}"]`);if(!card)return null;
     const cr=card.getBoundingClientRect();
-    return {x:cr.left+cr.width/2-r.left,y:cr.top+cr.height/2-r.top};
+    return {x:(cr.left+cr.width/2-r.left)/boardZoom,y:(cr.top+cr.height/2-r.top)/boardZoom};
   };
   connections.forEach((c,index)=>{
     const a=point(c.a),b=point(c.b);if(!a||!b)return;
@@ -5642,7 +5649,7 @@ function renderCaseNetwork(){
       handle.setAttribute("class","wa-line-endpoint");handle.setAttribute("tabindex","0");
       handle.addEventListener("pointerdown",e=>{
         e.preventDefault();e.stopPropagation();handle.setPointerCapture(e.pointerId);
-        const move=ev=>{const nr=host.getBoundingClientRect(),nx=Math.max(0,Math.min(100,(ev.clientX-nr.left)/nr.width*100)),ny=Math.max(0,Math.min(100,(ev.clientY-nr.top)/nr.height*100));c[end+"x"]=nx;c[end+"y"]=ny;drawLines();};
+        const move=ev=>{const nr=host.getBoundingClientRect(),nx=Math.max(0,Math.min(100,(ev.clientX-nr.left)/nr.width*100)),ny=Math.max(0,Math.min(100,(ev.clientY-nr.top)/nr.height*100));c[end+"x"]=nx/boardZoom;c[end+"y"]=ny/boardZoom;drawLines();};
         const up=()=>{handle.removeEventListener("pointermove",move);handle.removeEventListener("pointerup",up);handle.removeEventListener("pointercancel",up);queue();};
         handle.addEventListener("pointermove",move);handle.addEventListener("pointerup",up);handle.addEventListener("pointercancel",up);
       });
@@ -5650,12 +5657,14 @@ function renderCaseNetwork(){
     });
   });
  }
- function renderBoard(){const host=$("detective-global-board");if(!host)return;$("detective-board-count").textContent=`${items.length} ЭЛЕМЕНТОВ`;host.innerHTML='<svg class="wa-detective-global-lines" aria-hidden="true"></svg><div class="wa-detective-global-nodes"></div>';const nodes=host.querySelector(".wa-detective-global-nodes");if(!items.length){nodes.innerHTML='<div class="wa-detective-empty"><span>⌘</span><b>ДОСКА ПОКА ПУСТА</b><p>Добавь записи из библиотеки или создай стикер.</p></div>';return;}items.forEach((it,i)=>nodes.appendChild(makeCard(it,i)));drawLines();renderLibrary();}
+ function renderBoard(){const host=$("detective-global-board");if(!host)return;$("detective-board-count").textContent=`${items.length} ЭЛЕМЕНТОВ`;host.innerHTML='<div class="wa-detective-zoom-layer"><svg class="wa-detective-global-lines" aria-hidden="true"></svg><div class="wa-detective-global-nodes"></div></div>';const layer=host.querySelector(".wa-detective-zoom-layer"),nodes=host.querySelector(".wa-detective-global-nodes");layer.style.transform=`scale(${boardZoom})`;if(!items.length){nodes.innerHTML='<div class="wa-detective-empty"><span>⌘</span><b>ДОСКА ПОКА ПУСТА</b><p>Добавь записи из библиотеки или создай стикер.</p></div>';drawLines();renderLibrary();return;}items.forEach((it,i)=>nodes.appendChild(makeCard(it,i)));drawLines();renderLibrary();}
  async function addSticker(){const text=$("detective-sticker-text").value.trim(),file=$("detective-sticker-image").files[0];if(!text&&!file){status("ДОБАВЬ ТЕКСТ ИЛИ ФОТО",true);return;}if(!active)return;let mediaId=null;if(file){try{const rec=await pb.collection(M).create({board:active,caption:text,image:file,created_by:userId()});mediaId=rec.id;media.push(rec);}catch(e){status("НЕ УДАЛОСЬ ЗАГРУЗИТЬ ФОТО · ПРОВЕРЬ КОЛЛЕКЦИЮ ВЛОЖЕНИЙ",true);console.error(e);return;}}items.push({type:"sticker",uid:"sticker-"+Date.now(),text,mediaId,position:{x:22+(items.length%3)*25,y:18+Math.floor(items.length/3)*24}});$("detective-sticker-text").value="";$("detective-sticker-image").value="";renderBoard();queue();}
  async function newBoard(){const name=prompt("Название новой доски расследования:",`Расследование ${boards.length+1}`);if(!name?.trim())return;if(localMode||!pb?.authStore?.isValid){const b={id:"local-"+Date.now(),board_key:"local-"+Date.now(),board_name:name.trim().slice(0,100),items_json:"[]",connections_json:"[]",local:true};boards.push(b);active=b.id;writeLocalBoards();renderBoardPicker();await loadBoard(active);return;}try{const b=await pb.collection(C).create({board_key:"board-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),board_name:name.trim().slice(0,100),items_json:"[]",connections_json:"[]",created_by:userId(),updated_by:userId()});boards.push(b);active=b.id;renderBoardPicker();await loadBoard(active);}catch(e){status("НЕ УДАЛОСЬ СОЗДАТЬ ДОСКУ · ПРОВЕРЬ ПРАВА POCKETBASE",true);console.error(e);}}
  async function init(){if(!$("detective-mode"))return;
   const tools=$("detective-connect-mode")?.parentElement;
+  if(tools&&!$("detective-zoom-controls")){const z=document.createElement("div");z.id="detective-zoom-controls";z.className="wa-detective-zoom-controls";z.innerHTML='<button type="button" data-zoom="out" aria-label="Отдалить">−</button><span id="detective-zoom-value">100%</span><button type="button" data-zoom="in" aria-label="Приблизить">＋</button><button type="button" data-zoom="reset">СБРОС</button>';tools.appendChild(z);z.addEventListener("click",e=>{const b=e.target.closest("button[data-zoom]");if(!b)return;const act=b.dataset.zoom;if(act==="in")boardZoom=Math.min(2.2,+(boardZoom+.1).toFixed(2));else if(act==="out")boardZoom=Math.max(.5,+(boardZoom-.1).toFixed(2));else boardZoom=1;const layer=$("detective-global-board")?.querySelector(".wa-detective-zoom-layer");if(layer)layer.style.transform=`scale(${boardZoom})`;const v=$("detective-zoom-value");if(v)v.textContent=`${Math.round(boardZoom*100)}%`;drawLines();});}
   if(tools&&!$("detective-canvas-add-sticker")){const b=document.createElement("button");b.type="button";b.id="detective-canvas-add-sticker";b.className="text-action";b.textContent="＋ СТИКЕР";b.addEventListener("click",openCanvasStickerComposer);tools.prepend(b);}
+$("detective-global-board")?.addEventListener("wheel",e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();boardZoom=Math.max(.5,Math.min(2.2,+(boardZoom+(e.deltaY<0?.08:-.08)).toFixed(2)));const layer=$("detective-global-board")?.querySelector(".wa-detective-zoom-layer");if(layer)layer.style.transform=`scale(${boardZoom})`;const v=$("detective-zoom-value");if(v)v.textContent=`${Math.round(boardZoom*100)}%`;drawLines();},{passive:false});
 $("detective-library-search")?.addEventListener("input",renderLibrary);$("detective-library-category")?.addEventListener("change",renderLibrary);$("detective-add-selected")?.addEventListener("click",addSelected);$("detective-add-sticker")?.addEventListener("click",addSticker);$("detective-new-board")?.addEventListener("click",newBoard);$("detective-board-select")?.addEventListener("change",e=>loadBoard(e.target.value));$("detective-connect-mode")?.addEventListener("click",()=>{connectMode=!connectMode;connectFrom=null;$("detective-connect-mode").classList.toggle("active",connectMode);$("detective-connect-hint").hidden=!connectMode;$("detective-connect-hint").textContent="Потяни значок ＋ на карточке к другой карточке, чтобы провести нить.";});$("detective-clear-board")?.addEventListener("click",()=>{if(!confirm("Очистить только текущую доску? Другие доски и исходные записи останутся."))return;items=[];connections=[];renderBoard();queue();});document.addEventListener("click",e=>{if(e.target.closest('.nav-button[data-tab="detective-mode"]'))setTimeout(()=>{refreshLibrary();loadBoards();},180);});try{pb.collection(C).subscribe("*",ev=>{if(ev.record?.id===active&&ev.record.updated_by!==userId()){items=parse(ev.record.items_json);connections=parse(ev.record.connections_json);renderBoard();status("ДОСКА ОБНОВЛЕНА КОМАНДОЙ");}});}catch(e){console.warn(e);}refreshLibrary();await loadBoards();}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();window.refreshWayneDetectiveMode=()=>{refreshLibrary();loadBoards();};
 })();
