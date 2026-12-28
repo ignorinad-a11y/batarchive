@@ -4350,8 +4350,8 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
 }
 
 /* SCREENSHOT-BASED ARKHAM KNIGHT MAP REPLACEMENT */
-#gotham-map.gotham-screenshot-atlas{width:100%;height:auto;max-height:76vh;min-height:420px;background:#020b12;display:block;touch-action:none;cursor:grab}
-#gotham-map.gotham-screenshot-atlas .screenshot-map-caption{font:700 24px Arial,sans-serif;letter-spacing:5px;text-anchor:middle;fill:#d7f6ff;paint-order:stroke;stroke:#03111a;stroke-width:6px;opacity:.92;pointer-events:none}
-#gotham-map.gotham-screenshot-atlas .screenshot-map-hotspot{fill:transparent;stroke:transparent;pointer-events:all;cursor:crosshair}
+
+
+
 .gotham-vector-map-controls{flex-wrap:wrap}
-@media(max-width:700px){#gotham-map.gotham-screenshot-atlas{min-height:280px;max-height:62vh}.gotham-vector-map-controls{justify-content:flex-start}.gotham-vector-map-controls .gotham-live-indicator{width:100%}}
+@media(max-width:700px){.gotham-vector-map-controls{justify-content:flex-start}.gotham-vector-map-controls .gotham-live-indicator{width:100%}}
