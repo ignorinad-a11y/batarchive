@@ -5505,17 +5505,23 @@ function renderCaseNetwork(){
 (function(){
  "use strict";
  const C="detective_boards", M="detective_board_media";
- let boards=[],active=null,items=[],connections=[],media=[],library=[],timer=null,loading=false,connectMode=false,connectFrom=null,dragLine=null;
+ let boards=[],active=null,items=[],connections=[],media=[],library=[],timer=null,loading=false,connectMode=false,connectFrom=null,dragLine=null,localMode=false;
+ const LOCAL_KEY="wayne_detective_local_boards_v1";
+ function readLocalBoards(){try{return JSON.parse(localStorage.getItem(LOCAL_KEY)||"[]");}catch(_){return [];}}
+ function writeLocalBoards(){try{localStorage.setItem(LOCAL_KEY,JSON.stringify(boards.filter(b=>b.local)));}catch(e){status("ЛОКАЛЬНОЕ СОХРАНЕНИЕ НЕ УДАЛОСЬ",true);}}
+ function currentLocal(){return !!boards.find(b=>b.id===active)?.local;}
+ function persistLocal(){const b=boards.find(x=>x.id===active);if(!b)return;b.items_json=JSON.stringify(items);b.connections_json=JSON.stringify(connections);b.updated=new Date().toISOString();writeLocalBoards();status("СОХРАНЕНО В ЭТОМ БРАУЗЕРЕ · POCKETBASE НЕ ПОДКЛЮЧЁН");}
  const $=id=>document.getElementById(id), esc=v=>typeof escapeHTML==="function"?escapeHTML(String(v??"")):String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const key=x=>`${x.key}|${x.id}`;
  function status(s,bad=false){const e=$("detective-sync-state");if(e){e.textContent=s;e.style.color=bad?"#ff8b91":"#63d6eb";}}
  function userId(){return window.currentAuthRecord?.id||window.pb?.authStore?.model?.id||"";}
  function parse(v){try{let x=typeof v==="string"?JSON.parse(v):v;return Array.isArray(x)?x.map((v,i)=>({...v,type:v.type||"record",uid:v.uid||((v.key&&v.id)?"rec-"+v.key+"|"+v.id:"legacy-"+i)})):[];}catch(_){return [];}}
- function lib(){try{return typeof waGetLinkableItems==="function"?waGetLinkableItems().filter(x=>x?.key&&x?.id&&x?.record).map(x=>({type:"record",key:String(x.key),id:String(x.id),title:String(x.title||"Без названия"),label:String(x.label||x.key)})):[];}catch(e){console.warn(e);return [];}}
- async function loadBoards(){if(!pb?.authStore?.isValid){status("ТРЕБУЕТСЯ ВХОД В СИСТЕМУ",true);return;}try{boards=await pb.collection(C).getFullList({sort:"created"});if(!boards.length){const uid=userId();const b=await pb.collection(C).create({board_key:"board-"+Date.now(),board_name:"Основная доска",items_json:"[]",connections_json:"[]",created_by:uid,updated_by:uid});boards=[b];}if(!active||!boards.some(b=>b.id===active))active=boards[0].id;renderBoardPicker();await loadBoard(active);}catch(e){status("НЕ УДАЛОСЬ ЗАГРУЗИТЬ ДОСКИ · ПРОВЕРЬ СХЕМУ POCKETBASE",true);console.error("Detective boards",e);}}
- async function loadBoard(id){const b=boards.find(x=>x.id===id);if(!b)return;loading=true;try{const fresh=await pb.collection(C).getOne(id);active=id;items=parse(fresh.items_json);connections=parse(fresh.connections_json);$("detective-current-board-name").textContent=fresh.board_name||"РАБОЧЕЕ ПОЛЕ";try{media=await pb.collection(M).getFullList({filter:`board="${id}"`,sort:"created"});}catch(_){media=[];}status("ДОСКА СИНХРОНИЗИРОВАНА");}catch(e){status("ОШИБКА ЗАГРУЗКИ ДОСКИ",true);console.error(e);}finally{loading=false;renderBoard();}}
+ function recordSummary(r){if(!r||typeof r!=="object")return "";const keys=["summary","description","essence","content","details","body","text","notes","purpose","objective","brief","report","comment"];for(const k of keys){const v=r[k];if(typeof v==="string"&&v.trim().length>20)return v.trim().slice(0,700);}const parts=Object.entries(r).filter(([k,v])=>!["id","created","updated","collectionId","collectionName","expand","user","created_by","updated_by"].includes(k)&&typeof v==="string"&&v.trim().length>35).map(([k,v])=>`${k}: ${v.trim()}`);return (parts[0]||[]).length?parts[0].slice(0,700):"";}
+ function lib(){try{return typeof waGetLinkableItems==="function"?waGetLinkableItems().filter(x=>x?.key&&x?.id&&x?.record).map(x=>({type:"record",key:String(x.key),id:String(x.id),title:String(x.title||"Без названия"),label:String(x.label||x.key),summary:recordSummary(x.record)})):[];}catch(e){console.warn(e);return [];}}
+ async function loadBoards(){if(!pb?.authStore?.isValid){status("ТРЕБУЕТСЯ ВХОД В СИСТЕМУ",true);return;}try{boards=await pb.collection(C).getFullList({sort:"created"});if(!boards.length){const uid=userId();const b=await pb.collection(C).create({board_key:"board-"+Date.now(),board_name:"Основная доска",items_json:"[]",connections_json:"[]",created_by:uid,updated_by:uid});boards=[b];}if(!active||!boards.some(b=>b.id===active))active=boards[0].id;renderBoardPicker();await loadBoard(active);}catch(e){console.error("Detective boards",e);localMode=true;const saved=readLocalBoards();boards=saved.length?saved:[{id:"local-main",board_key:"local-main",board_name:"Локальная доска",items_json:JSON.stringify(items),connections_json:JSON.stringify(connections),local:true}];if(!active||!boards.some(b=>b.id===active))active=boards[0].id;renderBoardPicker();await loadBoard(active);status("POCKETBASE НЕ НАСТРОЕН · ДОСКИ СОХРАНЯЮТСЯ ТОЛЬКО В ЭТОМ БРАУЗЕРЕ",true);}}
+ async function loadBoard(id){const b=boards.find(x=>x.id===id);if(!b)return;if(b.local){active=id;items=parse(b.items_json);connections=parse(b.connections_json);media=[];$("detective-current-board-name").textContent=b.board_name||"ЛОКАЛЬНАЯ ДОСКА";loading=false;renderBoard();status("ЛОКАЛЬНАЯ ДОСКА · НЕТ СИНХРОНИЗАЦИИ");return;}loading=true;try{const fresh=await pb.collection(C).getOne(id);active=id;items=parse(fresh.items_json);connections=parse(fresh.connections_json);$("detective-current-board-name").textContent=fresh.board_name||"РАБОЧЕЕ ПОЛЕ";try{media=await pb.collection(M).getFullList({filter:`board="${id}"`,sort:"created"});}catch(_){media=[];}status("ДОСКА СИНХРОНИЗИРОВАНА");}catch(e){status("ОШИБКА ЗАГРУЗКИ ДОСКИ",true);console.error(e);}finally{loading=false;renderBoard();}}
  function renderBoardPicker(){const s=$("detective-board-select");if(!s)return;s.innerHTML=boards.map(b=>`<option value="${esc(b.id)}" ${b.id===active?"selected":""}>${esc(b.board_name||"Без названия")}</option>`).join("");}
- async function save(){if(loading||!active||!pb?.authStore?.isValid)return;status("СОХРАНЕНИЕ…");try{await pb.collection(C).update(active,{items_json:JSON.stringify(items),connections_json:JSON.stringify(connections),updated_by:userId()});status("СОХРАНЕНО · ОБЩАЯ ДОСКА");}catch(e){status("ОШИБКА СОХРАНЕНИЯ · ПРОВЕРЬ POCKETBASE",true);console.error(e);}}
+ async function save(){if(loading||!active)return;if(currentLocal()){persistLocal();return;}if(!pb?.authStore?.isValid){persistLocal();return;}status("СОХРАНЕНИЕ…");try{await pb.collection(C).update(active,{items_json:JSON.stringify(items),connections_json:JSON.stringify(connections),updated_by:userId()});status("СОХРАНЕНО · ОБЩАЯ ДОСКА");}catch(e){status("ОШИБКА СОХРАНЕНИЯ · ПРОВЕРЬ POCKETBASE",true);console.error(e);}}
  function queue(){clearTimeout(timer);timer=setTimeout(save,450);}
  function refreshLibrary(){library=lib();const sel=$("detective-library-category"),old=sel?.value||"";if(sel){const cats=[...new Map(library.map(x=>[x.key,x.label]))];sel.innerHTML='<option value="">ВСЕ РАЗДЕЛЫ</option>'+cats.map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join("");if(cats.some(x=>x[0]===old))sel.value=old;}renderLibrary();}
  function renderLibrary(){const host=$("detective-library-list");if(!host)return;const q=($("detective-library-search")?.value||"").toLocaleLowerCase("ru"),cat=$("detective-library-category")?.value||"",added=new Set(items.filter(x=>x.type==="record").map(key));const rows=library.filter(x=>(!cat||x.key===cat)&&(!q||`${x.title} ${x.label} ${x.id}`.toLocaleLowerCase("ru").includes(q)));host.innerHTML=rows.map(x=>{const done=added.has(key(x));return `<label class="wa-detective-library-item${done?" is-added":""}"><input type="checkbox" value="${esc(key(x))}" ${done?"disabled":""}><span><small>${esc(x.label)}</small><b>${esc(x.title)}</b><i>${done?"УЖЕ НА ДОСКЕ":esc(x.id)}</i></span></label>`;}).join("")||'<p class="empty-state">Записи не найдены.</p>';}
@@ -5529,11 +5535,17 @@ function renderCaseNetwork(){
   panel.querySelector(".wa-composer-create").addEventListener("click",async()=>{
     const text=panel.querySelector("textarea").value.trim(),file=panel.querySelector('input[type="file"]').files[0];
     if(!text&&!file){status("ДОБАВЬ ТЕКСТ ИЛИ ФОТО",true);return;}
-    if(!active)return;
-    let mediaId=null;
-    if(file){try{const rec=await pb.collection(M).create({board:active,caption:text,image:file,created_by:userId()});mediaId=rec.id;media.push(rec);}
-      catch(e){status("НЕ УДАЛОСЬ ЗАГРУЗИТЬ ФОТО · ПРОВЕРЬ POCKETBASE",true);console.error(e);return;}}
-    items.push({type:"sticker",uid:"sticker-"+Date.now(),text,mediaId,position:{x:22+(items.length%3)*23,y:16+(Math.floor(items.length/3)%3)*22}});
+    if(!active){localMode=true;boards=[{id:"local-main",board_key:"local-main",board_name:"Локальная доска",items_json:"[]",connections_json:"[]",local:true}];active=boards[0].id;renderBoardPicker();}
+    let mediaId=null,imageData=null;
+    if(file){
+      if(!currentLocal()&&pb?.authStore?.isValid){
+        try{const rec=await pb.collection(M).create({board:active,caption:text,image:file,created_by:userId()});mediaId=rec.id;media.push(rec);}
+        catch(e){status("НЕ УДАЛОСЬ ЗАГРУЗИТЬ ФОТО В POCKETBASE · СОХРАНЯЮ ЛОКАЛЬНО",true);console.warn(e);imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});}
+      }else{
+        imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+      }
+    }
+    items.push({type:"sticker",uid:"sticker-"+Date.now(),text,mediaId,imageData,position:{x:22+(items.length%3)*23,y:16+(Math.floor(items.length/3)%3)*22}});
     panel.remove();renderBoard();queue();
   });
  }
@@ -5554,7 +5566,7 @@ function renderCaseNetwork(){
     const pin=document.createElement("span");pin.textContent="WAYNE ARCHIVE";
     bar.append(title,pin,remove);card.appendChild(bar);
     const m=media.find(x=>x.id===item.mediaId);
-    if(m?.image&&pb?.files?.getURL){const image=document.createElement("img");image.className="wa-sticker-image";image.src=pb.files.getURL(m,m.image);image.alt="Изображение в заметке";card.appendChild(image);}
+    if(item.imageData||m?.image&&pb?.files?.getURL){const image=document.createElement("img");image.className="wa-sticker-image";image.src=item.imageData||(pb.files.getURL(m,m.image));image.alt="Изображение в заметке";card.appendChild(image);}
     if(item.text){const body=document.createElement("p");body.className="wa-sticker-body";body.textContent=item.text;card.appendChild(body);}
     if(!item.text&&!m) {const body=document.createElement("p");body.className="wa-sticker-body";body.textContent="Пустая заметка";card.appendChild(body);}
   }else{
@@ -5594,7 +5606,7 @@ function renderCaseNetwork(){
       connections=connections.filter(c=>c.a!==item.uid&&c.b!==item.uid);
       renderBoard();queue();return;
     }
-    if(item.type==="record"&&typeof openLinkedRecord==="function")openLinkedRecord(item.key,item.id);
+    if(item.type==="record"){card.classList.toggle("is-expanded");const body=card.querySelector(".wa-record-summary");if(body)body.remove();else{const summary=document.createElement("p");summary.className="wa-record-summary";summary.textContent=item.summary||"Краткое описание в этой записи не найдено. Открой карточку исходной записи в архиве, чтобы проверить её содержание.";card.appendChild(summary);}}
   });
   card.addEventListener("pointerdown",e=>{
     if(e.target.closest("button"))return;
@@ -5640,7 +5652,7 @@ function renderCaseNetwork(){
  }
  function renderBoard(){const host=$("detective-global-board");if(!host)return;$("detective-board-count").textContent=`${items.length} ЭЛЕМЕНТОВ`;host.innerHTML='<svg class="wa-detective-global-lines" aria-hidden="true"></svg><div class="wa-detective-global-nodes"></div>';const nodes=host.querySelector(".wa-detective-global-nodes");if(!items.length){nodes.innerHTML='<div class="wa-detective-empty"><span>⌘</span><b>ДОСКА ПОКА ПУСТА</b><p>Добавь записи из библиотеки или создай стикер.</p></div>';return;}items.forEach((it,i)=>nodes.appendChild(makeCard(it,i)));drawLines();renderLibrary();}
  async function addSticker(){const text=$("detective-sticker-text").value.trim(),file=$("detective-sticker-image").files[0];if(!text&&!file){status("ДОБАВЬ ТЕКСТ ИЛИ ФОТО",true);return;}if(!active)return;let mediaId=null;if(file){try{const rec=await pb.collection(M).create({board:active,caption:text,image:file,created_by:userId()});mediaId=rec.id;media.push(rec);}catch(e){status("НЕ УДАЛОСЬ ЗАГРУЗИТЬ ФОТО · ПРОВЕРЬ КОЛЛЕКЦИЮ ВЛОЖЕНИЙ",true);console.error(e);return;}}items.push({type:"sticker",uid:"sticker-"+Date.now(),text,mediaId,position:{x:22+(items.length%3)*25,y:18+Math.floor(items.length/3)*24}});$("detective-sticker-text").value="";$("detective-sticker-image").value="";renderBoard();queue();}
- async function newBoard(){const name=prompt("Название новой доски расследования:",`Расследование ${boards.length+1}`);if(!name?.trim())return;try{const b=await pb.collection(C).create({board_key:"board-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),board_name:name.trim().slice(0,100),items_json:"[]",connections_json:"[]",created_by:userId(),updated_by:userId()});boards.push(b);active=b.id;renderBoardPicker();await loadBoard(active);}catch(e){status("НЕ УДАЛОСЬ СОЗДАТЬ ДОСКУ · ПРОВЕРЬ ПРАВА POCKETBASE",true);console.error(e);}}
+ async function newBoard(){const name=prompt("Название новой доски расследования:",`Расследование ${boards.length+1}`);if(!name?.trim())return;if(localMode||!pb?.authStore?.isValid){const b={id:"local-"+Date.now(),board_key:"local-"+Date.now(),board_name:name.trim().slice(0,100),items_json:"[]",connections_json:"[]",local:true};boards.push(b);active=b.id;writeLocalBoards();renderBoardPicker();await loadBoard(active);return;}try{const b=await pb.collection(C).create({board_key:"board-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),board_name:name.trim().slice(0,100),items_json:"[]",connections_json:"[]",created_by:userId(),updated_by:userId()});boards.push(b);active=b.id;renderBoardPicker();await loadBoard(active);}catch(e){status("НЕ УДАЛОСЬ СОЗДАТЬ ДОСКУ · ПРОВЕРЬ ПРАВА POCKETBASE",true);console.error(e);}}
  async function init(){if(!$("detective-mode"))return;
   const tools=$("detective-connect-mode")?.parentElement;
   if(tools&&!$("detective-canvas-add-sticker")){const b=document.createElement("button");b.type="button";b.id="detective-canvas-add-sticker";b.className="text-action";b.textContent="＋ СТИКЕР";b.addEventListener("click",openCanvasStickerComposer);tools.prepend(b);}

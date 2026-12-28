@@ -4146,3 +4146,10 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
 #detective-mode .wa-detective-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #detective-mode #detective-canvas-add-sticker{border:1px solid rgba(197,166,95,.65);border-radius:4px;padding:7px 10px;color:#f0d28e;background:rgba(95,73,35,.18);cursor:pointer}
 #detective-mode #detective-canvas-add-sticker:hover{background:rgba(95,73,35,.38)}
+
+
+/* DETECTIVE MODE — INLINE RECORD SUMMARIES */
+#detective-mode .wa-detective-global-card.is-expanded{width:clamp(220px,30%,340px)!important;z-index:8;box-shadow:0 12px 34px rgba(0,0,0,.58),0 0 0 1px rgba(76,207,230,.32)}
+#detective-mode .wa-record-summary{width:100%;box-sizing:border-box;margin:6px 0 0;padding:9px 10px;border-top:1px solid rgba(74,180,211,.35);color:#c3dce5;font-size:10px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto}
+#detective-mode .wa-detective-global-card.is-expanded>span{display:none}
+#detective-mode #detective-sync-state{white-space:normal}
