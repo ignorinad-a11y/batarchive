@@ -4261,3 +4261,23 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
 #detective-mode .wa-detective-global-card{user-select:none}
 #detective-mode .wa-detective-global-card.is-expanded{user-select:text}
 @media(max-width:600px){#detective-mode .wa-detective-zoom-controls{margin-left:0}}
+
+
+/* DETECTIVE MODE — PAN / INFINITE WORKSPACE */
+#detective-mode .wa-detective-global-board{
+  position:relative!important;
+  overflow:hidden!important;
+  cursor:grab;
+  touch-action:none;
+}
+#detective-mode .wa-detective-global-board.is-panning{cursor:grabbing!important}
+#detective-mode .wa-detective-zoom-layer{
+  position:absolute!important;
+  inset:0!important;
+  transform-origin:0 0!important;
+  overflow:visible!important;
+}
+#detective-mode .wa-detective-global-nodes{overflow:visible!important}
+#detective-mode .wa-detective-global-card{cursor:grab!important}
+#detective-mode .wa-detective-global-card:active{cursor:grabbing!important}
+#detective-mode .wa-detective-global-board .wa-detective-empty{pointer-events:none}
