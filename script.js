@@ -4537,7 +4537,11 @@ const WA_LINKABLE = {
   profiles:{label:"Досье персонажа",tab:"profiles"},
   users:{label:"Пользователь команды",tab:"contacts"},
   cameras:{label:"Камера Готэма",tab:"cameras"},
-  equipment:{label:"Оснащение Wayne Tech",tab:"equipment"}
+  equipment:{label:"Оснащение Wayne Tech",tab:"equipment"},
+  characterDossiers:{label:"Персонажи · Досье",tab:"character-profiles"},
+  teamUsers:{label:"Контакты команды",tab:"contacts"},
+  protocols:{label:"Операционные протоколы",tab:"protocols"},
+  activity:{label:"Журнал активности",tab:"activity"}
 };
 function waExpansionWarn(key,error){
   if(waExpansionWarnings.has(key))return;
@@ -4762,40 +4766,71 @@ async function waAutoLinkAllRecords(){
 function waRecordTitle(record){
   return record?.title||record?.name||record?.person||record?.vehicleName||record?.alias||"Запись без названия";
 }
+// Data adapters for every current data-bearing tab. The tab list itself is read
+// from the live navigation, so newly added tabs are discovered automatically.
+const WA_TAB_DATA_SOURCES = {
+  "archives":{key:"archives",label:"Архив",get:()=>state.archives||[]},
+  "operations":{key:"operations",label:"Операции",get:()=>state.operations||[]},
+  "investigations":{key:"investigations",label:"Расследования",get:()=>state.investigations||[]},
+  "evidence":{key:"evidence",label:"Доказательства",get:()=>state.evidence||[]},
+  "notes":{key:"notes",label:"Заметки",get:()=>state.notes||[]},
+  "secret":{key:"secrets",label:"Секретные файлы",get:()=>state.secrets||[]},
+  "medical":{key:"medical",label:"Медицинский архив",get:()=>state.medical||[]},
+  "alerts":{key:"alerts",label:"Предупреждения",get:()=>state.alerts||[]},
+  "police":{key:"policeWave",label:"Полицейская волна",get:()=>state.policeWave||[]},
+  "patrols":{key:"patrols",label:"Патрульный журнал",get:()=>state.patrols||[]},
+  "lab":{key:"lab",label:"Wayne Tech",get:()=>state.lab||[]},
+  "map":{key:"locations",label:"Метки / карта",get:()=>Object.values(state.locations||{})},
+  "garage":{key:"vehicles",label:"Гараж Wayne · Транспорт",get:()=>waVehicles||[]},
+  "character-profiles":{key:"characterDossiers",label:"Персонажи · Досье",get:()=>characterProfiles||[]},
+  "profiles":{key:"profiles",label:"Личные профили · Каталог",get:()=>[...(allHeroes?.()||[]),...(allVillains?.()||[])]},
+  "contacts":{key:"teamUsers",label:"Контакты команды",get:()=>registeredUsers||[]},
+  "cameras":{key:"cameras",label:"Камеры Готэма",get:()=>GOTHAM_CAMERAS||[]},
+  "equipment":{key:"equipment",label:"Оснащение Wayne Tech",get:()=>equipment||[]},
+  "activity":{key:"activity",label:"Журнал активности",get:()=>state.activity||[]},
+  "protocols":{key:"protocols",label:"Операционные протоколы",get:()=>protocols||[]}
+};
+function waCurrentTabLabel(tabId){
+  const button=document.querySelector(`.nav-button[data-tab="${tabId}"]`);
+  return (button?.textContent||"").replace(/[⌂⌕▱⌁▣▧◉⌖◎⚡⚙♙♧☏↗▰✚▤◷⌘]/g,"").trim()||tabId;
+}
 function waGetLinkableItems(){
-  const output=[];
-  for(const [key,meta] of Object.entries(WA_LINKABLE)){
-    if(key==="secrets"&&!canAccessSecrets())continue;
-    if(key==="medical"&&!canAccessMedical())continue;
-    let rows=key==="vehicles"?waVehicles:key==="locations"?Object.values(state.locations||{}):
-      key==="users"?(registeredUsers||[]):key==="cameras"?(GOTHAM_CAMERAS||[]):key==="equipment"?(equipment||[]):(state[key]||[]);
-    if(!Array.isArray(rows))rows=[];
-    rows.forEach((record,index)=>{
-      const id=record?.id?String(record.id):(key==="equipment"?`equipment-${index}`:null);
-      if(!id)return;
-      output.push({key,id,title:record.name||record.title||record.person||record.alias||record.id||"Без названия",label:meta.label,record});
-    });
+  const output=[],seen=new Set();
+  const add=(key,label,record,index=0)=>{
+    if(!record||typeof record!=="object")return;
+    const id=record.id!==undefined&&record.id!==null?String(record.id):
+      (key==="equipment"?`equipment-${index}`:key==="protocols"?String(record.slug||record.code||record.title||index):null);
+    if(!id)return;
+    const dedupe=`${key}|${id}`;if(seen.has(dedupe))return;seen.add(dedupe);
+    const title=record.name||record.title||record.person||record.alias||record.display_name||record.codename||record.message||record.id||"Без названия";
+    output.push({key,id,title:String(title),label,record});
+  };
+  // Dynamic nav discovery: a new tab backed by state[tabId] becomes selectable
+  // automatically; known special modules use explicit adapters above.
+  const navTabs=[...document.querySelectorAll(".nav-button[data-tab]")].map(b=>b.dataset.tab);
+  for(const tabId of navTabs){
+    const adapter=WA_TAB_DATA_SOURCES[tabId];
+    if(adapter){
+      if(adapter.key==="secrets"&&!canAccessSecrets())continue;
+      if(adapter.key==="medical"&&!canAccessMedical())continue;
+      let rows=[];try{rows=adapter.get()||[]}catch(e){console.warn("Detective library adapter",tabId,e);}
+      if(!Array.isArray(rows))rows=Object.values(rows||{});
+      rows.forEach((record,index)=>add(adapter.key,adapter.label,record,index));
+      continue;
+    }
+    // Future modules using the common state model need no separate dropdown edit.
+    const dynamicRows=state?.[tabId];
+    if(Array.isArray(dynamicRows)){
+      dynamicRows.forEach((record,index)=>add(tabId,waCurrentTabLabel(tabId),record,index));
+    }else if(dynamicRows&&typeof dynamicRows==="object"){
+      Object.values(dynamicRows).forEach((record,index)=>add(tabId,waCurrentTabLabel(tabId),record,index));
+    }
   }
-  // Persisted records from the actual «Персонажи» tab (PocketBase character_profiles).
-  // These are separate from the built-in hero/villain reference catalogue below.
-  try{
-    (Array.isArray(characterProfiles)?characterProfiles:[]).forEach(record=>{
-      if(!record?.id)return;
-      output.push({
-        key:"profiles",
-        id:String(record.id),
-        title:String(record.name||record.alias||"Без имени"),
-        label:"Персонажи · Досье",
-        record
-      });
-    });
-  }catch(_){}
-  // Built-in character catalogue entries have virtual references derived from name.
-  try{
-    [...(allHeroes?.()||[]),...(allVillains?.()||[])].forEach(record=>{
-      if(record?.name)output.push({key:"profiles",id:`profile:${encodeURIComponent(record.name)}`,title:waRecordTitle(record),label:"Персонажи · Каталог",record});
-    });
-  }catch(_){}
+  // Existing expansion collections not represented by a sidebar tab.
+  (waVehicles||[]).forEach((r,i)=>add("vehicles","Гараж Wayne · Транспорт",r,i));
+  (registeredUsers||[]).forEach((r,i)=>add("teamUsers","Контакты команды",r,i));
+  (GOTHAM_CAMERAS||[]).forEach((r,i)=>add("cameras","Камеры Готэма",r,i));
+  (equipment||[]).forEach((r,i)=>add("equipment","Оснащение Wayne Tech",r,i));
   return output;
 }
 function waLinkOption(item){
@@ -4816,8 +4851,10 @@ function waResolveLinkedRecord(key,id){
     if(saved)return saved;
     try{const name=id.startsWith("profile:")?decodeURIComponent(id.slice(8)):id;return [...(allHeroes?.()||[]),...(allVillains?.()||[])].find(x=>x.id===id||x.name===name);}catch(_){return null;}
   }
-  if(key==="users")return (registeredUsers||[]).find(x=>x.id===id);
-  if(key==="cameras")return (GOTHAM_CAMERAS||[]).find(x=>x.id===id);
+  if(key==="users"||key==="teamUsers")return (registeredUsers||[]).find(x=>String(x.id)===String(id));
+  if(key==="characterDossiers")return (characterProfiles||[]).find(x=>String(x.id)===String(id));
+  if(key==="protocols")return (protocols||[]).find((x,i)=>String(x.id||x.slug||x.code||x.title||i)===String(id));
+  if(key==="cameras")return (GOTHAM_CAMERAS||[]).find(x=>String(x.id)===String(id));
   if(key==="equipment"){const index=Number(String(id).replace("equipment-",""));return (equipment||[])[index]||null;}
   return (state[key]||[]).find(x=>x.id===id);
 }
