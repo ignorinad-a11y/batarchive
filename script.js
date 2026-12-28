@@ -4776,10 +4776,24 @@ function waGetLinkableItems(){
       output.push({key,id,title:record.name||record.title||record.person||record.alias||record.id||"Без названия",label:meta.label,record});
     });
   }
-  // Character profiles have stable virtual references derived from their canonical name.
+  // Persisted records from the actual «Персонажи» tab (PocketBase character_profiles).
+  // These are separate from the built-in hero/villain reference catalogue below.
+  try{
+    (Array.isArray(characterProfiles)?characterProfiles:[]).forEach(record=>{
+      if(!record?.id)return;
+      output.push({
+        key:"profiles",
+        id:String(record.id),
+        title:String(record.name||record.alias||"Без имени"),
+        label:"Персонажи · Досье",
+        record
+      });
+    });
+  }catch(_){}
+  // Built-in character catalogue entries have virtual references derived from name.
   try{
     [...(allHeroes?.()||[]),...(allVillains?.()||[])].forEach(record=>{
-      if(record?.name)output.push({key:"profiles",id:`profile:${encodeURIComponent(record.name)}`,title:waRecordTitle(record),label:"Досье персонажа",record});
+      if(record?.name)output.push({key:"profiles",id:`profile:${encodeURIComponent(record.name)}`,title:waRecordTitle(record),label:"Персонажи · Каталог",record});
     });
   }catch(_){}
   return output;
@@ -4798,6 +4812,8 @@ function waResolveLinkedRecord(key,id){
   if(key==="vehicles")return waVehicles.find(x=>x.id===id);
   if(key==="locations")return Object.values(state.locations||{}).find(x=>x.id===id);
   if(key==="profiles"){
+    const saved=(Array.isArray(characterProfiles)?characterProfiles:[]).find(x=>String(x.id)===String(id));
+    if(saved)return saved;
     try{const name=id.startsWith("profile:")?decodeURIComponent(id.slice(8)):id;return [...(allHeroes?.()||[]),...(allVillains?.()||[])].find(x=>x.id===id||x.name===name);}catch(_){return null;}
   }
   if(key==="users")return (registeredUsers||[]).find(x=>x.id===id);
