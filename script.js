@@ -1007,6 +1007,13 @@ function openTab(tabName) {
     if (tabName === "lab") renderLab();
     if (tabName === "contacts") renderContactDirectory();
     if (tabName === "character-profiles") loadCharacterProfiles();
+    if (tabName === "detective-mode") {
+        if (pb?.authStore?.isValid) {
+            loadCharacterProfiles().then(() => window.WARefreshDetectiveLibrary?.());
+        } else {
+            window.WARefreshDetectiveLibrary?.();
+        }
+    }
     if (tabName === "profiles") renderAllProfiles();
     if (tabName === "batcom") $("chat-launcher")?.click();
     if (tabName === "record-links") renderRecordLinks();
@@ -2543,8 +2550,13 @@ async function loadCharacterProfiles() {
     try {
         characterProfiles = await pb.collection(CHARACTER_PROFILES_COLLECTION).getFullList({sort:"-created"});
         renderCharacterProfiles();
+        // Keep the Detective Mode picker in sync with the exact same live records
+        // shown in the «Персонажи» tab (including newly-created/edited entries).
+        window.WARefreshDetectiveLibrary?.();
     } catch (error) {
         console.error("PocketBase: не удалось загрузить character_profiles", error);
+        characterProfiles = [];
+        window.WARefreshDetectiveLibrary?.();
         if (host) host.innerHTML = '<p class="empty-state">Не удалось загрузить персонажей. Проверьте коллекцию и List/View API Rules в PocketBase.</p>';
     }
 }
@@ -5577,6 +5589,7 @@ function renderCaseNetwork(){
  async function save(){if(loading||!active)return;if(currentLocal()){persistLocal();return;}if(!pb?.authStore?.isValid){persistLocal();return;}status("СОХРАНЕНИЕ…");try{await pb.collection(C).update(active,{items_json:JSON.stringify(items),connections_json:JSON.stringify(connections),updated_by:userId()});status("СОХРАНЕНО · ОБЩАЯ ДОСКА");}catch(e){status("ОШИБКА СОХРАНЕНИЯ · ПРОВЕРЬ POCKETBASE",true);console.error(e);}}
  function queue(){clearTimeout(timer);timer=setTimeout(save,450);}
  function refreshLibrary(){library=lib();const sel=$("detective-library-category"),old=sel?.value||"";if(sel){const cats=[...new Map(library.map(x=>[x.key,x.label]))];sel.innerHTML='<option value="">ВСЕ РАЗДЕЛЫ</option>'+cats.map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join("");if(cats.some(x=>x[0]===old))sel.value=old;}renderLibrary();}
+ window.WARefreshDetectiveLibrary=refreshLibrary;
  function renderLibrary(){const host=$("detective-library-list");if(!host)return;const q=($("detective-library-search")?.value||"").toLocaleLowerCase("ru"),cat=$("detective-library-category")?.value||"",added=new Set(items.filter(x=>x.type==="record").map(key));const rows=library.filter(x=>(!cat||x.key===cat)&&(!q||`${x.title} ${x.label} ${x.id}`.toLocaleLowerCase("ru").includes(q)));host.innerHTML=rows.map(x=>{const done=added.has(key(x));return `<label class="wa-detective-library-item${done?" is-added":""}"><input type="checkbox" value="${esc(key(x))}" ${done?"disabled":""}><span><small>${esc(x.label)}</small><b>${esc(x.title)}</b><i>${done?"УЖЕ НА ДОСКЕ":esc(x.id)}</i></span></label>`;}).join("")||'<p class="empty-state">Записи не найдены.</p>';}
  function openCanvasStickerComposer(){
   const board=$("detective-global-board");if(!board)return;
