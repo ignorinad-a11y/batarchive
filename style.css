@@ -4281,3 +4281,44 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
 #detective-mode .wa-detective-global-card{cursor:grab!important}
 #detective-mode .wa-detective-global-card:active{cursor:grabbing!important}
 #detective-mode .wa-detective-global-board .wa-detective-empty{pointer-events:none}
+
+
+/* GOTHAM LIVE ATLAS — animated surveillance presentation and viewport controls */
+.gotham-map-frame,.camera-map-panel{position:relative}
+.gotham-live-controls{position:relative;z-index:5;display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:7px 9px;background:linear-gradient(90deg,rgba(3,17,28,.95),rgba(7,35,49,.92));border:1px solid rgba(47,158,190,.35);border-radius:4px;margin-bottom:8px}
+.gotham-live-indicator{margin-right:auto;display:flex;align-items:center;gap:7px;color:#76cfe3;font-size:9px;letter-spacing:1.5px}
+.gotham-live-indicator i{width:7px;height:7px;border-radius:50%;background:#45edb4;box-shadow:0 0 10px #45edb4;animation:gothamLivePulse 1.8s infinite}
+.gotham-live-controls button{min-width:29px;height:26px;padding:2px 8px;border:1px solid rgba(69,174,205,.45);border-radius:3px;background:#082333;color:#bcebf5;font-size:12px;cursor:pointer}
+.gotham-live-controls button:hover{background:#10445a;border-color:#70e1f3}
+.gotham-live-controls button[data-map-zoom="reset"]{font-size:8px;letter-spacing:.8px}
+.gotham-atlas-svg{cursor:grab;touch-action:none}
+.gotham-atlas-svg.is-map-panning{cursor:grabbing}
+.gotham-atlas-svg .atlas-island-shape{filter:drop-shadow(0 0 3px rgba(34,183,220,.18))}
+.gotham-atlas-svg .atlas-bridges path{animation:gothamBridgeCurrent 7s linear infinite}
+.gotham-atlas-svg .atlas-island-shape{transition:fill .25s,filter .25s,stroke-width .25s}
+.gotham-atlas-svg .atlas-districts path{transition:fill .22s,stroke .22s,filter .22s}
+.gotham-atlas-svg .atlas-districts path:hover{filter:drop-shadow(0 0 5px rgba(66,217,245,.5))}
+.gotham-map-frame:after,.camera-map-panel:after{content:"";position:absolute;inset:40px 12px 12px;pointer-events:none;z-index:2;background:linear-gradient(180deg,transparent 0%,rgba(64,206,239,.025) 48%,rgba(64,206,239,.12) 50%,rgba(64,206,239,.025) 52%,transparent 100%);background-size:100% 220px;animation:gothamScanSweep 9s linear infinite;mix-blend-mode:screen}
+@keyframes gothamLivePulse{0%,100%{opacity:1;box-shadow:0 0 10px #45edb4}50%{opacity:.42;box-shadow:0 0 3px #45edb4}}
+@keyframes gothamBridgeCurrent{to{stroke-dashoffset:-84}}
+@keyframes gothamScanSweep{from{background-position:0 -220px}to{background-position:0 100%}}
+
+
+/* ARKHAM-STYLE GOTHAM GEOGRAPHY — streets, blocks, shorelines, civic infrastructure */
+.atlas-urban-fabric{pointer-events:none;opacity:.82}
+.atlas-street-minor path{fill:none;stroke:#2d718b;stroke-width:1.55;opacity:.42}
+.atlas-street-major path{fill:none;stroke:#8bc4d5;stroke-width:4.2;opacity:.58;stroke-linecap:round;stroke-linejoin:round}
+.atlas-block-lines path{fill:rgba(19,54,69,.24);stroke:#4d8da2;stroke-width:1;opacity:.44}
+.atlas-water-detail{fill:none;stroke:#1d6b8a;stroke-width:2;opacity:.22}
+.atlas-water-detail path:nth-child(2){opacity:.7}
+.atlas-water-detail path:nth-child(3){opacity:.45}
+.atlas-poi text{paint-order:stroke;stroke:#041521;stroke-width:3px;stroke-linejoin:round}
+.atlas-poi circle{r:6}
+.atlas-island-shape{stroke-width:3.4}
+.atlas-districts path{stroke-width:1.6}
+.atlas-district-name{font-size:11px;letter-spacing:1px}
+@media(max-width:700px){
+ .atlas-poi text{font-size:16px}
+ .atlas-district-name{font-size:15px}
+ .atlas-island-name{font-size:31px}
+}

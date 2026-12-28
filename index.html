@@ -252,6 +252,10 @@
  <pattern id="gotham-map-grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#17435a" stroke-width="1" opacity=".65"/></pattern>
  <pattern id="gotham-map-district-grid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="#4ba9c7" stroke-width=".45" opacity=".15"/></pattern>
  <filter id="gotham-map-glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+
+ <clipPath id="gotham-map-clip-bleake"><path d="M120 115L360 72L505 155L530 265L470 355L315 430L150 365L92 235Z"/></clipPath>
+ <clipPath id="gotham-map-clip-founders"><path d="M735 95L990 125L1085 270L1045 420L920 505L770 430L675 275Z"/></clipPath>
+ <clipPath id="gotham-map-clip-miagani"><path d="M520 430L690 365L845 420L930 570L865 730L690 785L500 710L430 565Z"/></clipPath>
 </defs>
 <rect width="1200" height="800" fill="#041521"/><rect width="1200" height="800" fill="url(#gotham-map-grid)"/>
 <!-- Bridges and causeways -->
@@ -267,7 +271,7 @@
 <g class="atlas-island" data-district="founders" tabindex="0" role="button" aria-label="Founders Island">
  <path class="atlas-island-shape" d="M735 95L990 125L1085 270L1045 420L920 505L770 430L675 275Z"/>
  <path class="atlas-island-texture" d="M735 95L990 125L1085 270L1045 420L920 505L770 430L675 275Z"/>
- <g class="atlas-districts"><path data-district="founders-center" d="M755 140L940 155L1010 260L950 335L790 320L710 245Z"/><path d="M940 155L1060 275L1015 400L920 470L850 375L950 335L1010 260Z"/><path d="M710 245L790 320L850 375L770 430L675 275Z"/></g>
+ <g class="atlas-districts"><path data-district="founders-center" d="M755 140L940 155L1010 260L950 335L790 320L710 245Z"/><path data-district="otisburg" d="M940 155L1060 275L1015 400L920 470L850 375L950 335L1010 260Z"/><path data-district="port-adams" d="M710 245L790 320L850 375L770 430L675 275Z"/></g>
  <text class="atlas-island-name" x="875" y="260">FOUNDERS'</text><text class="atlas-island-sub" x="875" y="290">ISLAND</text>
  <text class="atlas-district-name" x="845" y="185">DRESCHER</text><text class="atlas-district-name" x="990" y="205">OTISBURG</text><text class="atlas-district-name" x="990" y="365">PORT ADAMS</text><text class="atlas-district-name" x="855" y="415">RYKER HEIGHTS</text><text class="atlas-district-name" x="900" y="325">NEW GOTHAM</text>
 </g>
@@ -278,6 +282,61 @@
  <text class="atlas-island-name" x="680" y="555">MIAGANI</text><text class="atlas-island-sub" x="680" y="585">ISLAND</text>
  <text class="atlas-district-name" x="630" y="475">KINGSTON</text><text class="atlas-district-name" x="625" y="635">GRAND AVENUE</text><text class="atlas-district-name" x="815" y="630">BRISTOL</text>
 </g>
+
+<!-- DETAILED URBAN FABRIC // arterial roads, local streets and block structure -->
+<g class="atlas-urban-fabric" aria-label="Street and block network">
+ <g clip-path="url(#gotham-map-clip-bleake)">
+  <g class="atlas-street-minor">
+   <path d="M85 145L520 205 M85 175L525 235 M82 205L520 265 M90 235L515 295 M100 265L500 325 M110 295L485 355 M125 325L455 385 M140 355L420 415"/>
+   <path d="M145 65L165 445 M185 65L205 445 M225 65L245 445 M265 65L285 445 M305 65L325 445 M345 65L365 445 M385 75L405 425 M425 95L445 390 M465 115L485 350"/>
+   <path d="M110 135L500 330 M120 300L490 150 M150 380L430 100 M100 250L480 250 M280 80L280 420"/>
+  </g>
+  <g class="atlas-street-major">
+   <path d="M115 210Q270 165 490 230 M120 305Q270 350 470 285 M160 110Q260 250 430 390 M350 80Q325 230 470 350"/>
+  </g>
+  <g class="atlas-block-lines">
+   <path d="M130 160L175 155L180 190L135 198Z M195 135L240 130L250 168L205 175Z M270 115L310 108L325 145L282 155Z M345 145L382 153L375 190L337 181Z M420 190L460 198L455 235L415 226Z"/>
+   <path d="M145 245L190 252L185 285L140 278Z M215 270L260 278L255 315L210 307Z M285 285L330 292L320 330L278 322Z M355 300L400 308L388 345L345 338Z"/>
+  </g>
+ </g>
+ <g clip-path="url(#gotham-map-clip-founders)">
+  <g class="atlas-street-minor">
+   <path d="M665 145L1100 185 M665 180L1100 220 M665 215L1100 255 M675 250L1090 290 M690 285L1080 325 M710 320L1070 360 M735 355L1055 395 M765 390L1035 430"/>
+   <path d="M740 75L760 510 M780 75L800 510 M820 75L840 510 M860 75L880 510 M900 75L920 510 M940 85L960 490 M980 100L1000 465 M1020 120L1040 440"/>
+   <path d="M700 125L1060 420 M700 420L1060 135 M750 100L1000 475"/>
+  </g>
+  <g class="atlas-street-major">
+   <path d="M700 245Q860 175 1060 285 M735 385Q880 300 1040 355 M785 115Q850 270 980 455"/>
+  </g>
+  <g class="atlas-block-lines">
+   <path d="M755 155L795 160L790 195L750 190Z M815 165L855 170L850 205L810 200Z M885 180L925 185L920 220L880 215Z M955 215L995 220L985 255L945 250Z"/>
+   <path d="M735 270L780 280L770 315L725 305Z M805 285L850 295L840 330L795 320Z M875 300L920 310L910 345L865 335Z M945 335L990 345L980 380L935 370Z"/>
+  </g>
+ </g>
+ <g clip-path="url(#gotham-map-clip-miagani)">
+  <g class="atlas-street-minor">
+   <path d="M420 470L940 495 M420 505L940 530 M420 540L940 565 M420 575L940 600 M430 610L930 635 M455 645L915 670 M485 680L890 705 M520 715L860 745"/>
+   <path d="M500 380L520 800 M540 380L560 800 M580 380L600 800 M620 380L640 800 M660 380L680 800 M700 380L720 800 M740 390L760 800 M780 400L800 800 M820 420L840 790 M860 440L880 770 M900 470L920 730"/>
+   <path d="M455 560L900 430 M470 660L900 520 M500 740L870 420 M500 430L880 700"/>
+  </g>
+  <g class="atlas-street-major">
+   <path d="M470 520Q670 450 900 555 M470 625Q665 700 880 620 M555 420Q640 560 850 735"/>
+  </g>
+  <g class="atlas-block-lines">
+   <path d="M535 465L575 455L585 490L545 500Z M600 445L640 435L650 470L610 480Z M675 430L715 425L725 460L685 465Z M755 450L795 460L785 495L745 485Z"/>
+   <path d="M515 555L560 565L550 600L505 590Z M590 565L635 575L625 610L580 600Z M665 585L710 595L700 630L655 620Z M745 610L790 620L780 655L735 645Z M815 575L860 585L850 620L805 610Z"/>
+  </g>
+ </g>
+</g>
+<!-- RIVER CHANNELS / WATER DEPTH CONTOURS -->
+<g class="atlas-water-detail" aria-hidden="true">
+ <path d="M35 405Q230 455 420 410T760 405T1160 445" />
+ <path d="M35 420Q230 470 420 425T760 420T1160 460" />
+ <path d="M35 435Q230 485 420 440T760 435T1160 475" />
+ <path d="M545 35Q590 180 560 320T590 455" />
+ <path d="M565 35Q610 180 580 320T610 455" />
+</g>
+
 <!-- Permanent city landmarks only; no mission/task/incident overlays -->
 <g class="atlas-poi" data-district="ace" tabindex="0" role="button"><circle cx="70" cy="155" r="8"/><text x="88" y="160">ACE CHEMICALS</text></g>
 <g class="atlas-poi atlas-poi-gold" data-district="gcpd" tabindex="0" role="button"><circle cx="425" cy="285" r="8"/><text x="442" y="290">GCPD</text></g>
@@ -285,6 +344,14 @@
 <g class="atlas-poi atlas-poi-gold" data-district="clocktower" tabindex="0" role="button"><circle cx="775" cy="660" r="8"/><text x="793" y="665">CLOCK TOWER</text></g>
 <g class="atlas-poi" data-district="panessa" tabindex="0" role="button"><circle cx="225" cy="340" r="7"/><text x="242" y="345">PANESSA STUDIOS</text></g>
 <g class="atlas-poi atlas-poi-gold" data-district="lady-gotham" tabindex="0" role="button"><circle cx="590" cy="405" r="7"/><text x="608" y="410">LADY GOTHAM</text></g>
+
+<!-- Additional permanent landmarks and civic infrastructure -->
+<g class="atlas-poi" data-district="elliot" tabindex="0" role="button"><circle cx="835" cy="175" r="6"/><text x="850" y="170">ELLIOT MEMORIAL</text></g>
+<g class="atlas-poi" data-district="stagg" tabindex="0" role="button"><circle cx="1000" cy="290" r="6"/><text x="1015" y="286">STAGG AIRSHIPS</text></g>
+<g class="atlas-poi" data-district="port-adams" tabindex="0" role="button"><circle cx="990" cy="390" r="6"/><text x="1005" y="405">PORT ADAMS</text></g>
+<g class="atlas-poi" data-district="grand-avenue" tabindex="0" role="button"><circle cx="620" cy="620" r="6"/><text x="635" y="615">GRAND AVENUE</text></g>
+<g class="atlas-poi" data-district="ryker" tabindex="0" role="button"><circle cx="860" cy="450" r="6"/><text x="875" y="445">RYKER HEIGHTS</text></g>
+
 <text class="atlas-footer" x="28" y="770">W.A. GEOINT SYSTEM // GOTHAM CENTRAL</text>
 
 </svg>
@@ -498,6 +565,10 @@
  <pattern id="gotham-camera-map-grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#17435a" stroke-width="1" opacity=".65"/></pattern>
  <pattern id="gotham-camera-map-district-grid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="#4ba9c7" stroke-width=".45" opacity=".15"/></pattern>
  <filter id="gotham-camera-map-glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+
+ <clipPath id="gotham-camera-map-clip-bleake"><path d="M120 115L360 72L505 155L530 265L470 355L315 430L150 365L92 235Z"/></clipPath>
+ <clipPath id="gotham-camera-map-clip-founders"><path d="M735 95L990 125L1085 270L1045 420L920 505L770 430L675 275Z"/></clipPath>
+ <clipPath id="gotham-camera-map-clip-miagani"><path d="M520 430L690 365L845 420L930 570L865 730L690 785L500 710L430 565Z"/></clipPath>
 </defs>
 <rect width="1200" height="800" fill="#041521"/><rect width="1200" height="800" fill="url(#gotham-camera-map-grid)"/>
 <!-- Bridges and causeways -->
@@ -513,7 +584,7 @@
 <g class="atlas-island" data-district="founders" tabindex="0" role="button" aria-label="Founders Island">
  <path class="atlas-island-shape" d="M735 95L990 125L1085 270L1045 420L920 505L770 430L675 275Z"/>
  <path class="atlas-island-texture" d="M735 95L990 125L1085 270L1045 420L920 505L770 430L675 275Z"/>
- <g class="atlas-districts"><path data-district="founders-center" d="M755 140L940 155L1010 260L950 335L790 320L710 245Z"/><path d="M940 155L1060 275L1015 400L920 470L850 375L950 335L1010 260Z"/><path d="M710 245L790 320L850 375L770 430L675 275Z"/></g>
+ <g class="atlas-districts"><path data-district="founders-center" d="M755 140L940 155L1010 260L950 335L790 320L710 245Z"/><path data-district="otisburg" d="M940 155L1060 275L1015 400L920 470L850 375L950 335L1010 260Z"/><path data-district="port-adams" d="M710 245L790 320L850 375L770 430L675 275Z"/></g>
  <text class="atlas-island-name" x="875" y="260">FOUNDERS'</text><text class="atlas-island-sub" x="875" y="290">ISLAND</text>
  <text class="atlas-district-name" x="845" y="185">DRESCHER</text><text class="atlas-district-name" x="990" y="205">OTISBURG</text><text class="atlas-district-name" x="990" y="365">PORT ADAMS</text><text class="atlas-district-name" x="855" y="415">RYKER HEIGHTS</text><text class="atlas-district-name" x="900" y="325">NEW GOTHAM</text>
 </g>
@@ -524,6 +595,61 @@
  <text class="atlas-island-name" x="680" y="555">MIAGANI</text><text class="atlas-island-sub" x="680" y="585">ISLAND</text>
  <text class="atlas-district-name" x="630" y="475">KINGSTON</text><text class="atlas-district-name" x="625" y="635">GRAND AVENUE</text><text class="atlas-district-name" x="815" y="630">BRISTOL</text>
 </g>
+
+<!-- DETAILED URBAN FABRIC // arterial roads, local streets and block structure -->
+<g class="atlas-urban-fabric" aria-label="Street and block network">
+ <g clip-path="url(#gotham-camera-map-clip-bleake)">
+  <g class="atlas-street-minor">
+   <path d="M85 145L520 205 M85 175L525 235 M82 205L520 265 M90 235L515 295 M100 265L500 325 M110 295L485 355 M125 325L455 385 M140 355L420 415"/>
+   <path d="M145 65L165 445 M185 65L205 445 M225 65L245 445 M265 65L285 445 M305 65L325 445 M345 65L365 445 M385 75L405 425 M425 95L445 390 M465 115L485 350"/>
+   <path d="M110 135L500 330 M120 300L490 150 M150 380L430 100 M100 250L480 250 M280 80L280 420"/>
+  </g>
+  <g class="atlas-street-major">
+   <path d="M115 210Q270 165 490 230 M120 305Q270 350 470 285 M160 110Q260 250 430 390 M350 80Q325 230 470 350"/>
+  </g>
+  <g class="atlas-block-lines">
+   <path d="M130 160L175 155L180 190L135 198Z M195 135L240 130L250 168L205 175Z M270 115L310 108L325 145L282 155Z M345 145L382 153L375 190L337 181Z M420 190L460 198L455 235L415 226Z"/>
+   <path d="M145 245L190 252L185 285L140 278Z M215 270L260 278L255 315L210 307Z M285 285L330 292L320 330L278 322Z M355 300L400 308L388 345L345 338Z"/>
+  </g>
+ </g>
+ <g clip-path="url(#gotham-camera-map-clip-founders)">
+  <g class="atlas-street-minor">
+   <path d="M665 145L1100 185 M665 180L1100 220 M665 215L1100 255 M675 250L1090 290 M690 285L1080 325 M710 320L1070 360 M735 355L1055 395 M765 390L1035 430"/>
+   <path d="M740 75L760 510 M780 75L800 510 M820 75L840 510 M860 75L880 510 M900 75L920 510 M940 85L960 490 M980 100L1000 465 M1020 120L1040 440"/>
+   <path d="M700 125L1060 420 M700 420L1060 135 M750 100L1000 475"/>
+  </g>
+  <g class="atlas-street-major">
+   <path d="M700 245Q860 175 1060 285 M735 385Q880 300 1040 355 M785 115Q850 270 980 455"/>
+  </g>
+  <g class="atlas-block-lines">
+   <path d="M755 155L795 160L790 195L750 190Z M815 165L855 170L850 205L810 200Z M885 180L925 185L920 220L880 215Z M955 215L995 220L985 255L945 250Z"/>
+   <path d="M735 270L780 280L770 315L725 305Z M805 285L850 295L840 330L795 320Z M875 300L920 310L910 345L865 335Z M945 335L990 345L980 380L935 370Z"/>
+  </g>
+ </g>
+ <g clip-path="url(#gotham-camera-map-clip-miagani)">
+  <g class="atlas-street-minor">
+   <path d="M420 470L940 495 M420 505L940 530 M420 540L940 565 M420 575L940 600 M430 610L930 635 M455 645L915 670 M485 680L890 705 M520 715L860 745"/>
+   <path d="M500 380L520 800 M540 380L560 800 M580 380L600 800 M620 380L640 800 M660 380L680 800 M700 380L720 800 M740 390L760 800 M780 400L800 800 M820 420L840 790 M860 440L880 770 M900 470L920 730"/>
+   <path d="M455 560L900 430 M470 660L900 520 M500 740L870 420 M500 430L880 700"/>
+  </g>
+  <g class="atlas-street-major">
+   <path d="M470 520Q670 450 900 555 M470 625Q665 700 880 620 M555 420Q640 560 850 735"/>
+  </g>
+  <g class="atlas-block-lines">
+   <path d="M535 465L575 455L585 490L545 500Z M600 445L640 435L650 470L610 480Z M675 430L715 425L725 460L685 465Z M755 450L795 460L785 495L745 485Z"/>
+   <path d="M515 555L560 565L550 600L505 590Z M590 565L635 575L625 610L580 600Z M665 585L710 595L700 630L655 620Z M745 610L790 620L780 655L735 645Z M815 575L860 585L850 620L805 610Z"/>
+  </g>
+ </g>
+</g>
+<!-- RIVER CHANNELS / WATER DEPTH CONTOURS -->
+<g class="atlas-water-detail" aria-hidden="true">
+ <path d="M35 405Q230 455 420 410T760 405T1160 445" />
+ <path d="M35 420Q230 470 420 425T760 420T1160 460" />
+ <path d="M35 435Q230 485 420 440T760 435T1160 475" />
+ <path d="M545 35Q590 180 560 320T590 455" />
+ <path d="M565 35Q610 180 580 320T610 455" />
+</g>
+
 <!-- Permanent city landmarks only; no mission/task/incident overlays -->
 <g class="atlas-poi" data-district="ace" tabindex="0" role="button"><circle cx="70" cy="155" r="8"/><text x="88" y="160">ACE CHEMICALS</text></g>
 <g class="atlas-poi atlas-poi-gold" data-district="gcpd" tabindex="0" role="button"><circle cx="425" cy="285" r="8"/><text x="442" y="290">GCPD</text></g>
@@ -531,8 +657,16 @@
 <g class="atlas-poi atlas-poi-gold" data-district="clocktower" tabindex="0" role="button"><circle cx="775" cy="660" r="8"/><text x="793" y="665">CLOCK TOWER</text></g>
 <g class="atlas-poi" data-district="panessa" tabindex="0" role="button"><circle cx="225" cy="340" r="7"/><text x="242" y="345">PANESSA STUDIOS</text></g>
 <g class="atlas-poi atlas-poi-gold" data-district="lady-gotham" tabindex="0" role="button"><circle cx="590" cy="405" r="7"/><text x="608" y="410">LADY GOTHAM</text></g>
+
+<!-- Additional permanent landmarks and civic infrastructure -->
+<g class="atlas-poi" data-district="elliot" tabindex="0" role="button"><circle cx="835" cy="175" r="6"/><text x="850" y="170">ELLIOT MEMORIAL</text></g>
+<g class="atlas-poi" data-district="stagg" tabindex="0" role="button"><circle cx="1000" cy="290" r="6"/><text x="1015" y="286">STAGG AIRSHIPS</text></g>
+<g class="atlas-poi" data-district="port-adams" tabindex="0" role="button"><circle cx="990" cy="390" r="6"/><text x="1005" y="405">PORT ADAMS</text></g>
+<g class="atlas-poi" data-district="grand-avenue" tabindex="0" role="button"><circle cx="620" cy="620" r="6"/><text x="635" y="615">GRAND AVENUE</text></g>
+<g class="atlas-poi" data-district="ryker" tabindex="0" role="button"><circle cx="860" cy="450" r="6"/><text x="875" y="445">RYKER HEIGHTS</text></g>
+
 <text class="atlas-footer" x="28" y="770">W.A. GEOINT SYSTEM // GOTHAM CENTRAL</text>
-<g id="camera-markers"></g>
+
 </svg>
                         <div class="camera-legend"><span>◎ Камера наблюдения</span><span>━━ Границы районов</span><span>┄ Мосты</span></div>
                     </div>

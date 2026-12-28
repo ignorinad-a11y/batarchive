@@ -3358,8 +3358,65 @@ function saveGothamWaypoints() {
     renderGothamWaypoints();
 }
 
+function initializeGothamLiveViewport(svgId) {
+    const svg = document.getElementById(svgId);
+    if (!svg || svg.dataset.liveViewportReady === "1") return;
+    svg.dataset.liveViewportReady = "1";
+    const original = (svg.getAttribute("viewBox") || "0 0 1200 800").split(/\s+/).map(Number);
+    const base = {x:original[0], y:original[1], w:original[2], h:original[3]};
+    const view = {...base};
+    const minScale = 0.72, maxScale = 3.2;
+    const apply = () => svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+    const zoomAt = (factor, px=base.w/2, py=base.h/2) => {
+        const nextW = Math.max(base.w/maxScale, Math.min(base.w/minScale, view.w/factor));
+        const nextH = nextW * base.h/base.w;
+        const rx = (px-view.x)/view.w, ry = (py-view.y)/view.h;
+        view.x = px-rx*nextW; view.y = py-ry*nextH; view.w=nextW; view.h=nextH; apply();
+    };
+    let drag = null, suppressClick = false;
+    svg.addEventListener("click", e => { if(suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;} }, true);
+    svg.addEventListener("pointerdown", e => {
+        if (e.target.closest("[data-district],.atlas-poi")) return;
+        if (e.button !== 0 && e.button !== 1) return;
+        const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+        const start=pt.matrixTransform(svg.getScreenCTM().inverse());
+        drag={x:start.x,y:start.y,viewX:view.x,viewY:view.y,pointer:e.pointerId};
+        svg.classList.add("is-map-panning");svg.setPointerCapture(e.pointerId);
+    });
+    svg.addEventListener("pointermove", e => {
+        if(!drag)return;
+        const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+        const now=pt.matrixTransform(svg.getScreenCTM().inverse());
+        const dx=now.x-drag.x,dy=now.y-drag.y;
+        view.x=drag.viewX-dx;view.y=drag.viewY-dy;apply();
+    });
+    const stop=()=>{if(drag)suppressClick=true;drag=null;svg.classList.remove("is-map-panning");};
+    svg.addEventListener("pointerup",stop);svg.addEventListener("pointercancel",stop);
+    svg.addEventListener("wheel",e=>{
+        e.preventDefault();
+        const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+        const at=pt.matrixTransform(svg.getScreenCTM().inverse());
+        zoomAt(e.deltaY<0?1.12:1/1.12,at.x,at.y);
+    },{passive:false});
+    const frame=svg.closest(".gotham-map-frame,.camera-map-panel");
+    if(frame&&!frame.querySelector(`[data-map-controls="${svgId}"]`)){
+        const controls=document.createElement("div");
+        controls.className="gotham-live-controls";
+        controls.dataset.mapControls=svgId;
+        controls.innerHTML='<span class="gotham-live-indicator"><i></i> LIVE GEOINT</span><button type="button" data-map-zoom="out" aria-label="Отдалить">−</button><button type="button" data-map-zoom="in" aria-label="Приблизить">＋</button><button type="button" data-map-zoom="reset">СБРОС</button>';
+        frame.prepend(controls);
+        controls.addEventListener("click",e=>{
+            const b=e.target.closest("[data-map-zoom]");if(!b)return;
+            if(b.dataset.mapZoom==="in")zoomAt(1.25);
+            else if(b.dataset.mapZoom==="out")zoomAt(1/1.25);
+            else {Object.assign(view,base);apply();}
+        });
+    }
+}
 function initializeGothamMap() {
     const map = document.getElementById("gotham-map");
+    initializeGothamLiveViewport("gotham-map");
+    initializeGothamLiveViewport("gotham-camera-map");
     const saveButton = document.getElementById("save-waypoint");
     const nameInput = document.getElementById("waypoint-name");
 
