@@ -4209,3 +4209,41 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
   word-break:break-word!important;
   text-overflow:unset!important;
 }
+
+
+/* DETECTIVE MODE — SCROLL INSIDE EXPANDED ARCHIVE CARDS */
+#detective-mode .wa-detective-global-board{
+  height:min(78vh,1000px)!important;
+  min-height:760px!important;
+  overflow:hidden!important;
+}
+#detective-mode .wa-detective-global-card.is-expanded{
+  height:auto!important;
+  max-height:min(72vh,680px)!important;
+  min-height:0!important;
+  overflow:hidden!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  box-sizing:border-box!important;
+}
+#detective-mode .wa-detective-global-card.is-expanded .wa-record-summary{
+  display:block!important;
+  flex:1 1 auto!important;
+  min-height:80px!important;
+  max-height:none!important;
+  height:auto!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#399bb4 rgba(3,18,28,.8);
+  padding:10px 12px 14px!important;
+  white-space:pre-wrap!important;
+  overflow-wrap:anywhere!important;
+  word-break:break-word!important;
+  line-height:1.6!important;
+}
+#detective-mode .wa-detective-global-card.is-expanded .wa-record-summary::-webkit-scrollbar{width:7px}
+#detective-mode .wa-detective-global-card.is-expanded .wa-record-summary::-webkit-scrollbar-track{background:rgba(3,18,28,.8);border-radius:8px}
+#detective-mode .wa-detective-global-card.is-expanded .wa-record-summary::-webkit-scrollbar-thumb{background:#399bb4;border-radius:8px}
