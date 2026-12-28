@@ -4179,3 +4179,33 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
   width:clamp(260px,34%,420px)!important;
   z-index:12!important;
 }
+
+
+/* FULL-LENGTH ARCHIVE TEXT: do not truncate data or clip expanded cards */
+#detective-mode .wa-detective-global-board{overflow:visible!important;height:auto!important;min-height:760px!important}
+#detective-mode .wa-detective-global-nodes{overflow:visible!important}
+#detective-mode .wa-detective-global-card.is-expanded{
+  position:absolute!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  padding-bottom:14px!important;
+  white-space:normal!important;
+}
+#detective-mode .wa-detective-global-card.is-expanded .wa-record-summary{
+  display:block!important;
+  flex:0 0 auto!important;
+  width:100%!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+  white-space:pre-wrap!important;
+  overflow-wrap:anywhere!important;
+  word-break:break-word!important;
+  text-overflow:unset!important;
+}
