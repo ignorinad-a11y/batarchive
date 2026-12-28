@@ -3365,7 +3365,7 @@ function initializeGothamLiveViewport(svgId) {
     const original = (svg.getAttribute("viewBox") || "0 0 1200 800").split(/\s+/).map(Number);
     const base = {x:original[0], y:original[1], w:original[2], h:original[3]};
     const view = {...base};
-    const minScale = 0.72, maxScale = 3.2;
+    const minScale = 0.72, maxScale = 7.5;
     const apply = () => svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
     const zoomAt = (factor, px=base.w/2, py=base.h/2) => {
         const nextW = Math.max(base.w/maxScale, Math.min(base.w/minScale, view.w/factor));
