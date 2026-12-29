@@ -4387,3 +4387,142 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
 .wa-gotham-full-editor{width:100%;min-height:calc(100vh - 150px);background:#030a10;border:1px solid rgba(69,190,220,.2);overflow:hidden}
 #gotham-editor-frame{display:block;width:100%;height:calc(100vh - 145px);min-height:780px;border:0;background:#030a10}
 @media(max-width:800px){#gotham-editor-frame{height:calc(100vh - 120px);min-height:900px}}
+
+
+/* Integrated Gotham Atlas — styles scoped to the existing Map tab */
+.wa-gotham-atlas-integrated{--cyan:#60eafa;--green:#4bf29b;--bg:#030a10;--panel:#0b1a23;--line:#285461}
+.wa-gotham-atlas-integrated *{box-sizing:border-box}
+.wa-gotham-atlas-integrated{margin:0;background:var(--bg);color:#d9faff;font-family:Arial,sans-serif}
+.wa-gotham-atlas-integrated header{height:65px;background:linear-gradient(90deg,#0d2530,#061018);border-bottom:1px solid #285765;display:flex;align-items:center;justify-content:space-between;padding:0 18px}
+.wa-gotham-atlas-integrated .brand{font-weight:800;letter-spacing:2px;color:#c3faff;font-size:16px}
+.wa-gotham-atlas-integrated .sub{font-size:9px;letter-spacing:2px;color:#669ba8;margin-top:4px}
+.wa-gotham-atlas-integrated .status{color:#55efa3;font-size:10px;border:1px solid #287b60;padding:6px 9px}
+.wa-gotham-atlas-integrated .toolbar{display:flex;gap:7px;flex-wrap:wrap;padding:9px 12px;background:#08141d;border-bottom:1px solid #1c3e4a}
+.wa-gotham-atlas-integrated button{font:inherit;cursor:pointer}
+.wa-gotham-atlas-integrated .tool,.wa-gotham-atlas-integrated .action{font-size:11px;padding:9px 12px;color:#9bbdc7;background:#0e2430;border:1px solid #294e5b}
+.wa-gotham-atlas-integrated .tool.active,.wa-gotham-atlas-integrated .action.primary{color:#7df2ff;border-color:#51ddec;background:#123b47}
+.wa-gotham-atlas-integrated .workspace{display:grid;grid-template-columns:minmax(0,1fr) 315px;min-height:calc(100vh - 112px)}
+.wa-gotham-atlas-integrated .viewport{position:relative;overflow:hidden;background:#02080e;height:calc(100vh - 115px);min-height:620px;max-height:1050px;touch-action:none;cursor:grab}
+.wa-gotham-atlas-integrated .viewport.dragging{cursor:grabbing}
+.wa-gotham-atlas-integrated .mapinner{position:absolute;left:0;top:0;width:1376px;height:1100px;transform-origin:0 0;will-change:transform}
+.wa-gotham-atlas-integrated .mapinner img{display:block;width:1376px;height:1100px;user-select:none;pointer-events:none}
+.wa-gotham-atlas-integrated .mapinner svg{position:absolute;inset:0;width:1376px;height:1100px;overflow:visible}
+.wa-gotham-atlas-integrated .zone{fill:#4ce8f8;fill-opacity:.018;stroke:#66e8f4;stroke-opacity:.62;stroke-width:1.7;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill-opacity .16s,stroke-opacity .16s}
+.wa-gotham-atlas-integrated .zone:hover,.wa-gotham-atlas-integrated .zone.selected{fill-opacity:.15;stroke-opacity:.95}
+.wa-gotham-atlas-integrated .zone.selected{fill-opacity:.22;stroke-width:3}
+.wa-gotham-atlas-integrated .zone:focus{outline:none;stroke-opacity:1}
+.wa-gotham-atlas-integrated .dlabel{font-size:15px;letter-spacing:1px;fill:#a8f4fa;opacity:.72;text-anchor:middle;paint-order:stroke;stroke:#06121a;stroke-width:5px;stroke-linejoin:round;pointer-events:none}
+.wa-gotham-atlas-integrated .dlabel.small{font-size:11px;letter-spacing:.6px}
+.wa-gotham-atlas-integrated .island-label{font-size:19px;font-weight:800;letter-spacing:2px;fill:#c4fbff;opacity:1;text-anchor:middle;paint-order:normal;pointer-events:none;filter:drop-shadow(0 0 3px #36dff5) drop-shadow(0 1px 3px #02090e)}
+.wa-gotham-atlas-integrated .landmark{cursor:pointer}
+.wa-gotham-atlas-integrated .landmark .star{fill:#f4fbff;stroke:#08131a;stroke-width:4;paint-order:stroke;filter:drop-shadow(0 0 5px #63e9ff)}
+.wa-gotham-atlas-integrated .landmark text{font-size:13px;font-weight:700;letter-spacing:.35px;fill:#e5fdff;paint-order:stroke;stroke:#06121a;stroke-width:5.5px;stroke-linejoin:round}
+.wa-gotham-atlas-integrated .landmark:hover .star{fill:#4bf29b;filter:drop-shadow(0 0 10px #4bf29b)}
+.wa-gotham-atlas-integrated .custompin{cursor:pointer}
+.wa-gotham-atlas-integrated .custompin circle{fill:#42f58c;stroke:#06121a;stroke-width:3}
+.wa-gotham-atlas-integrated .custompin text{fill:white;font-size:14px;paint-order:stroke;stroke:#06121a;stroke-width:5px}
+.wa-gotham-atlas-integrated .route-line{fill:none;stroke:#54efff;stroke-width:4;stroke-dasharray:12 9;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 5px #32dff5)}
+.wa-gotham-atlas-integrated .route-stop-marker{pointer-events:none;filter:drop-shadow(0 0 5px #36f0a0)}
+.wa-gotham-atlas-integrated .panel{background:linear-gradient(155deg,#10242e,#07121a);border-left:1px solid var(--line);padding:15px;min-width:0;overflow:auto}
+.wa-gotham-atlas-integrated .panel.district-open{box-shadow:inset 3px 0 0 #54eafa}
+.wa-gotham-atlas-integrated .panel.district-open #title{color:#8df5ff}
+.wa-gotham-atlas-integrated .panel.district-open #desc{color:#c1dfe6}
+.wa-gotham-atlas-integrated .eyebrow{font-size:9px;letter-spacing:2px;color:#58dceb;margin:4px 0 10px}
+.wa-gotham-atlas-integrated h2{font-size:19px;letter-spacing:1px;margin:0 0 9px;color:#e0fbff}
+.wa-gotham-atlas-integrated .desc{font-size:12px;line-height:1.6;color:#9ebbc5}
+.wa-gotham-atlas-integrated .field{width:100%;background:#07131b;border:1px solid #31515c;color:#e0faff;padding:10px;margin:5px 0;font-size:12px}
+.wa-gotham-atlas-integrated .item{border-bottom:1px solid #203c46;padding:8px 2px;font-size:11px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.wa-gotham-atlas-integrated .item button{background:none;border:0;color:#a8eefa;text-align:left;padding:2px 0}
+.wa-gotham-atlas-integrated .hint{font-size:10px;line-height:1.5;color:#82a2ad}
+.wa-gotham-atlas-integrated .stats{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:13px 0}
+.wa-gotham-atlas-integrated .stat{background:#0b1c25;border:1px solid #1e3e49;padding:9px;font-size:10px;color:#8baab4}
+.wa-gotham-atlas-integrated .stat b{display:block;color:#62e8f4;font-size:17px;margin-bottom:3px}
+.wa-gotham-atlas-integrated .treegroup{margin:7px 0 10px}
+.wa-gotham-atlas-integrated .treehead{font-size:10px;color:#5ee6f3;letter-spacing:1px;padding:7px 4px;border-bottom:1px solid #21434f}
+.wa-gotham-atlas-integrated .treechild{padding:5px 7px 5px 14px;font-size:11px;color:#9dbdc6;display:block;width:100%;text-align:left;background:none;border:0}
+.wa-gotham-atlas-integrated .treechild:hover{color:#6af0ff;background:#12313b}
+.wa-gotham-atlas-integrated .treechild.nested{padding-left:27px;color:#81a6b1}
+.wa-gotham-atlas-integrated .zoom{position:absolute;right:12px;bottom:14px;display:flex;flex-direction:column;gap:5px;z-index:2}
+.wa-gotham-atlas-integrated .zoom button{width:38px;height:38px;background:#0b202bdf;border:1px solid #4a9ba8;color:#8cf4ff;font-size:20px}
+.wa-gotham-atlas-integrated .mapnote{position:absolute;left:12px;top:12px;z-index:2;background:#07141ddd;border:1px solid #285765;padding:8px 10px;font-size:9px;letter-spacing:1px;color:#9beefa;pointer-events:none}
+.wa-gotham-atlas-integrated .modal{display:none;position:fixed;inset:0;background:#02080be8;z-index:10;align-items:center;justify-content:center;padding:15px}
+.wa-gotham-atlas-integrated .modal.open{display:flex}
+.wa-gotham-atlas-integrated .dialog{width:min(410px,100%);background:#0c1c26;border:1px solid #4acbd9;padding:17px;box-shadow:0 0 35px #0a6b7a55}
+.wa-gotham-atlas-integrated .dialog h3{margin:0 0 12px;color:#8df5ff;font-size:15px}
+.wa-gotham-atlas-integrated .footer{padding:10px 13px;background:#09151d;border-top:1px solid #224753;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:10px;color:#6d9aa8}
+@media(max-width:850px){.wa-gotham-atlas-integrated .workspace{grid-template-columns:1fr}
+.wa-gotham-atlas-integrated .viewport{height:68vh;min-height:440px;max-height:780px}
+.wa-gotham-atlas-integrated .panel{border-left:0;border-top:1px solid var(--line);max-height:none}
+.wa-gotham-atlas-integrated .status{display:none}}
+.wa-gotham-atlas-integrated /* DETECTIVE MODE — optional Arkham-inspired visual layer */
+.detective-toggle{margin-left:auto;color:#83dce8;border-color:#326b78}
+.wa-gotham-atlas-integrated body.detective .detective-toggle{background:#123d48;color:#b9fbff;border-color:#6bf0ff;box-shadow:0 0 12px #22cde855}
+.wa-gotham-atlas-integrated body.detective .viewport{background:#020a10}
+.wa-gotham-atlas-integrated body.detective .mapinner img{filter:brightness(.72) saturate(.72) contrast(1.13)}
+.wa-gotham-atlas-integrated body.detective .zone{fill:#35d9f3;fill-opacity:.035;stroke:#5beaff;stroke-opacity:.56;stroke-width:2}
+.wa-gotham-atlas-integrated body.detective .zone:hover,.wa-gotham-atlas-integrated body.detective .zone.selected{fill:#43eaff;fill-opacity:.24;stroke:#a8faff;stroke-opacity:1;stroke-width:3;filter:drop-shadow(0 0 5px #25d9f5)}
+.wa-gotham-atlas-integrated body.detective .dlabel{fill:#b8faff;opacity:.94}
+.wa-gotham-atlas-integrated body.detective .island-label{fill:#d7fdff;opacity:1;filter:drop-shadow(0 0 5px #38dff7)}
+.wa-gotham-atlas-integrated body.detective .landmark .star{fill:#e9ffff;filter:drop-shadow(0 0 7px #48eaff)}
+.wa-gotham-atlas-integrated body.detective .mapnote{border-color:#5ce8f4;color:#c7fbff;box-shadow:0 0 14px #22cde822}
+.wa-gotham-atlas-integrated body.detective .viewport:after{content:"";position:absolute;left:0;right:0;top:-18%;height:2px;background:linear-gradient(90deg,transparent,#5deeffaa,transparent);box-shadow:0 0 12px #4deaff;pointer-events:none;animation:scanSweep 7s linear infinite;opacity:.55}
+@keyframes scanSweep{from{transform:translateY(0)}to{transform:translateY(125vh)}}
+.wa-gotham-atlas-integrated body.detective .panel{background:linear-gradient(155deg,#102b36,#06131c);border-left-color:#3a8794}
+.wa-gotham-atlas-integrated body.detective .eyebrow{color:#7df2ff}
+.wa-gotham-atlas-integrated body.detective .stat{border-color:#2d6470}
+.wa-gotham-atlas-integrated body.detective .stat b{color:#8cf6ff}
+.wa-gotham-atlas-integrated body.detective .treechild:hover{background:#16414d}
+.wa-gotham-atlas-integrated body.detective .item{border-bottom-color:#285661}
+.wa-gotham-atlas-integrated body.detective .mapinner{transition:filter .25s ease}
+@media(prefers-reduced-motion:reduce){.wa-gotham-atlas-integrated body.detective .viewport:after{animation:none}}
+.wa-gotham-atlas-integrated .dossier{margin:12px 0;padding:12px;background:linear-gradient(145deg,#102b36,#091923);border:1px solid #285765}
+.wa-gotham-atlas-integrated .dossier-kicker,.wa-gotham-atlas-integrated .route-label{display:block;color:#62dce9;font-size:9px;letter-spacing:1.6px;margin:9px 0 5px}
+.wa-gotham-atlas-integrated .dossier-name{font-size:15px;font-weight:800;color:#dffaff;letter-spacing:1px}
+.wa-gotham-atlas-integrated .dossier-island{font-size:10px;color:#7da9b4;margin-top:4px}
+.wa-gotham-atlas-integrated .dossier-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}
+.wa-gotham-atlas-integrated .dossier-stat{padding:8px;background:#07151e;border:1px solid #1e424e;color:#8aaeb8;font-size:9px}
+.wa-gotham-atlas-integrated .dossier-stat b{display:block;color:#72eaf5;font-size:15px;margin-bottom:3px}
+.wa-gotham-atlas-integrated .dossier-copy{font-size:11px;line-height:1.55;color:#b5d0d7;margin-top:10px}
+.wa-gotham-atlas-integrated .object-card{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;margin:5px 0;background:#0a1b24;border:1px solid #1d3d48}
+.wa-gotham-atlas-integrated .object-card button{border:0;background:none;color:#c7f7ff;text-align:left;font-size:10px;padding:0}
+.wa-gotham-atlas-integrated .object-card span{font-size:8px;color:#6da4b0;text-align:right}
+.wa-gotham-atlas-integrated .route-action{width:100%;margin:4px 0}
+.wa-gotham-atlas-integrated .route-label{margin-top:8px}
+.wa-gotham-atlas-integrated .route-stop{padding:6px 8px;border-left:2px solid #4bdde9;margin:4px 0;background:#0a1b24;color:#a8c9d1;font-size:10px}
+.wa-gotham-atlas-integrated .route-stop button{float:right;border:0;background:none;color:#6deafa}
+.wa-gotham-atlas-integrated .object-image-card{margin:8px 0 11px;background:#081923;border:1px solid #244956;overflow:hidden}
+.wa-gotham-atlas-integrated .object-image-open{display:block;position:relative;width:100%;padding:0;border:0;background:#06121a;text-align:left;color:#dffaff}
+.wa-gotham-atlas-integrated .object-image-open img{display:block;width:100%;height:118px;object-fit:cover;opacity:.88;transition:opacity .2s,transform .3s}
+.wa-gotham-atlas-integrated .object-image-open:hover img{opacity:1;transform:scale(1.025)}
+.wa-gotham-atlas-integrated .object-image-text{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 9px}
+.wa-gotham-atlas-integrated .object-image-text b{font-size:10px;letter-spacing:.5px}
+.wa-gotham-atlas-integrated .object-image-text small{font-size:8px;color:#75aab6}
+.wa-gotham-atlas-integrated .star-mark{position:absolute;top:8px;right:9px;color:#d9fbff;text-shadow:0 0 8px #2ddcf4;font-size:17px}
+.wa-gotham-atlas-integrated .image-caption{padding:6px 9px 8px;color:#7fa8b3;font-size:8px;line-height:1.4;border-top:1px solid #183541}
+.wa-gotham-atlas-integrated .image-caption span{display:block;color:#4e8996;margin-top:3px;letter-spacing:.5px;text-transform:uppercase}
+.wa-gotham-atlas-integrated .poi-hero{display:block;width:100%;max-height:180px;object-fit:cover;margin:10px 0 0;border:1px solid #315c69}
+.wa-gotham-atlas-integrated .object-image-open img{width:100%;height:118px;object-fit:cover;display:block}
+.wa-gotham-atlas-integrated .image-missing .object-image-open img{display:none}
+.wa-gotham-atlas-integrated .image-missing .object-image-open{min-height:44px;background:linear-gradient(90deg,#0b202b,#102f3b)}
+.wa-gotham-atlas-integrated .route-manual-status{font-size:9px;letter-spacing:1.2px;padding:8px 9px;margin:8px 0;background:#071923;border:1px solid #285765;color:#83aab4}
+.wa-gotham-atlas-integrated .route-manual-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.wa-gotham-atlas-integrated .route-manual-actions #startManualRoute{grid-column:1/-1}
+.wa-gotham-atlas-integrated .route-manual-actions .route-action{margin:0;font-size:9px;padding:8px 6px}
+.wa-gotham-atlas-integrated .marker-popup{display:none;position:absolute;z-index:80;right:18px;top:18px;width:min(290px,calc(100% - 36px));padding:16px;background:linear-gradient(145deg,rgba(8,23,32,.98),rgba(4,13,20,.98));border:1px solid #347184;box-shadow:0 12px 40px #000b,0 0 22px #1bbbd522;color:#d9f5fa;backdrop-filter:blur(12px)}
+.wa-gotham-atlas-integrated .marker-popup.open{display:block}
+.wa-gotham-atlas-integrated .popup-close{position:absolute;right:10px;top:7px;background:none;border:0;color:#9cc8d0;font-size:23px;cursor:pointer}
+.wa-gotham-atlas-integrated .popup-kicker{font-size:9px;letter-spacing:2px;color:#52d9ed;margin-bottom:9px}
+.wa-gotham-atlas-integrated .popup-name{font-size:16px;font-weight:800;letter-spacing:1px;margin:0 20px 10px 0;color:#effcff}
+.wa-gotham-atlas-integrated .popup-text{font-size:12px;line-height:1.55;color:#b9d1d8;white-space:pre-wrap;overflow-wrap:anywhere}
+.wa-gotham-atlas-integrated .popup-actions{display:flex;gap:7px;margin-top:14px}
+.wa-gotham-atlas-integrated .popup-actions .action{font-size:9px;padding:8px 10px}
+.wa-gotham-atlas-integrated .custompin{cursor:pointer;pointer-events:all}
+.wa-gotham-atlas-integrated .custompin circle:first-child{stroke:#d9fbff;stroke-width:2;filter:drop-shadow(0 0 5px currentColor)}
+.wa-gotham-atlas-integrated .custompin text{font-size:12px;font-weight:800;paint-order:stroke;stroke:#06131a;stroke-width:3px;fill:#e9fbff;pointer-events:none}
+
+
+.wa-gotham-atlas-integrated{display:block;width:100%;min-height:calc(100vh - 130px);overflow:hidden;background:#030a10;color:#d9faff}
+.wa-gotham-atlas-integrated .workspace{min-height:calc(100vh - 230px)}
+.wa-gotham-atlas-integrated .viewport{height:calc(100vh - 235px);min-height:560px}
+.wa-gotham-atlas-integrated header{position:relative;z-index:1}
+@media(max-width:900px){.wa-gotham-atlas-integrated .workspace{grid-template-columns:1fr}.wa-gotham-atlas-integrated .viewport{height:65vh;min-height:420px}.wa-gotham-atlas-integrated .panel{max-height:none}}

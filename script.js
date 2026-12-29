@@ -5990,15 +5990,171 @@ $("detective-library-search")?.addEventListener("input",renderLibrary);$("detect
 })();
 
 
-/* FULL GOTHAM DATABASE EDITOR -> POCKETBASE STATE BRIDGE */
-(()=>{
- const frame=()=>document.getElementById("gotham-editor-frame");
- const COLLECTION="gotham_map_items", STATE_TITLE="__GOTHAM_EDITOR_STATE__";
- let editorReady=false, stateRecord=null, lastSnapshot=null, saving=false, queued=null, subscribed=false;
- const empty={markers:[],route:[],namedRoutes:[],detectiveEnabled:false};
- const send=(payload,status)=>{const f=frame();if(f?.contentWindow)f.contentWindow.postMessage({type:"WA_GOTHAM_EDITOR_HYDRATE",payload:payload||empty,status:status||"POCKETBASE ONLINE"},"*");};
- async function load(){if(!window.pb?.authStore?.isValid)return;try{const all=await pb.collection(COLLECTION).getFullList({sort:"-updated"});stateRecord=all.find(r=>r.kind==="route"&&r.title===STATE_TITLE)||null;let data=stateRecord?.points&&typeof stateRecord.points==="object"?stateRecord.points:null;if(!data){const sx=1376/1200,sy=1100/986;data={markers:all.filter(r=>r.kind==="marker").map(r=>({id:r.id,name:r.title||"Метка",cat:r.category||"Объект",description:r.description||"",color:r.color||"#42d9f5",x:Number(r.x||0)*sx,y:Number(r.y||0)*sy})),route:[],namedRoutes:all.filter(r=>r.kind==="route"&&r.title!==STATE_TITLE&&Array.isArray(r.points)&&r.points.length>1).map(r=>({name:r.title||"Маршрут",points:r.points.map(p=>({x:Number(p.x||0)*sx,y:Number(p.y||0)*sy}))})),detectiveEnabled:false};}lastSnapshot=JSON.stringify(data);if(editorReady)send(data,`POCKETBASE ONLINE · ${all.length} ЗАПИСЕЙ`);if(!subscribed){await pb.collection(COLLECTION).subscribe("*",e=>{if(e.record?.title!==STATE_TITLE)return;if(e.action==="delete"){stateRecord=null;lastSnapshot=JSON.stringify(empty);if(editorReady)send(empty,"СОСТОЯНИЕ КАРТЫ УДАЛЕНО");return;}stateRecord=e.record;const next=e.record.points&&typeof e.record.points==="object"?e.record.points:empty;const sig=JSON.stringify(next);if(sig!==lastSnapshot){lastSnapshot=sig;if(editorReady)send(next,"ОБНОВЛЕНО ИЗ POCKETBASE");}});subscribed=true;}}catch(err){console.error("Gotham editor state load",err);send(empty,"ОШИБКА ЗАГРУЗКИ POCKETBASE");}}
- async function persist(payload){queued=payload;if(saving)return;saving=true;while(queued){const next=queued;queued=null;try{if(!window.pb?.authStore?.isValid)throw new Error("Требуется вход в WAYNE ARCHIVE");const data={kind:"route",title:STATE_TITLE,category:"EDITOR_STATE",description:"Полное состояние редактора карты Готэма",points:next,color:"#52e7f5",updatedBy:currentAuthRecord?.id||"",updatedByName:currentUser||"WAYNE ARCHIVE"};if(stateRecord)stateRecord=await pb.collection(COLLECTION).update(stateRecord.id,data);else{data.createdBy=currentAuthRecord?.id||"";data.createdByName=currentUser||"WAYNE ARCHIVE";stateRecord=await pb.collection(COLLECTION).create(data);}lastSnapshot=JSON.stringify(next);send(next,"СИНХРОНИЗИРОВАНО С POCKETBASE");}catch(err){console.error("Gotham editor state save",err);send(next,"ОШИБКА СОХРАНЕНИЯ · "+(err.message||"PocketBase"));}}saving=false;}
- window.addEventListener("message",e=>{const d=e.data||{};if(d.type==="WA_GOTHAM_EDITOR_READY"){editorReady=true;load();}else if(d.type==="WA_GOTHAM_EDITOR_SNAPSHOT"){const snap=d.payload||empty;const sig=JSON.stringify(snap);if(sig!==lastSnapshot)persist(snap);}});
- if(window.pb?.authStore){pb.authStore.onChange(()=>{if(pb.authStore.isValid)load();else send(empty,"ОЖИДАНИЕ АВТОРИЗАЦИИ POCKETBASE");});if(pb.authStore.isValid)load();}
+/* Integrated atlas is rendered directly in #map; no iframe bridge is used. */
+
+
+/* GOTHAM ATLAS — integrated directly into WAYNE ARCHIVE map tab */
+
+(()=>{const $=id=>document.getElementById(id);let mode='browse',selected='',pending=null,markers=[],route=[],scale=1,tx=0,ty=0,base=1,drag=null,dragMoved=false;
+const districts={
+oldgotham:['OLD GOTHAM','Историческая часть города. В этой версии карты размещена на западной и центральной части Founders Island.','founders'],
+eastend:['EAST END','Городские кварталы восточной части исторического центра, адаптированные к центральной и восточной части Founders Island.','founders'],
+blackgate:['BLACKGATE','Отдельная территория тюрьмы Blackgate. Контур взят из отдельного замкнутого элемента загруженного SVG и совмещён с тюремным комплексом на юго-востоке карты.','outer'],
+northend:['NORTH END','Северная часть городской застройки, адаптированная к северному сектору Bleake Island.','bleake'],
+chinatown:['CHINATOWN','Кварталы Chinatown на Bleake Island. Это один из районов, подтверждённых непосредственно географией Arkham Knight.','bleake'],
+parkrow:['PARK ROW','Исторический квартал, адаптированный к южной части Founders Island. Crime Alley показан как вложенная территория Park Row.','founders'],
+tricorner:['TRICORNER','Юго-западная территория Founders Island, адаптированная к отдельному портовому выступу исходного контура.','founders'],
+financial:['FINANCIAL DISTRICT','Деловой центр, адаптированный к восточной части Founders Island.','founders'],
+robinson:['ROBINSON PARK','Большая парковая зона, адаптированная к западной части Miagani Island.','miagani'],
+downtown:['DOWNTOWN','Центральная городская зона Miagani Island, объединяющая плотную городскую застройку и транспортные узлы.','miagani'],
+heights:['GOTHAM HEIGHTS','Жилой район, адаптированный к восточной части Miagani Island.','miagani'],
+crimealley:['CRIME ALLEY','Небольшая территория внутри Park Row. В канонической географии Crime Alley часто описывается как часть Park Row в East End; здесь она показана отдельной вложенной кликабельной зоной.','founders'],
+narrows:['THE NARROWS','Плотно застроенная территория, адаптированная к восточной и южной части Bleake Island.','bleake'],
+harbor:['GOTHAM HARBOR','Южная портовая зона Miagani Island, привязанная к докам и береговой инфраструктуре.','miagani']
+};
+const landmarks={
+bank:['BANK OF GOTHAM','Филиал Bank of Gotham на Bleake Island.','northend'],
+panessa:['PANESSA STUDIOS','Кинематографическая студия в северной части Bleake Island.','northend'],
+clock:['CLOCK TOWER','Часовая башня и штаб-квартира Oracle на Bleake Island.','northend'],
+parlor:['PRETTY DOLL PARLOR','Объект в городской застройке Founders Island.','oldgotham'],
+gcpd:['GCPD HEADQUARTERS','Штаб-квартира полиции Готэма.','narrows'],
+portadams:['PORT ADAMS','Портовая территория в юго-западной части карты, в зоне Tricorner.','tricorner'],
+stagg:['STAGG AIRSHIPS','Комплекс дирижаблей Stagg. На референсной кампанийной карте он подписан без звёздного маркера.','oldgotham'],
+pinkney:['PINKNEY ORPHANAGE','Приют Пинкни, отмеченный на южной части карты.','downtown'],
+wayne:['WAYNE TOWER','Башня Wayne на Miagani Island.','heights'],
+lady:['LADY GOTHAM ISLAND','Небольшой отдельный остров между основными островами Готэма. Метка расположена непосредственно на его территории.','harbor']
+};
+
+const landmarkImages={"bank":{"url":"https://images.steamusercontent.com/ugc/942833979461254195/230F61DDD0118BFE9154CC2C7904116500C89E4D/?ima=fit&imcolor=%23000000&imh=576&impolicy=Letterbox&imw=1024&letterbox=true","caption":"Общий городской кадр из игры; точный фасад Bank of Gotham не подтверждён.","source":"Arkham Knight gameplay screenshot"},"panessa":{"url":"https://mir-s3-cdn-cf.behance.net/project_modules/1400_opt_1/34c9d276882625.5c76e0b72a3b1.jpg","caption":"Panessa Studios — Stage C.","source":"Batman: Arkham Knight environment capture"},"clock":{"url":"https://i.pinimg.com/originals/bd/2d/59/bd2d593e620dfd442ba4b7452d255b02.jpg","caption":"Интерьер Clock Tower и рабочее место Oracle.","source":"Batman: Arkham Knight screenshot"},"parlor":{"url":"https://mir-s3-cdn-cf.behance.net/project_modules/fs/d547dd94964253.5e8c094fb2368.jpg","caption":"Кадр из игровых интерьеров Arkham Knight; не точный фасад Pretty Dolls Parlor.","source":"Batman: Arkham Knight environment capture"},"gcpd":{"url":"https://images3.alphacoders.com/854/thumb-1920-854812.jpg","caption":"GCPD Headquarters — внешний вид здания полиции Готэма в Batman: Arkham Knight.","source":"Игровой кадр / wallpaper by Streid"},"portadams":{"url":"https://images.steamusercontent.com/ugc/942833979461254195/230F61DDD0118BFE9154CC2C7904116500C89E4D/?ima=fit&imcolor=%23000000&imh=576&impolicy=Letterbox&imw=1024&letterbox=true","caption":"Общий городской кадр из игры; точный вид Port Adams не подтверждён.","source":"Arkham Knight gameplay screenshot"},"stagg":{"url":"https://images.steamusercontent.com/ugc/942833979461254195/230F61DDD0118BFE9154CC2C7904116500C89E4D/?ima=fit&imcolor=%23000000&imh=576&impolicy=Letterbox&imw=1024&letterbox=true","caption":"Общий городской кадр из игры; отдельный кадр Stagg Airships пока не найден.","source":"Arkham Knight gameplay screenshot"},"pinkney":{"url":"https://mir-s3-cdn-cf.behance.net/project_modules/fs/d547dd94964253.5e8c094fb2368.jpg","caption":"Интерьер сиротского приюта Загадочника.","source":"Batman: Arkham Knight environment capture"},"wayne":{"url":"https://images.steamusercontent.com/ugc/942833979461254195/230F61DDD0118BFE9154CC2C7904116500C89E4D/?ima=fit&imcolor=%23000000&imh=576&impolicy=Letterbox&imw=1024&letterbox=true","caption":"Wayne Tower at Night — башня с фирменной подсветкой W.","source":"Steam Community screenshot"},"lady":{"url":"https://images.steamusercontent.com/ugc/942833979461254195/230F61DDD0118BFE9154CC2C7904116500C89E4D/?ima=fit&imcolor=%23000000&imh=576&impolicy=Letterbox&imw=1024&letterbox=true","caption":"Общий городской кадр из игры; отдельный кадр Lady Gotham Island не найден.","source":"Arkham Knight gameplay screenshot"}};
+const islandNames={founders:'FOUNDERS ISLAND',bleake:'BLEAKE ISLAND',miagani:'MIAGANI ISLAND',outer:'BLACKGATE ISLAND'};
+const objectTypes={bank:'БАНК',panessa:'СТУДИЯ',clock:'ШТАБ ORACLE',parlor:'МАГАЗИН / ОБЪЕКТ',gcpd:'ПОЛИЦИЯ',portadams:'ПОРТ',stagg:'КОМПЛЕКС',pinkney:'ПРИЮТ',wayne:'ШТАБ-КВАРТИРА',lady:'ОСТРОВ'};
+const districtNotes={
+oldgotham:'Историческое ядро города: старые кварталы, гражданские учреждения и важные городские ориентиры.',
+eastend:'Плотная городская ткань восточной части исторического центра.',
+blackgate:'Островная территория тюрьмы Blackgate и прилегающей инфраструктуры.',
+northend:'Северные кварталы Bleake Island с несколькими известными объектами.',
+chinatown:'Городской район с выраженной коммерческой и жилой застройкой.',
+parkrow:'Один из наиболее мрачных исторических кварталов Готэма; включает Crime Alley.',
+tricorner:'Юго-западная часть Founders Island с портовой и промышленной инфраструктурой.',
+financial:'Деловая территория с финансовыми учреждениями и высотной застройкой.',
+robinson:'Большая зелёная территория Miagani Island.',
+downtown:'Центральная городская зона с транспортными и коммерческими узлами.',
+heights:'Жилые и деловые кварталы восточной части Miagani Island.',
+crimealley:'Небольшая историческая территория внутри Park Row.',
+narrows:'Плотно застроенная территория Bleake Island.',
+harbor:'Южная портовая зона Miagani Island и прилегающие островные территории.'
+};
+function districtObjects(id){
+ return Object.entries(landmarks).filter(([key,val])=>val[2]===id).map(([key,val])=>({id:key,name:val[0],type:objectTypes[key]||'ОБЪЕКТ'}));
+}
+
+function renderDistrictCard(id){
+ const d=districts[id]; if(!d)return;
+ const objs=districtObjects(id);
+ const custom=markers.filter(m=>m.zone===id);
+ const card=$('districtCard');
+ card.innerHTML=`<section class="dossier"><div class="dossier-kicker">DISTRICT DOSSIER / GOTHAM DATABASE</div><div class="dossier-name">${esc(d[0])}</div><div class="dossier-island">${esc(islandNames[d[2]]||'GOTHAM CITY')}</div><div class="dossier-grid"><div class="dossier-stat"><b>${objs.length}</b>ИЗВЕСТНЫХ ОБЪЕКТА</div><div class="dossier-stat"><b>${custom.length}</b>ВАШИХ МЕТОК</div><div class="dossier-stat"><b>${d[2]==='outer'?'ОСТРОВ':'ГОРОДСКОЙ РАЙОН'}</b>ТИП ТЕРРИТОРИИ</div><div class="dossier-stat"><b>НЕ ЗАДАН</b>УРОВЕНЬ ОПАСНОСТИ</div></div><div class="dossier-kicker">ОБЗОР РАЙОНА</div><div class="dossier-copy">${esc(d[1])}</div><div class="dossier-copy">${esc(districtNotes[id]||'Информация о районе уточняется.')}</div></section>`;
+ $('objectCatalog').innerHTML=`<div class="eyebrow">ОБЪЕКТЫ РАЙОНА</div>`+(objs.length?objs.map(o=>{let im=landmarkImages[o.id];return `<article class="object-image-card"><button class="object-image-open" data-landmark-open="${o.id}"><img src="${im.url}" alt="${esc(o.name)} — кадр из Batman: Arkham Knight" loading="lazy" onerror="this.parentElement.parentElement.classList.add('image-missing')"><span class="object-image-text"><b>${esc(o.name)}</b><small>${esc(o.type)}</small></span><span class="star-mark">★</span></button><div class="image-caption">${esc(im.caption)} <span>${esc(im.source)}</span></div></article>`}).join(''):'<div class="hint">В базе пока нет привязанных объектов. Их можно добавить в режиме добавления метки.</div>')+(custom.length?'<div class="eyebrow" style="margin-top:12px">МЕТКИ СООБЩЕСТВА</div>'+custom.map(m=>`<div class="object-card"><button data-marker-open="${m.id}">${esc(m.name)}</button><span>${esc(m.cat)}</span></div>`).join(''):'');
+ $('objectCatalog').querySelectorAll('[data-landmark-open]').forEach(b=>b.onclick=()=>openLandmark(b.dataset.landmarkOpen));
+ $('objectCatalog').querySelectorAll('[data-marker-open]').forEach(b=>b.onclick=()=>openMarker(b.dataset.markerOpen));
+}
+function landmarkPoint(id){
+ const el=document.querySelector(`.landmark[data-landmark="${id}"] .star`);
+ if(!el)return null;
+ const box=el.getBBox();
+ const local=$('gotham-atlas-map').createSVGPoint();
+ local.x=box.x+box.width/2;local.y=box.y+box.height/2;
+ const world=local.matrixTransform(el.getCTM());
+ return {x:Math.round(world.x),y:Math.round(world.y),name:landmarks[id][0],id};
+}
+function initNavigation(){
+ renderSavedRoutes();renderRouteStops();updateManualRouteStatus();
+}
+function updateManualRouteStatus(){
+ const el=$('routeManualStatus');if(!el)return;
+ const active=mode==='route';
+ el.textContent=(active?'РЕЖИМ РУЧНОЙ ПРОКЛАДКИ АКТИВЕН':'РЕЖИМ МАРШРУТА ВЫКЛЮЧЕН')+' · '+route.length+'/10 ТОЧЕК';
+ el.style.color=active?'#7df2ff':'#83aab4';
+ $('startManualRoute').textContent=active?'ДОБАВЛЯТЬ ТОЧКИ НА КАРТЕ':'НАЧАТЬ / ПРОДОЛЖИТЬ';
+}
+function renderRouteStops(){
+ $('routeStops').innerHTML=route.length?'<div class="eyebrow" style="margin-top:12px">ТЕКУЩИЙ МАРШРУТ</div>'+route.map((p,i)=>`<div class="route-stop">${i+1}. ${esc(p.name||('Точка '+(i+1)))}</div>`).join(''):'<div class="hint" style="margin-top:8px">Точки маршрута пока не добавлены.</div>';
+}
+function renderSavedRoutes(){
+ let list=[];try{list=JSON.parse(localStorage.getItem('gotham-saved-routes-v1')||'[]')}catch(e){}
+ $('savedRoutes').innerHTML=list.length?'<div class="eyebrow" style="margin-top:12px">СОХРАНЁННЫЕ МАРШРУТЫ</div>'+list.map((r,i)=>`<div class="object-card"><button data-route-load="${i}">${esc(r.name)}</button><span>${r.points.length} ТОЧКИ</span></div>`).join(''):'<div class="hint" style="margin-top:8px">Сохранённых маршрутов пока нет.</div>';
+ $('savedRoutes').querySelectorAll('[data-route-load]').forEach(btn=>btn.onclick=()=>{let r=list[Number(btn.dataset.routeLoad)];route=r.points;drawRoute();renderRouteStops();save()});
+}
+const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+try{markers=JSON.parse(localStorage.getItem('gotham-atlas-marks-v4')||'[]');markers.forEach(m=>{if(!m.color)m.color='#42d9f5'});route=JSON.parse(localStorage.getItem('gotham-atlas-route-v4')||'[]')}catch(e){}
+function save(){try{localStorage.setItem('gotham-atlas-marks-v4',JSON.stringify(markers));localStorage.setItem('gotham-atlas-route-v4',JSON.stringify(route));$('feedback').textContent='ИЗМЕНЕНИЯ СОХРАНЕНЫ В БРАУЗЕРЕ'}catch(e){$('feedback').textContent='ОШИБКА СОХРАНЕНИЯ'}}
+function layout(){let v=$('viewport');base=Math.min(v.clientWidth/1376,v.clientHeight/1100);if(!isFinite(base)||base<=0)base=.5;scale=1;tx=(v.clientWidth-1376*base)/2;ty=(v.clientHeight-1100*base)/2;apply()}
+function apply(){let s=base*scale;$('mapinner').style.transform=`translate(${tx}px,${ty}px) scale(${s})`}
+function zoom(f,cx,cy){let old=base*scale,ns=Math.max(.65,Math.min(4,scale*f)),next=base*ns,x=cx??$('viewport').clientWidth/2,y=cy??$('viewport').clientHeight/2;tx=x-(x-tx)*next/old;ty=y-(y-ty)*next/old;scale=ns;apply()}
+function modeSet(m){mode=m;['browse','add','route'].forEach(x=>$(x).classList.toggle('active',x===m));$('feedback').textContent='РЕЖИМ: '+({browse:'ОБЗОР',add:'ДОБАВЛЕНИЕ МЕТКИ',route:'РУЧНАЯ ПРОКЛАДКА МАРШРУТА'}[m]);if($('routeManualStatus'))updateManualRouteStatus()}
+function select(id){if(!districts[id])return;selected=id;$('gotham-atlas-map').querySelectorAll('.zone').forEach(z=>z.classList.toggle('selected',z.dataset.id===id));$('title').textContent=districts[id][0];$('desc').textContent=districts[id][1];$('title').closest('.panel').classList.add('district-open');renderDistrictCard(id);$('title').scrollIntoView({block:'nearest',behavior:'smooth'})}
+function drawPins(){$('customPins').innerHTML='';markers.forEach(m=>{let g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','custompin');g.innerHTML=`<circle cx="${m.x}" cy="${m.y}" r="10" fill="${m.color||'#42d9f5'}"/><circle cx="${m.x}" cy="${m.y}" r="3" fill="#07131a"/><text x="${m.x+14}" y="${m.y+5}">${esc((m.name||'Метка').slice(0,18))}</text>`;g.onclick=e=>{e.stopPropagation();openMarker(m.id)};$('customPins').appendChild(g)});$('customPins').style.display=$('showPins').checked?'':'none';$('markCount').textContent=markers.length}
+function drawRoute(){
+ const layer=$('routeLayer');layer.innerHTML='';
+ if(route.length>1){
+  let l=document.createElementNS('http://www.w3.org/2000/svg','polyline');
+  l.setAttribute('points',route.map(p=>p.x+','+p.y).join(' '));
+  l.setAttribute('class','route-line');layer.appendChild(l);
+ }
+ route.forEach((p,i)=>{
+  let g=document.createElementNS('http://www.w3.org/2000/svg','g');
+  g.setAttribute('class','route-stop-marker');
+  let c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);c.setAttribute('r',12);
+  c.setAttribute('fill','#4bf29b');c.setAttribute('stroke','#06131a');c.setAttribute('stroke-width',3);
+  let t=document.createElementNS('http://www.w3.org/2000/svg','text');
+  t.setAttribute('x',p.x);t.setAttribute('y',p.y+4);t.setAttribute('text-anchor','middle');
+  t.setAttribute('fill','#06131a');t.setAttribute('font-size',12);t.setAttribute('font-weight','800');t.textContent=i+1;
+  g.appendChild(c);g.appendChild(t);layer.appendChild(g);
+ });
+ $('routeCount').textContent=route.length;
+}
+let activeMarkerId=null;
+function closeMarkerPopup(){$('markerPopup').classList.remove('open');activeMarkerId=null}
+function openMarker(id){let m=markers.find(x=>x.id===id);if(!m)return;activeMarkerId=id;$('popupMarkerName').textContent=m.name||'Метка';$('popupMarkerText').textContent=m.description||'Для этой метки пока нет текста.';$('markerPopup').style.borderColor=m.color||'#347184';$('markerPopup').classList.add('open')}
+function openModal(p,existing=null){pending=p;activeMarkerId=existing?.id||null;$('modal').classList.add('open');$('mname').value=existing?.name||'';$('mcat').value=existing?.cat||'Заметка';$('mdesc').value=existing?.description||'';$('mphoto').value=existing?.photo||'';$('mcolor').value=existing?.color||'#42d9f5';$('modal').querySelector('h3').textContent=existing?'РЕДАКТОР МЕТКИ':'НОВАЯ МЕТКА';$('confirm').textContent=existing?'СОХРАНИТЬ ИЗМЕНЕНИЯ':'СОХРАНИТЬ';$('mname').focus()}
+$('confirm').onclick=()=>{let name=$('mname').value.trim();if(!name){$('mname').focus();return}let data={name,cat:$('mcat').value.trim()||'Заметка',description:$('mdesc').value.trim(),photo:'',color:$('mcolor').value||'#42d9f5'};if(activeMarkerId){let m=markers.find(x=>x.id===activeMarkerId);if(m)Object.assign(m,data)}else markers.push({id:'m'+Date.now(),...data,x:pending.x,y:pending.y,zone:pending.zone});$('modal').classList.remove('open');closeMarkerPopup();if(!activeMarkerId)modeSet('browse');save();drawPins();if(selected)renderDistrictCard(selected)};
+$('cancel').onclick=()=>{$('modal').classList.remove('open');activeMarkerId=null};
+$('markerPopup').addEventListener('click',e=>e.stopPropagation());
+$('closeMarkerPopup').onclick=closeMarkerPopup;
+$('editMarker').onclick=()=>{let m=markers.find(x=>x.id===activeMarkerId);if(m)openModal(m,m)};
+$('removeMarker').onclick=()=>{let id=activeMarkerId;markers=markers.filter(x=>x.id!==id);closeMarkerPopup();save();drawPins();if(selected)renderDistrictCard(selected)};
+function openLandmark(id){let d=landmarks[id];if(!d)return;select(d[2]);$('title').textContent=d[0];$('desc').innerHTML=esc(d[1])+'<br><span style="color:#62e9f7;font-size:10px">РАЙОН: '+esc(districts[d[2]][0])+'</span>';let im=landmarkImages[id];$('districtCard').innerHTML='<section class="dossier"><div class="dossier-kicker">POINT OF INTEREST / ★</div><div class="dossier-name">'+esc(d[0])+'</div><img class="poi-hero" src="'+im.url+'" alt="'+esc(d[0])+'" onerror="this.style.display=\'none\'"><div class="image-caption">'+esc(im.caption)+' <span>'+esc(im.source)+'</span></div><div class="dossier-copy">'+esc(d[1])+'</div><div class="dossier-island">КАТЕГОРИЯ: '+esc(objectTypes[id]||'ОБЪЕКТ')+'</div></section>'}
+$('viewport').addEventListener('click',e=>{if(dragMoved)return;
+let hit=document.elementFromPoint(e.clientX,e.clientY)||e.target;
+let pin=hit.closest?hit.closest('.custompin'):null;
+if(pin){let pinIndex=Array.from($('customPins').children).indexOf(pin);let pinId=markers[pinIndex]?.id;if(pinId){openMarker(pinId);return}}
+let lm=hit.closest?hit.closest('.landmark'):null;
+if(lm&&mode==='browse'){openLandmark(lm.dataset.landmark);return}
+let z=hit.closest?hit.closest('.zone'):null;
+if(z&&mode==='browse'){select(z.dataset.id);return}
+let p=$('gotham-atlas-map').createSVGPoint();p.x=e.clientX;p.y=e.clientY;let q=p.matrixTransform($('gotham-atlas-map').getScreenCTM().inverse());
+if(mode==='add'){openModal({x:Math.round(q.x),y:Math.round(q.y),zone:z?.dataset.id||selected||'harbor'})}
+else if(mode==='route'){if(route.length>=10){$('feedback').textContent='ДОСТИГНУТ ЛИМИТ: МАКСИМУМ 10 ТОЧЕК';updateManualRouteStatus();return}route.push({x:Math.round(q.x),y:Math.round(q.y),name:'Точка '+(route.length+1)});drawRoute();renderRouteStops();save();updateManualRouteStatus();$('feedback').textContent='ДОБАВЛЕНА ТОЧКА '+route.length+' ИЗ 10'}
+});
+$('gotham-atlas-map').querySelectorAll('.zone,.landmark').forEach(g=>g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(g.classList.contains('zone'))select(g.dataset.id);else openLandmark(g.dataset.landmark)}}));
+document.querySelectorAll('[data-district]').forEach(b=>b.onclick=()=>select(b.dataset.district));
+$('detectiveMode').onclick=()=>{document.querySelector('.wa-gotham-atlas-integrated').classList.toggle('detective');let on=document.querySelector('.wa-gotham-atlas-integrated').classList.contains('detective');$('detectiveMode').classList.toggle('active',on);$('modeReadout').textContent=on?'DETECTIVE SCAN ACTIVE':'STANDARD SURVEILLANCE';try{localStorage.setItem('gotham-detective-mode',on?'1':'0')}catch(e){}};
+try{if(localStorage.getItem('gotham-detective-mode')==='1'){document.querySelector('.wa-gotham-atlas-integrated').classList.add('detective');$('detectiveMode').classList.add('active');$('modeReadout').textContent='DETECTIVE SCAN ACTIVE'}}catch(e){}
+$('startManualRoute').onclick=()=>{modeSet('route');updateManualRouteStatus();$('feedback').textContent='РУЧНОЙ МАРШРУТ: НАЖИМАЙТЕ НА КАРТУ, ЧТОБЫ ДОБАВИТЬ ТОЧКИ'};
+$('undoRoutePoint').onclick=()=>{if(route.length){route.pop();drawRoute();renderRouteStops();save()}updateManualRouteStatus()};
+$('clearManualRoute').onclick=()=>{route=[];drawRoute();renderRouteStops();save();updateManualRouteStatus();$('feedback').textContent='МАРШРУТ ОЧИЩЕН'};
+
+$('saveNamedRoute').onclick=()=>{if(route.length<2){$('feedback').textContent='ДОБАВЬТЕ ХОТЯ БЫ ДВЕ ТОЧКИ НА КАРТЕ';return}let name=$('routeName').value.trim()||('Маршрут '+new Date().toLocaleDateString('ru-RU'));let list=[];try{list=JSON.parse(localStorage.getItem('gotham-saved-routes-v1')||'[]')}catch(e){}list.push({name,points:route});try{localStorage.setItem('gotham-saved-routes-v1',JSON.stringify(list));$('routeName').value='';renderSavedRoutes();modeSet('browse');updateManualRouteStatus();$('feedback').textContent='РУЧНОЙ МАРШРУТ СОХРАНЁН'}catch(e){$('feedback').textContent='НЕ УДАЛОСЬ СОХРАНИТЬ МАРШРУТ'}};
+$('browse').onclick=()=>modeSet('browse');$('add').onclick=()=>modeSet('add');$('route').onclick=()=>modeSet('route');$('clearRoute').onclick=()=>{route=[];drawRoute();renderRouteStops();save()};$('resetView').onclick=()=>layout();
+$('zin').onclick=()=>zoom(1.25);$('zout').onclick=()=>zoom(.8);
+$('viewport').addEventListener('wheel',e=>{e.preventDefault();let r=$('viewport').getBoundingClientRect();zoom(e.deltaY<0?1.12:.89,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+$('viewport').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;drag={x:e.clientX,y:e.clientY,tx,ty};dragMoved=false;$('viewport').classList.add('dragging');$('viewport').setPointerCapture(e.pointerId)});
+$('viewport').addEventListener('pointermove',e=>{if(!drag)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>5)dragMoved=true;tx=drag.tx+dx;ty=drag.ty+dy;apply()});
+function endDrag(){drag=null;$('viewport').classList.remove('dragging');setTimeout(()=>dragMoved=false,0)}
+$('viewport').addEventListener('pointerup',endDrag);$('viewport').addEventListener('pointercancel',endDrag);
+$('showZones').onchange=e=>$('zones').style.display=e.target.checked?'':'none';$('showLabels').onchange=e=>{$('labels').style.display=e.target.checked?'':'none';$('islandLabels').style.display=e.target.checked?'':'none'};$('showLandmarks').onchange=e=>$('landmarks').style.display=e.target.checked?'':'none';$('showPins').onchange=drawPins;
+$('search').oninput=e=>{let q=e.target.value.toLowerCase().trim(),out=[];if(q){Object.entries(districts).forEach(([id,d])=>{if((d[0]+' '+d[1]).toLowerCase().includes(q))out.push({id,name:d[0],type:'Район'})});Object.entries(landmarks).forEach(([id,d])=>{if((d[0]+' '+d[1]).toLowerCase().includes(q))out.push({id,name:d[0],type:'Объект'})});markers.forEach(m=>{if((m.name+' '+m.cat+' '+m.description).toLowerCase().includes(q))out.push({id:m.id,name:m.name,type:'Метка'})})}$('results').innerHTML=out.length?out.map(o=>`<div class="item"><button data-search="${o.id}" data-type="${o.type}">${esc(o.name)}</button><span>${o.type}</span></div>`).join(''):q?'Ничего не найдено.':'Поиск по 14 районам и важным точкам.';$('results').querySelectorAll('[data-search]').forEach(b=>b.onclick=()=>{if(b.dataset.type==='Район')select(b.dataset.search);else if(b.dataset.type==='Объект')openLandmark(b.dataset.search);else openMarker(b.dataset.search)})};
+drawPins();drawRoute();initNavigation();renderRouteStops();requestAnimationFrame(layout);window.addEventListener('resize',()=>{tx=0;ty=0;layout()});
 })();
+
