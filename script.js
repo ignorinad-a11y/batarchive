@@ -5865,7 +5865,7 @@ $("detective-library-search")?.addEventListener("input",renderLibrary);$("detect
   }
   function renderList(){
     const host=$g("wa-map-record-list");if(!host)return;
-    const items=[...records].sort((a,b)=>String(b.updated||b.created||"").localeCompare(String(a.updated||a.created||"")));
+    const items=[...records].filter(r=>r.title!=="__GOTHAM_EDITOR_STATE__").sort((a,b)=>String(b.updated||b.created||"").localeCompare(String(a.updated||a.created||"")));
     host.innerHTML=items.length?items.map(r=>`<div class="wa-atlas-record"><div><b>${escG(r.title|| (r.kind==="route"?"Маршрут":"Без названия"))}</b><small>${r.kind==="route"?"МАРШРУТ":escG(r.category||"ОБЪЕКТ")} · ${escG(r.createdByName||"WAYNE ARCHIVE")}</small></div><div><button type="button" data-wa-open="${escG(r.id)}">ОТКРЫТЬ</button><button type="button" class="wa-map-delete" data-wa-delete="${escG(r.id)}">УДАЛИТЬ</button></div></div>`).join(""):'<p class="map-hint">Общих меток и маршрутов пока нет.</p>';
     host.querySelectorAll("[data-wa-open]").forEach(b=>b.addEventListener("click",()=>{const r=records.find(x=>x.id===b.dataset.waOpen);if(r)openRecord(r);}));
   }
@@ -5989,3 +5989,16 @@ $("detective-library-search")?.addEventListener("input",renderLibrary);$("detect
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
 
+
+/* FULL GOTHAM DATABASE EDITOR -> POCKETBASE STATE BRIDGE */
+(()=>{
+ const frame=()=>document.getElementById("gotham-editor-frame");
+ const COLLECTION="gotham_map_items", STATE_TITLE="__GOTHAM_EDITOR_STATE__";
+ let editorReady=false, stateRecord=null, lastSnapshot=null, saving=false, queued=null, subscribed=false;
+ const empty={markers:[],route:[],namedRoutes:[],detectiveEnabled:false};
+ const send=(payload,status)=>{const f=frame();if(f?.contentWindow)f.contentWindow.postMessage({type:"WA_GOTHAM_EDITOR_HYDRATE",payload:payload||empty,status:status||"POCKETBASE ONLINE"},"*");};
+ async function load(){if(!window.pb?.authStore?.isValid)return;try{const all=await pb.collection(COLLECTION).getFullList({sort:"-updated"});stateRecord=all.find(r=>r.kind==="route"&&r.title===STATE_TITLE)||null;let data=stateRecord?.points&&typeof stateRecord.points==="object"?stateRecord.points:null;if(!data){const sx=1376/1200,sy=1100/986;data={markers:all.filter(r=>r.kind==="marker").map(r=>({id:r.id,name:r.title||"Метка",cat:r.category||"Объект",description:r.description||"",color:r.color||"#42d9f5",x:Number(r.x||0)*sx,y:Number(r.y||0)*sy})),route:[],namedRoutes:all.filter(r=>r.kind==="route"&&r.title!==STATE_TITLE&&Array.isArray(r.points)&&r.points.length>1).map(r=>({name:r.title||"Маршрут",points:r.points.map(p=>({x:Number(p.x||0)*sx,y:Number(p.y||0)*sy}))})),detectiveEnabled:false};}lastSnapshot=JSON.stringify(data);if(editorReady)send(data,`POCKETBASE ONLINE · ${all.length} ЗАПИСЕЙ`);if(!subscribed){await pb.collection(COLLECTION).subscribe("*",e=>{if(e.record?.title!==STATE_TITLE)return;if(e.action==="delete"){stateRecord=null;lastSnapshot=JSON.stringify(empty);if(editorReady)send(empty,"СОСТОЯНИЕ КАРТЫ УДАЛЕНО");return;}stateRecord=e.record;const next=e.record.points&&typeof e.record.points==="object"?e.record.points:empty;const sig=JSON.stringify(next);if(sig!==lastSnapshot){lastSnapshot=sig;if(editorReady)send(next,"ОБНОВЛЕНО ИЗ POCKETBASE");}});subscribed=true;}}catch(err){console.error("Gotham editor state load",err);send(empty,"ОШИБКА ЗАГРУЗКИ POCKETBASE");}}
+ async function persist(payload){queued=payload;if(saving)return;saving=true;while(queued){const next=queued;queued=null;try{if(!window.pb?.authStore?.isValid)throw new Error("Требуется вход в WAYNE ARCHIVE");const data={kind:"route",title:STATE_TITLE,category:"EDITOR_STATE",description:"Полное состояние редактора карты Готэма",points:next,color:"#52e7f5",updatedBy:currentAuthRecord?.id||"",updatedByName:currentUser||"WAYNE ARCHIVE"};if(stateRecord)stateRecord=await pb.collection(COLLECTION).update(stateRecord.id,data);else{data.createdBy=currentAuthRecord?.id||"";data.createdByName=currentUser||"WAYNE ARCHIVE";stateRecord=await pb.collection(COLLECTION).create(data);}lastSnapshot=JSON.stringify(next);send(next,"СИНХРОНИЗИРОВАНО С POCKETBASE");}catch(err){console.error("Gotham editor state save",err);send(next,"ОШИБКА СОХРАНЕНИЯ · "+(err.message||"PocketBase"));}}saving=false;}
+ window.addEventListener("message",e=>{const d=e.data||{};if(d.type==="WA_GOTHAM_EDITOR_READY"){editorReady=true;load();}else if(d.type==="WA_GOTHAM_EDITOR_SNAPSHOT"){const snap=d.payload||empty;const sig=JSON.stringify(snap);if(sig!==lastSnapshot)persist(snap);}});
+ if(window.pb?.authStore){pb.authStore.onChange(()=>{if(pb.authStore.isValid)load();else send(empty,"ОЖИДАНИЕ АВТОРИЗАЦИИ POCKETBASE");});if(pb.authStore.isValid)load();}
+})();

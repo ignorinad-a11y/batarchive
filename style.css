@@ -4382,3 +4382,8 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
 .wa-live-map-route{fill:none;stroke:#4cf2a3;stroke-width:4;stroke-dasharray:10 7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;filter:drop-shadow(0 0 5px rgba(76,242,163,.65))}
 .wa-live-map-item.is-active circle{stroke:#fff;stroke-width:3}
 @media(max-width:760px){.wa-atlas-form{grid-template-columns:1fr}.wa-atlas-form label,.wa-atlas-form button{grid-column:1}.wa-camera-atlas-toolbar{align-items:flex-start;flex-direction:column}}
+
+/* Full embedded Gotham Database editor */
+.wa-gotham-full-editor{width:100%;min-height:calc(100vh - 150px);background:#030a10;border:1px solid rgba(69,190,220,.2);overflow:hidden}
+#gotham-editor-frame{display:block;width:100%;height:calc(100vh - 145px);min-height:780px;border:0;background:#030a10}
+@media(max-width:800px){#gotham-editor-frame{height:calc(100vh - 120px);min-height:900px}}
