@@ -281,7 +281,31 @@
             </div>
         </div>
 
+        
         <div class="map-info-divider"></div>
+        <div class="wa-atlas-tools">
+          <div class="system-label">GOTHAM ATLAS // COMMUNITY DATABASE</div>
+          <div class="wa-atlas-mode-row">
+            <button type="button" class="wa-atlas-mode active" data-wa-map-mode="browse">ОБЗОР</button>
+            <button type="button" class="wa-atlas-mode" data-wa-map-mode="add">＋ МЕТКА</button>
+            <button type="button" class="wa-atlas-mode" data-wa-map-mode="route">⌁ МАРШРУТ</button>
+          </div>
+          <div class="wa-atlas-form">
+            <label>НАЗВАНИЕ ОБЪЕКТА<input id="wa-map-title" maxlength="100" placeholder="Например, Wayne Tower"></label>
+            <label>КАТЕГОРИЯ<select id="wa-map-category"><option>Объект</option><option>Угроза</option><option>Укрытие</option><option>Инфраструктура</option><option>Заметка</option></select></label>
+            <label>ОПИСАНИЕ<textarea id="wa-map-description" rows="2" maxlength="1200" placeholder="Описание объекта или метки"></textarea></label>
+            <button type="button" class="primary-button" id="wa-map-save" disabled>СОХРАНИТЬ В POCKETBASE</button>
+            <button type="button" class="secondary-button" id="wa-map-cancel" hidden>ОТМЕНА</button>
+          </div>
+          <div class="wa-atlas-route-tools">
+            <span id="wa-map-mode-status">РЕЖИМ ОБЗОРА · выберите точку на карте</span>
+            <button type="button" class="secondary-button" id="wa-map-route-save" disabled>СОХРАНИТЬ МАРШРУТ</button>
+            <button type="button" class="secondary-button" id="wa-map-route-clear">ОЧИСТИТЬ МАРШРУТ</button>
+          </div>
+          <div class="wa-atlas-sync" id="wa-map-sync-status">ОЖИДАНИЕ АВТОРИЗАЦИИ POCKETBASE</div>
+          <div class="wa-atlas-records"><div class="system-label">ОБЩИЕ МЕТКИ И МАРШРУТЫ</div><div id="wa-map-record-list"><p class="map-hint">Загрузка после входа в систему.</p></div></div>
+        </div>
+<div class="map-info-divider"></div>
         <h4>РАСПРЕДЕЛЕНИЕ СИЛ ГОТЭМА</h4>
         <p class="map-hint">Компании, организованные группировки и ключевые лица, связанные с выбранным сектором.</p>
         <div id="gotham-power-map" class="gotham-power-map"></div>
@@ -450,6 +474,10 @@
             <section id="cameras" class="tab-content">
                 <div class="section-header"><div><h2>КАМЕРЫ ГОТЭМА</h2><p>GOTHAM CCTV GRID // SIMULATED FEEDS</p></div><span class="camera-network-status">● СЕТЬ ДОСТУПНА</span></div>
                 <p class="section-description">Схематичная карта дорожной сети и условного размещения камер. Выберите маркер камеры, чтобы переключить демонстрационный видеоряд. Это симуляция интерфейса, не реальные камеры и не трансляция.</p>
+                <div class="wa-camera-atlas-toolbar">
+                  <div><span class="system-label">SHARED GEOINT DATABASE</span><b>ЕДИНАЯ КАРТА · КАМЕРЫ · ОБЪЕКТЫ</b></div>
+                  <span id="wa-camera-db-status">POCKETBASE: ОЖИДАНИЕ</span>
+                </div>
                 <div class="camera-layout">
                     <div class="camera-map-panel">
                         <div class="camera-map-heading"><b>GOTHAM CITY // SHARED GEOINT ATLAS</b><span>ARKHAM KNIGHT INSPIRED</span></div>

@@ -5803,3 +5803,189 @@ const canvas=$("detective-global-board");
 $("detective-library-search")?.addEventListener("input",renderLibrary);$("detective-library-category")?.addEventListener("change",renderLibrary);$("detective-add-selected")?.addEventListener("click",addSelected);$("detective-add-sticker")?.addEventListener("click",addSticker);$("detective-new-board")?.addEventListener("click",newBoard);$("detective-board-select")?.addEventListener("change",e=>loadBoard(e.target.value));$("detective-connect-mode")?.addEventListener("click",()=>{connectMode=!connectMode;connectFrom=null;$("detective-connect-mode").classList.toggle("active",connectMode);$("detective-connect-hint").hidden=!connectMode;$("detective-connect-hint").textContent="Потяни значок ＋ на карточке к другой карточке, чтобы провести нить.";});$("detective-clear-board")?.addEventListener("click",()=>{if(!confirm("Очистить только текущую доску? Другие доски и исходные записи останутся."))return;items=[];connections=[];renderBoard();queue();});document.addEventListener("click",e=>{if(e.target.closest('.nav-button[data-tab="detective-mode"]'))setTimeout(()=>{refreshLibrary();loadBoards();},180);});try{pb.collection(C).subscribe("*",ev=>{if(ev.record?.id===active&&ev.record.updated_by!==userId()){items=parse(ev.record.items_json);connections=parse(ev.record.connections_json);renderBoard();status("ДОСКА ОБНОВЛЕНА КОМАНДОЙ");}});}catch(e){console.warn(e);}refreshLibrary();await loadBoards();}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();window.refreshWayneDetectiveMode=()=>{refreshLibrary();loadBoards();};
 })();
+
+
+/* ==========================================================
+   WAYNE ARCHIVE // GOTHAM ATLAS DATABASE
+   Shared markers and routes are stored only in PocketBase.
+   Required collection: gotham_map_items (see README).
+========================================================== */
+(() => {
+  const COLLECTION = "gotham_map_items";
+  const MAP_IDS = ["gotham-map", "gotham-camera-map"];
+  let records = [];
+  let mode = "browse";
+  let draftPoint = null;
+  let routePoints = [];
+  let editingId = null;
+  let subscriptionReady = false;
+  const $g = id => document.getElementById(id);
+  const escG = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const validPoint = p => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y));
+  const getMap = id => $g(id);
+  const setStatus = (text, bad=false) => {
+    const a=$g("wa-map-sync-status"),b=$g("wa-camera-db-status");
+    if(a){a.textContent=text;a.style.borderColor=bad?"#b65b68":"#3c9fb4";}
+    if(b)b.textContent=text;
+  };
+  function overlay(svg){
+    if(!svg)return null;
+    let layer=svg.querySelector(":scope > .wa-live-map-layer");
+    if(!layer){layer=document.createElementNS("http://www.w3.org/2000/svg","g");layer.setAttribute("class","wa-live-map-layer");svg.appendChild(layer);}
+    return layer;
+  }
+  function draw(){
+    MAP_IDS.forEach(id=>{
+      const svg=getMap(id); if(!svg)return;
+      const layer=overlay(svg); layer.replaceChildren();
+      const yScale=id==="gotham-map"?(1000/986):1;
+      records.filter(r=>r.kind==="route" && Array.isArray(r.points)).forEach(r=>{
+        if(r.points.length<2)return;
+        const path=document.createElementNS("http://www.w3.org/2000/svg","polyline");
+        path.setAttribute("points",r.points.filter(validPoint).map(p=>`${p.x},${Number(p.y)*yScale}`).join(" "));
+        path.setAttribute("class","wa-live-map-route"); layer.appendChild(path);
+      });
+      records.filter(r=>r.kind!=="route" && validPoint(r)).forEach(r=>{
+        const g=document.createElementNS("http://www.w3.org/2000/svg","g");
+        g.setAttribute("class","wa-live-map-item"+(r.id===editingId?" is-active":""));
+        g.setAttribute("transform",`translate(${Number(r.x)} ${Number(r.y)*yScale})`);
+        g.setAttribute("tabindex","0");g.setAttribute("role","button");
+        g.setAttribute("aria-label",r.title||"Метка Готэма");
+        const c=document.createElementNS("http://www.w3.org/2000/svg","circle");
+        c.setAttribute("r","8");c.setAttribute("fill",r.color||"#43d9f5");
+        const t=document.createElementNS("http://www.w3.org/2000/svg","text");
+        t.setAttribute("x","12");t.setAttribute("y","4");t.textContent=(r.title||"Метка").slice(0,22);
+        g.append(c,t);
+        g.addEventListener("click",e=>{e.stopPropagation();openRecord(r);});
+        g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openRecord(r);}});
+        layer.appendChild(g);
+      });
+    });
+    renderList();
+  }
+  function renderList(){
+    const host=$g("wa-map-record-list");if(!host)return;
+    const items=[...records].sort((a,b)=>String(b.updated||b.created||"").localeCompare(String(a.updated||a.created||"")));
+    host.innerHTML=items.length?items.map(r=>`<div class="wa-atlas-record"><div><b>${escG(r.title|| (r.kind==="route"?"Маршрут":"Без названия"))}</b><small>${r.kind==="route"?"МАРШРУТ":escG(r.category||"ОБЪЕКТ")} · ${escG(r.createdByName||"WAYNE ARCHIVE")}</small></div><div><button type="button" data-wa-open="${escG(r.id)}">ОТКРЫТЬ</button><button type="button" class="wa-map-delete" data-wa-delete="${escG(r.id)}">УДАЛИТЬ</button></div></div>`).join(""):'<p class="map-hint">Общих меток и маршрутов пока нет.</p>';
+    host.querySelectorAll("[data-wa-open]").forEach(b=>b.addEventListener("click",()=>{const r=records.find(x=>x.id===b.dataset.waOpen);if(r)openRecord(r);}));
+  }
+  function openRecord(r){
+    if(r.kind==="route"){setStatus(`МАРШРУТ: ${r.title} · ${Array.isArray(r.points)?r.points.length:0} ТОЧЕК`);return;}
+    editingId=r.id;draftPoint={x:Number(r.x),y:Number(r.y)};draw();
+    $g("district-title").textContent=r.title||"ОБЪЕКТ ГОТЭМА";
+    $g("district-description").textContent=r.description||"Описание не добавлено.";
+    $g("district-sector").textContent=r.category||"ОБЪЕКТ";
+    $g("district-threat").textContent="НЕ ОЦЕНЁН";
+    $g("district-status").textContent="ОБЩАЯ БАЗА";
+    setStatus("ОТКРЫТА МЕТКА: "+(r.title||"ОБЪЕКТ"));
+    if($g("wa-map-title"))$g("wa-map-title").value=r.title||"";
+    if($g("wa-map-description"))$g("wa-map-description").value=r.description||"";
+    if($g("wa-map-category"))$g("wa-map-category").value=r.category||"Объект";
+    $g("wa-map-save").disabled=false;$g("wa-map-save").textContent="СОХРАНИТЬ ИЗМЕНЕНИЯ В POCKETBASE";
+  }
+  function setMode(next){
+    mode=next;
+    if(next==="add")editingId=null;
+    document.querySelectorAll("[data-wa-map-mode]").forEach(b=>b.classList.toggle("active",b.dataset.waMapMode===mode));
+    const status=$g("wa-map-mode-status");
+    if(status)status.textContent=mode==="browse"?"РЕЖИМ ОБЗОРА · выберите метку":mode==="add"?"РЕЖИМ МЕТКИ · нажмите на карту":"РЕЖИМ МАРШРУТА · добавляйте точки на карту";
+    if(mode!=="add"){draftPoint=null;$g("wa-map-save").disabled=true;$g("wa-map-save").textContent="СОХРАНИТЬ В POCKETBASE";}
+    if(mode!=="route")routePoints=[];
+  }
+  function eventPoint(svg,event){
+    const p=svg.createSVGPoint();p.x=event.clientX;p.y=event.clientY;
+    const q=p.matrixTransform(svg.getScreenCTM().inverse());
+    return {x:Math.round(q.x),y:Math.round(q.y*(svg.id==="gotham-map"?986/1000:1))};
+  }
+  async function saveRecord(data,id){
+    if(!window.pb?.authStore?.isValid)throw new Error("Сначала войдите в WAYNE ARCHIVE.");
+    const payload={...data,updatedBy:currentAuthRecord?.id||"",updatedByName:currentUser||"WAYNE ARCHIVE"};
+    if(id)return await pb.collection(COLLECTION).update(id,payload);
+    payload.createdBy=currentAuthRecord?.id||"";
+    payload.createdByName=currentUser||"WAYNE ARCHIVE";
+    return await pb.collection(COLLECTION).create(payload);
+  }
+  async function loadRecords(){
+    if(!pb?.authStore?.isValid){setStatus("ОЖИДАНИЕ АВТОРИЗАЦИИ POCKETBASE");return;}
+    try{
+      records=await pb.collection(COLLECTION).getFullList({sort:"-updated"});
+      draw();setStatus(`POCKETBASE ONLINE · ${records.length} ЗАПИСЕЙ`);
+      if(!subscriptionReady){
+        await migrateLegacyBrowserData();
+        subscriptionReady=true;
+        await pb.collection(COLLECTION).subscribe("*",e=>{
+          if(e.action==="delete")records=records.filter(r=>r.id!==e.record.id);
+          else{const i=records.findIndex(r=>r.id===e.record.id);if(i<0)records.unshift(e.record);else records[i]=e.record;}
+          draw();setStatus(`POCKETBASE LIVE · ${records.length} ЗАПИСЕЙ`);
+        });
+      }
+    }catch(error){console.error("Gotham map PocketBase:",error);setStatus("ОШИБКА POCKETBASE · ПРОВЕРЬТЕ КОЛЛЕКЦИЮ",true);}
+  }
+
+  async function migrateLegacyBrowserData(){
+    const markerKey="gotham-atlas-marks-v4", routeKey="gotham-atlas-route-v4", namedKey="gotham-saved-routes-v1";
+    let legacyMarkers=[],legacyRoute=[],legacyNamed=[];
+    try{legacyMarkers=JSON.parse(localStorage.getItem(markerKey)||"[]");}catch(_){}
+    try{legacyRoute=JSON.parse(localStorage.getItem(routeKey)||"[]");}catch(_){}
+    try{legacyNamed=JSON.parse(localStorage.getItem(namedKey)||"[]");}catch(_){}
+    if(!legacyMarkers.length&&!legacyRoute.length&&!legacyNamed.length)return;
+    try{
+      const factorX=1200/1376,factorY=986/1100;
+      const batch=[];
+      legacyMarkers.forEach(m=>batch.push({kind:"marker",title:String(m.name||"Перенесённая метка"),category:String(m.cat||"Заметка"),description:String(m.description||""),x:Number(m.x)*factorX,y:Number(m.y)*factorY,color:m.color||"#42d9f5"}));
+      if(legacyRoute.length>1)batch.push({kind:"route",title:"Перенесённый маршрут",category:"Маршрут",points:legacyRoute.map(p=>({x:Number(p.x)*factorX,y:Number(p.y)*factorY}))});
+      legacyNamed.forEach(r=>{if(Array.isArray(r.points)&&r.points.length>1)batch.push({kind:"route",title:String(r.name||"Сохранённый маршрут"),category:"Маршрут",points:r.points.map(p=>({x:Number(p.x)*factorX,y:Number(p.y)*factorY}))});});
+      for(const item of batch)records.unshift(await saveRecord(item,null));
+      // Remove legacy browser storage only after every record was accepted by PocketBase.
+      localStorage.removeItem(markerKey);localStorage.removeItem(routeKey);localStorage.removeItem(namedKey);
+      draw();setStatus(`МИГРАЦИЯ ЗАВЕРШЕНА · ${batch.length} ЗАПИСЕЙ В POCKETBASE`);
+    }catch(error){console.error("Gotham legacy migration failed:",error);setStatus("МИГРАЦИЯ НЕ ЗАВЕРШЕНА · ЛОКАЛЬНЫЕ ДАННЫЕ СОХРАНЕНЫ",true);}
+  }
+  async function deleteRecord(id){
+    if(!confirm("Удалить эту запись из общей карты?"))return;
+    try{await pb.collection(COLLECTION).delete(id);records=records.filter(r=>r.id!==id);editingId=null;draw();setStatus("ЗАПИСЬ УДАЛЕНА ИЗ POCKETBASE");}
+    catch(e){setStatus("ОШИБКА УДАЛЕНИЯ POCKETBASE",true);}
+  }
+  function init(){
+    MAP_IDS.forEach(id=>{
+      const svg=getMap(id);if(!svg||svg.dataset.waItemsBound==="1")return;
+      svg.dataset.waItemsBound="1";
+      svg.addEventListener("click",event=>{
+        if(event.target.closest(".wa-live-map-item"))return;
+        if(mode==="browse")return;
+        const point=eventPoint(svg,event);
+        // Keep both maps in the same 1200x986 coordinate space.
+        if(mode==="add"){draftPoint=point;$g("wa-map-title").focus();$g("wa-map-save").disabled=false;setStatus(`ТОЧКА ВЫБРАНА · ${point.x}, ${point.y}`);}
+        if(mode==="route"){routePoints.push(point);$g("wa-map-mode-status").textContent=`МАРШРУТ · ${routePoints.length} ТОЧЕК`; $g("wa-map-route-save").disabled=routePoints.length<2;}
+      });
+    });
+    document.querySelectorAll("[data-wa-map-mode]").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.waMapMode)));
+    $g("wa-map-save")?.addEventListener("click",async()=>{
+      if(!draftPoint)return;
+      const title=$g("wa-map-title").value.trim();if(!title){$g("wa-map-title").focus();return;}
+      try{
+        const data={kind:"marker",title,category:$g("wa-map-category").value,description:$g("wa-map-description").value.trim(),x:draftPoint.x,y:draftPoint.y,color:"#42d9f5"};
+        const saved=await saveRecord(data,editingId);const i=records.findIndex(r=>r.id===saved.id);if(i<0)records.unshift(saved);else records[i]=saved;
+        editingId=null;draftPoint=null;$g("wa-map-title").value="";$g("wa-map-description").value="";$g("wa-map-save").disabled=true;$g("wa-map-save").textContent="СОХРАНЕНО В POCKETBASE";
+        draw();setStatus("МЕТКА СОХРАНЕНА В POCKETBASE");
+      }catch(e){setStatus("НЕ УДАЛОСЬ СОХРАНИТЬ: "+e.message,true);}
+    });
+    $g("wa-map-route-save")?.addEventListener("click",async()=>{
+      if(routePoints.length<2)return;
+      const title=prompt("Название маршрута:","Маршрут Готэма");if(!title)return;
+      try{const saved=await saveRecord({kind:"route",title,category:"Маршрут",points:routePoints},null);records.unshift(saved);routePoints=[];$g("wa-map-route-save").disabled=true;draw();setStatus("МАРШРУТ СОХРАНЁН В POCKETBASE");}
+      catch(e){setStatus("ОШИБКА СОХРАНЕНИЯ МАРШРУТА: "+e.message,true);}
+    });
+    $g("wa-map-route-clear")?.addEventListener("click",()=>{routePoints=[];$g("wa-map-route-save").disabled=true;$g("wa-map-mode-status").textContent="МАРШРУТ ОЧИЩЕН";});
+    $g("wa-map-cancel")?.addEventListener("click",()=>{editingId=null;draftPoint=null;$g("wa-map-title").value="";$g("wa-map-description").value="";$g("wa-map-save").disabled=true;draw();});
+    // A delete action is intentionally available only on the opened item in the record list.
+    document.addEventListener("click",e=>{const b=e.target.closest("[data-wa-delete]");if(b)deleteRecord(b.dataset.waDelete);});
+    // Initialize after the existing WAYNE ARCHIVE authentication flow has completed.
+    const waitForAuth=()=>{if(pb?.authStore?.isValid)loadRecords();};
+    pb.authStore.onChange(waitForAuth);
+    if(pb.authStore.isValid)loadRecords();
+    window.WA_GOTHAM_MAP={reload:loadRecords,get records(){return [...records];},setMode};
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+})();
+

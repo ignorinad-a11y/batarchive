@@ -4349,9 +4349,36 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
  .gotham-vector-layer-switch button{flex:1}
 }
 
-/* SCREENSHOT-BASED ARKHAM KNIGHT MAP REPLACEMENT */
 
-
-
-.gotham-vector-map-controls{flex-wrap:wrap}
-@media(max-width:700px){.gotham-vector-map-controls{justify-content:flex-start}.gotham-vector-map-controls .gotham-live-indicator{width:100%}}
+/* WAYNE ARCHIVE — integrated Gotham atlas database */
+.wa-atlas-tools{margin-top:18px;padding:14px;border:1px solid rgba(77,190,211,.24);background:linear-gradient(145deg,rgba(8,24,32,.94),rgba(4,12,18,.96));}
+.wa-atlas-mode-row{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap}
+.wa-atlas-mode,.wa-atlas-tools button{font:inherit;letter-spacing:.07em}
+.wa-atlas-mode{border:1px solid #244653;background:#0a1a22;color:#9bb8c2;padding:8px 10px;font-size:10px;cursor:pointer}
+.wa-atlas-mode.active{border-color:#4adcf5;color:#7cecff;background:rgba(34,139,160,.17);box-shadow:inset 0 0 14px rgba(55,207,234,.08)}
+.wa-atlas-form{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.wa-atlas-form label{display:flex;flex-direction:column;gap:5px;color:#7199a6;font-size:9px;letter-spacing:.12em}
+.wa-atlas-form label:nth-child(3),.wa-atlas-form button{grid-column:1/-1}
+.wa-atlas-form input,.wa-atlas-form select,.wa-atlas-form textarea{width:100%;box-sizing:border-box;background:#07131a;border:1px solid #244653;color:#d9f5fa;padding:9px;font:inherit;font-size:11px;outline:none}
+.wa-atlas-form input:focus,.wa-atlas-form select:focus,.wa-atlas-form textarea:focus{border-color:#49d9f1}
+.wa-atlas-tools button{border:1px solid #2a5968;background:#0b2029;color:#9bdce8;padding:8px 10px;font-size:9px;cursor:pointer}
+.wa-atlas-tools button:disabled{opacity:.35;cursor:not-allowed}
+.wa-atlas-tools .primary-button{background:#123a46;border-color:#3db9d0;color:#d7fbff}
+.wa-atlas-route-tools{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.wa-atlas-route-tools span{flex:1 1 100%;font-size:9px;color:#77a9b5;letter-spacing:.08em}
+.wa-atlas-sync{margin-top:12px;padding:8px;border-left:2px solid #3c9fb4;background:rgba(28,92,108,.12);color:#77c6d4;font-size:9px;letter-spacing:.08em}
+.wa-atlas-records{margin-top:14px}
+.wa-atlas-record{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid rgba(77,150,169,.15);font-size:10px;color:#c5e0e7}
+.wa-atlas-record small{display:block;color:#6e9aa7;margin-top:3px}
+.wa-atlas-record button{padding:5px 7px}
+.wa-atlas-record .wa-map-delete{border-color:#693b42;color:#d88b94}
+.wa-camera-atlas-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:12px 0;padding:10px 13px;border:1px solid rgba(77,190,211,.22);background:#071720}
+.wa-camera-atlas-toolbar div{display:grid;gap:4px}
+.wa-camera-atlas-toolbar b{font-size:11px;letter-spacing:.1em;color:#a8e7f1}
+.wa-camera-atlas-toolbar>span{font-size:9px;color:#70c8d8}
+.wa-live-map-item{cursor:pointer}
+.wa-live-map-item circle{stroke:#07131a;stroke-width:2}
+.wa-live-map-item text{font:700 12px Arial,sans-serif;fill:#dffaff;paint-order:stroke;stroke:#06121a;stroke-width:3px;stroke-linejoin:round}
+.wa-live-map-route{fill:none;stroke:#4cf2a3;stroke-width:4;stroke-dasharray:10 7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;filter:drop-shadow(0 0 5px rgba(76,242,163,.65))}
+.wa-live-map-item.is-active circle{stroke:#fff;stroke-width:3}
+@media(max-width:760px){.wa-atlas-form{grid-template-columns:1fr}.wa-atlas-form label,.wa-atlas-form button{grid-column:1}.wa-camera-atlas-toolbar{align-items:flex-start;flex-direction:column}}
