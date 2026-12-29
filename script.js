@@ -981,6 +981,9 @@ function openTab(tabName) {
     if (!section) return;
 
     section.classList.add("active");
+    if (tabName === "map") {
+        requestAnimationFrame(() => window.dispatchEvent(new Event("wa-gotham-map-visible")));
+    }
 
     const button = document.querySelector(
         `.nav-button[data-tab="${tabName}"]`
@@ -6158,3 +6161,21 @@ $('search').oninput=e=>{let q=e.target.value.toLowerCase().trim(),out=[];if(q){O
 drawPins();drawRoute();initNavigation();renderRouteStops();requestAnimationFrame(layout);window.addEventListener('resize',()=>{tx=0;ty=0;layout()});
 })();
 
+
+/* Recalculate the atlas fit only after the parent Map tab is visible. */
+window.addEventListener("wa-gotham-map-visible", () => {
+    const viewport = document.getElementById("viewport");
+    if (!viewport) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (viewport.clientWidth > 0 && viewport.clientHeight > 0) {
+            const fit = Math.min(viewport.clientWidth / 1376, viewport.clientHeight / 1100);
+            if (Number.isFinite(fit) && fit > 0) {
+                base = fit;
+                scale = 1;
+                tx = (viewport.clientWidth - 1376 * base) / 2;
+                ty = (viewport.clientHeight - 1100 * base) / 2;
+                apply();
+            }
+        }
+    }));
+});
