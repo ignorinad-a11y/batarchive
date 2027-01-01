@@ -4688,3 +4688,46 @@ html,body{min-height:100%;background:#02070b}body{color:#e7f4fb;font-family:Inte
   }
   .wa-gotham-atlas-integrated .panel:before{left:0;right:0;top:0;bottom:auto;width:auto;height:1px}
 }
+
+/* Map tab: keep the atlas inside the application viewport; avoid a long blank page. */
+#map.tab-content.active{
+  height:calc(100vh - 82px);
+  min-height:0;
+  overflow:hidden;
+}
+#map .wa-gotham-full-editor{
+  height:calc(100vh - 104px);
+  min-height:560px;
+  max-height:calc(100vh - 104px);
+  overflow:hidden;
+}
+#map .wa-gotham-atlas-integrated{
+  height:100%;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+#map .wa-gotham-atlas-integrated > header{flex:0 0 48px;height:48px;min-height:48px}
+#map .wa-gotham-atlas-integrated > .toolbar{flex:0 0 auto;min-height:44px;padding:7px 10px}
+#map .wa-gotham-atlas-integrated > .workspace{
+  flex:1 1 auto;
+  min-height:0;
+  height:auto;
+  grid-template-columns:minmax(0,1fr) clamp(285px,24vw,340px);
+}
+#map .wa-gotham-atlas-integrated .viewport{
+  height:100%;min-height:0;max-height:none;
+}
+#map .wa-gotham-atlas-integrated .panel{
+  height:100%;min-height:0;max-height:none;
+  overflow-y:auto;overscroll-behavior:contain;
+}
+@media(max-width:850px){
+  #map.tab-content.active{height:auto;min-height:calc(100vh - 82px);overflow:visible}
+  #map .wa-gotham-full-editor{height:auto;min-height:calc(100vh - 104px);max-height:none;overflow:visible}
+  #map .wa-gotham-atlas-integrated{height:auto;min-height:calc(100vh - 104px);overflow:visible}
+  #map .wa-gotham-atlas-integrated > .workspace{display:grid;grid-template-columns:1fr;min-height:0}
+  #map .wa-gotham-atlas-integrated .viewport{height:clamp(420px,62vh,720px);min-height:420px}
+  #map .wa-gotham-atlas-integrated .panel{height:auto;max-height:none;overflow:visible}
+}

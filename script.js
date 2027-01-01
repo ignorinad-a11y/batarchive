@@ -6158,24 +6158,20 @@ function endDrag(){drag=null;$('viewport').classList.remove('dragging');setTimeo
 $('viewport').addEventListener('pointerup',endDrag);$('viewport').addEventListener('pointercancel',endDrag);
 $('showZones').onchange=e=>$('zones').style.display=e.target.checked?'':'none';$('showLabels').onchange=e=>{$('labels').style.display=e.target.checked?'':'none';$('islandLabels').style.display=e.target.checked?'':'none'};$('showLandmarks').onchange=e=>$('landmarks').style.display=e.target.checked?'':'none';$('showPins').onchange=drawPins;
 $('search').oninput=e=>{let q=e.target.value.toLowerCase().trim(),out=[];if(q){Object.entries(districts).forEach(([id,d])=>{if((d[0]+' '+d[1]).toLowerCase().includes(q))out.push({id,name:d[0],type:'Район'})});Object.entries(landmarks).forEach(([id,d])=>{if((d[0]+' '+d[1]).toLowerCase().includes(q))out.push({id,name:d[0],type:'Объект'})});markers.forEach(m=>{if((m.name+' '+m.cat+' '+m.description).toLowerCase().includes(q))out.push({id:m.id,name:m.name,type:'Метка'})})}$('results').innerHTML=out.length?out.map(o=>`<div class="item"><button data-search="${o.id}" data-type="${o.type}">${esc(o.name)}</button><span>${o.type}</span></div>`).join(''):q?'Ничего не найдено.':'Поиск по 14 районам и важным точкам.';$('results').querySelectorAll('[data-search]').forEach(b=>b.onclick=()=>{if(b.dataset.type==='Район')select(b.dataset.search);else if(b.dataset.type==='Объект')openLandmark(b.dataset.search);else openMarker(b.dataset.search)})};
-drawPins();drawRoute();initNavigation();renderRouteStops();requestAnimationFrame(layout);window.addEventListener('resize',()=>{tx=0;ty=0;layout()});
+drawPins();drawRoute();initNavigation();renderRouteStops();
+function fitAtlasToVisibleViewport(){
+ const v=$('viewport'); if(!v || v.clientWidth<=0 || v.clientHeight<=0) return;
+ const fit=Math.min(v.clientWidth/1376,v.clientHeight/1100);
+ if(!Number.isFinite(fit)||fit<=0)return;
+ base=fit;scale=1;
+ tx=(v.clientWidth-1376*base)/2;
+ ty=(v.clientHeight-1100*base)/2;
+ apply();
+}
+requestAnimationFrame(()=>requestAnimationFrame(fitAtlasToVisibleViewport));
+window.addEventListener('wa-gotham-map-visible',()=>requestAnimationFrame(()=>requestAnimationFrame(fitAtlasToVisibleViewport)));
+window.addEventListener('resize',fitAtlasToVisibleViewport);
 })();
 
 
-/* Recalculate the atlas fit only after the parent Map tab is visible. */
-window.addEventListener("wa-gotham-map-visible", () => {
-    const viewport = document.getElementById("viewport");
-    if (!viewport) return;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (viewport.clientWidth > 0 && viewport.clientHeight > 0) {
-            const fit = Math.min(viewport.clientWidth / 1376, viewport.clientHeight / 1100);
-            if (Number.isFinite(fit) && fit > 0) {
-                base = fit;
-                scale = 1;
-                tx = (viewport.clientWidth - 1376 * base) / 2;
-                ty = (viewport.clientHeight - 1100 * base) / 2;
-                apply();
-            }
-        }
-    }));
-});
+
